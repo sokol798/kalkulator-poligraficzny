@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sokol798.github.io/kalkulator-poligraficzny/sitemap.xml

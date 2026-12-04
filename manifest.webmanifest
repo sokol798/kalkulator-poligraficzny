@@ -1,0 +1,29 @@
+{
+  "name": "Kalkulator poligraficzny",
+  "short_name": "Kalkulator",
+  "description": "Darmowy kalkulator poligraficzny online: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, waga i koszt papieru, karta zlecenia PDF. Bez logowania, dane zostają na Twoim urządzeniu.",
+  "lang": "pl",
+  "start_url": "/kalkulator-poligraficzny/",
+  "scope": "/kalkulator-poligraficzny/",
+  "display": "standalone",
+  "background_color": "#eceff2",
+  "theme_color": "#eceff2",
+  "icons": [
+    {
+      "src": "/kalkulator-poligraficzny/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/kalkulator-poligraficzny/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/kalkulator-poligraficzny/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
