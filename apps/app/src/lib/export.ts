@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform, Share } from 'react-native';
 
 import { strategyLabel, type Calculation } from '@/hooks/use-calculation';
-import { fmtDate, fmtDec, fmtInt } from '@/lib/format';
+import { fmtDate, fmtDec, fmtInt, fmtNum } from '@/lib/format';
 import type { CalcInputs, HistoryEntry } from '@/store/app-store';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -16,8 +16,8 @@ export function cardText(name: string, inputs: CalcInputs, c: Calculation, when 
     `Arkuszy ${c.sheet.name}: ${fmtInt(c.grossSheets)}${c.wasteSheets ? ` (${fmtInt(c.sheets)} + naddatek ${fmtInt(c.wasteSheets)})` : ''}`,
     `Nakład: ${fmtInt(inputs.quantity)} szt.`,
     `Układ: ${c.ups} na arkuszu (${strategyLabel(c)}), ostatni arkusz nakładu ${c.lastSheetUps} z ${c.ups} szt.`,
-    `Format netto: ${inputs.width} × ${inputs.height} mm, spady ${inputs.bleed} mm (${c.itemWithBleed.width} × ${c.itemWithBleed.height} mm)`,
-    `Arkusz: ${c.sheet.name} ${c.sheet.size.width} × ${c.sheet.size.height} mm, marginesy ${c.sheet.marginTop} / ${c.sheet.marginSides} mm`,
+    `Format netto: ${fmtNum(inputs.width)} × ${fmtNum(inputs.height)} mm, spady ${fmtNum(inputs.bleed)} mm (${fmtNum(c.itemWithBleed.width)} × ${fmtNum(c.itemWithBleed.height)} mm)`,
+    `Arkusz: ${c.sheet.name} ${fmtNum(c.sheet.size.width)} × ${fmtNum(c.sheet.size.height)} mm, marginesy ${fmtNum(c.sheet.marginTop)} / ${fmtNum(c.sheet.marginSides)} mm`,
     `Wykorzystanie arkusza: ${c.utilization} %`,
     `Papier: ${inputs.grammage} g/m², ${fmtDec(c.totalWeightKg, 1)} kg (${fmtInt(c.grossSheets)} × ${fmtDec(c.sheetWeightG, 1)} g)`,
     ...(c.cost != null ? [`Koszt papieru: ${fmtDec(c.cost, 2)} zł (${fmtInt(c.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`] : []),
@@ -46,15 +46,15 @@ function previewSvg(c: Calculation): string {
 
 export function cardHtml(name: string, inputs: CalcInputs, c: Calculation, when = Date.now()): string {
   const rows: [string, string][] = [
-    ['Format netto', `${inputs.width} × ${inputs.height} mm (${c.formatName})`],
-    [`Ze spadami ${inputs.bleed} mm`, `${c.itemWithBleed.width} × ${c.itemWithBleed.height} mm`],
-    ['Arkusz · marginesy', `${c.sheet.name} ${c.sheet.size.width} × ${c.sheet.size.height} · ${c.sheet.marginTop} / ${c.sheet.marginSides} mm`],
+    ['Format netto', `${fmtNum(inputs.width)} × ${fmtNum(inputs.height)} mm (${c.formatName})`],
+    [`Ze spadami ${fmtNum(inputs.bleed)} mm`, `${fmtNum(c.itemWithBleed.width)} × ${fmtNum(c.itemWithBleed.height)} mm`],
+    ['Arkusz · marginesy', `${c.sheet.name} ${fmtNum(c.sheet.size.width)} × ${fmtNum(c.sheet.size.height)} · ${fmtNum(c.sheet.marginTop)} / ${fmtNum(c.sheet.marginSides)} mm`],
     ['Użytki na arkuszu', `${c.ups} szt. · ${strategyLabel(c)}`],
     ['Ostatni arkusz nakładu', `${c.lastSheetUps} z ${c.ups} szt.`],
     ['Wykorzystanie pola zadruku', `${c.utilization} %`],
-    ...(c.wasteSheets ? ([[`Naddatek (${inputs.wastePercent} %)`, `${fmtInt(c.sheets)} + ${fmtInt(c.wasteSheets)} = ${fmtInt(c.grossSheets)} ark.`]] as [string, string][]) : []),
+    ...(c.wasteSheets ? ([[`Naddatek (${fmtNum(inputs.wastePercent, 1)} %)`, `${fmtInt(c.sheets)} + ${fmtInt(c.wasteSheets)} = ${fmtInt(c.grossSheets)} ark.`]] as [string, string][]) : []),
     [`Waga arkuszy (${fmtInt(c.grossSheets)} × ${fmtDec(c.sheetWeightG, 1)} g)`, `${fmtDec(c.totalWeightKg, 1)} kg`],
-    ...(c.cost != null ? ([['Koszt papieru', `${fmtDec(c.cost, 2)} zł`]] as [string, string][]) : []),
+    ...(c.cost != null ? ([['Koszt papieru', `${fmtDec(c.cost, 2)} zł`], ['Koszt papieru na 1 szt.', `${fmtDec(c.costPerPiece ?? 0, (c.costPerPiece ?? 0) < 0.1 ? 4 : 2)} zł`]] as [string, string][]) : []),
     ['Data', fmtDate(when)],
   ];
   return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${esc(name || 'Karta zlecenia')}</title>
@@ -92,7 +92,7 @@ export async function exportCardPdf(name: string, inputs: CalcInputs, c: Calcula
           reject(error);
         }
       };
-      frame.srcdoc = html;
+      frame.srcdoc = html.replace('</style>', '@page{size:A4;margin:14mm}@media print{body{margin:0}}</style>');
       document.body.appendChild(frame);
     });
     return;
@@ -108,8 +108,13 @@ export async function shareCard(name: string, inputs: CalcInputs, c: Calculation
   if (Platform.OS === 'web') {
     const nav = globalThis.navigator as Navigator & { share?: (d: { text: string; title?: string }) => Promise<void>; clipboard?: { writeText(s: string): Promise<void> } };
     if (nav.share) {
-      await nav.share({ title: name || 'Karta zlecenia', text });
-      return 'shared';
+      try {
+        await nav.share({ title: name || 'Karta zlecenia', text });
+        return 'shared';
+      } catch (error) {
+        // Anulowanie przez użytkownika przekazujemy dalej; np. NotAllowedError – próbujemy schowka.
+        if (error instanceof Error && error.name === 'AbortError') throw error;
+      }
     }
     if (!nav.clipboard) throw new Error('Schowek niedostępny');
     await nav.clipboard.writeText(text);
@@ -121,8 +126,10 @@ export async function shareCard(name: string, inputs: CalcInputs, c: Calculation
 
 export function historyCsv(entries: HistoryEntry[]): string {
   const head = ['data', 'nazwa', 'format', 'szerokosc_mm', 'wysokosc_mm', 'spad_mm', 'naklad', 'arkusz', 'uzytkow_na_arkuszu', 'arkuszy', 'gramatura', 'waga_kg', 'koszt_pln', 'zapisane'];
+  // Plik dla polskiego Excela: średnik jako separator i przecinek dziesiętny (inaczej 2.3 staje się datą).
   const cell = (v: string | number | boolean) => {
-    let s = String(v);
+    // Plik dla polskiego Excela: przecinek dziesiętny (inaczej 2.3 staje się datą) i ochrona przed formułami.
+    let s = typeof v === 'number' ? String(Math.round(v * 10000) / 10000).replace('.', ',') : String(v);
     if (typeof v === 'string' && (/^\s*[=+@-]/.test(s) || /^[\t\r\n]/.test(s))) s = "'" + s;
     return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };

@@ -20,3 +20,18 @@ export function dayBucket(ts: number, now = Date.now()): 'today' | 'yesterday' |
   if (sameDay(d, y)) return 'yesterday';
   return 'earlier';
 }
+
+/** Polska odmiana liczebników: 1 arkusz, 2–4 arkusze, 5+ arkuszy (z wyjątkiem 12–14). */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const a = Math.abs(Math.trunc(n));
+  if (a === 1) return one;
+  const d = a % 10;
+  const dd = a % 100;
+  return d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? few : many;
+}
+
+/** Liczba po polsku bez zbędnych zer i błędów zmiennoprzecinkowych (2.3000000004 → „2,3”). */
+export function fmtNum(n: number, maxDigits = 2): string {
+  if (!Number.isFinite(n)) return '';
+  return n.toLocaleString('pl-PL', { maximumFractionDigits: maxDigits, useGrouping: false });
+}

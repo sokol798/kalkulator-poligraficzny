@@ -1,3 +1,4 @@
+import { goBack, goHome } from '@/lib/nav';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -39,7 +40,7 @@ export function PickFormatScreen() {
 
   const pick = (f: LibraryFormat) => {
     applyFormat(f);
-    router.back();
+    goBack();
   };
 
   return (
@@ -49,7 +50,7 @@ export function PickFormatScreen() {
           <Text variant="headerTitle" style={{ fontSize: 18 }}>
             {t.pickFormat.title}
           </Text>
-          <IconButton accessibilityLabel={t.common.close} onPress={() => router.back()} size={36} style={{ backgroundColor: theme.field }}>
+          <IconButton accessibilityLabel={t.common.close} onPress={() => goBack()} size={36} style={{ backgroundColor: theme.field }}>
             <CloseIcon color={theme.ink} />
           </IconButton>
         </View>

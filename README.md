@@ -1,29 +1,34 @@
 # Kalkulator poligraficzny
 
-Użytki na arkuszu, arkusze na nakład, waga papieru, karta zlecenia, biblioteka formatów i arkuszy, historia. iOS · Android · Web z jednego kodu (Expo).
+Darmowy kalkulator dla drukarni i grafików: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, naddatek, waga i koszt papieru, karta zlecenia (PDF). Działa w przeglądarce, bez logowania; dane zostają na urządzeniu użytkownika.
 
-- Architektura, model domenowy, algorytm, ekrany: [ARCHITECTURE.md](./ARCHITECTURE.md)
-- Zrzuty ekranów (web, wersja mobilna): [docs/screenshots](./docs/screenshots)
-- Makiety projektowe: https://claude.ai/artifact/S5e4rsGPfPSx3hEvojcJCX
+**Strona:** https://sokol798.github.io/kalkulator-poligraficzny/
+
+## Uruchomienie lokalne
+
+```bash
+npm install
+npm run core:test          # testy silnika obliczeń
+npm run typecheck          # TypeScript
+npm run app:web            # serwer deweloperski
+npm run app:export:web     # build produkcyjny → apps/app/dist (z meta, czcionkami, licencjami)
+node apps/app/scripts/smoke-test.mjs   # test dymny gotowego buildu
+```
+
+Każdy push na `main` uruchamia testy, kontrolę typów, build i test dymny, a następnie publikuje stronę na GitHub Pages (`.github/workflows/pages.yml`).
+
+## Przed publikacją
+
+- Uzupełnij adres e-mail w `apps/app/src/config/site.ts` (`contactEmail`). Bez niego dokumenty wskazują formularz zgłoszeń na GitHubie.
+- Regulamin i polityka prywatności: `apps/app/src/features/legal/legal-texts.ts`.
 
 ## Struktura
 
 ```
-packages/core   silnik obliczeniowy (TypeScript, testy Vitest)
-apps/app        aplikacja Expo (iOS / Android / web)
-apps/app/dist   gotowy build web (statyczny) – można wrzucić na dowolny hosting
-docs/           zrzuty ekranów
+packages/core           silnik obliczeń (TypeScript, testy Vitest)
+apps/app                aplikacja Expo (web; kod gotowy też na iOS/Android)
+apps/app/scripts        postbuild-web (meta, PWA, czcionki), licencje, test dymny
+docs/                   zrzuty ekranów i makiety
 ```
 
-## Uruchomienie
-
-```bash
-npm install
-npm run core:test        # testy silnika
-npm run typecheck        # TypeScript
-npm run app:web          # web (http://localhost:8081)
-npm run app:start        # QR dla Expo Go (iOS / Android)
-npm run app:export:web   # statyczny build web → apps/app/dist
-```
-
-Buildy sklepowe: `cd apps/app && npx eas-cli build --profile production --platform all` (konto Expo; identyfikatory `pl.printcalc.app` w `app.json`).
+Opis architektury: [ARCHITECTURE.md](./ARCHITECTURE.md). Licencja: [LICENSE](./LICENSE) (wszelkie prawa zastrzeżone), komponenty zewnętrzne: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

@@ -27,15 +27,31 @@ export interface Calculation {
   grossSheets: number;
   /** Użytków na ostatnim (niepełnym) arkuszu. */
   lastSheetUps: number;
-  /** Zapełnienie ostatniego arkusza, 0–100. */
+  /** Zapełnienie ostatniego arkusza z nakładem, 0–100. */
   lastSheetPercent: number;
+  /** Arkusze dodane przez zaokrąglenie do pełnych 10. */
+  roundingExtra: number;
   /** Koszt papieru (brutto × cena za arkusz) lub null, gdy wyłączony. */
   cost: number | null;
+  /** Koszt papieru na 1 egzemplarz lub null. */
+  costPerPiece: number | null;
+  /** Problem z danymi wejściowymi (null = dane poprawne). */
+  issue: InputIssue | null;
   sheetWeightG: number;
   totalWeightKg: number;
   pieceWeightG: number;
   runWeightKg: number;
   itemWithBleed: Size;
+}
+
+export type InputIssue = 'size' | 'quantity' | 'tooBig';
+
+/** Sprawdza dane wejściowe zanim cokolwiek policzymy – żeby pokazać konkretny komunikat zamiast „nie mieści się”. */
+export function validateInputs(inputs: CalcInputs, ups: number): InputIssue | null {
+  if (!(inputs.width > 0) || !(inputs.height > 0)) return 'size';
+  if (!(inputs.quantity > 0)) return 'quantity';
+  if (ups === 0) return 'tooBig';
+  return null;
 }
 
 export function resolveSheet(inputs: CalcInputs, mySheets: LibrarySheet[]): ResolvedSheet {
@@ -66,15 +82,22 @@ export function roundSheets(n: number, rounding: Settings['rounding']): number {
 export function computeCalculation(inputs: CalcInputs, settings: Settings, mySheets: LibrarySheet[], formatName: string, savedSheet?: ResolvedSheet): Calculation {
   const sheet = savedSheet ?? resolveSheet(inputs, mySheets);
   const imposition = calculateImposition(buildImpositionInput(inputs, sheet), 400);
-  const ups = imposition.best?.ups ?? 0;
+  const ups = inputs.width > 0 && inputs.height > 0 ? (imposition.best?.ups ?? 0) : 0;
   const net = calculateSheets({ quantity: inputs.quantity, ups, wastePercent: 0, wasteMinSheets: 0 });
-  const sheets = roundSheets(net.netSheets, settings.rounding);
-  const wasteSheets = inputs.wastePercent > 0 && sheets > 0 ? Math.max(Math.ceil((sheets * inputs.wastePercent) / 100), Math.max(0, settings.wasteMinSheets)) : 0;
-  const grossSheets = sheets + wasteSheets;
+  // Naddatek liczymy od arkuszy netto, a zaokrąglenie „do 10” stosujemy do sumy, którą faktycznie się zamawia.
+  const netSheets = net.netSheets;
+  const rawWaste = inputs.wastePercent > 0 && netSheets > 0 ? Math.max(Math.ceil((netSheets * inputs.wastePercent) / 100), Math.max(0, settings.wasteMinSheets)) : 0;
+  const grossSheets = roundSheets(netSheets + rawWaste, settings.rounding);
+  const wasteSheets = rawWaste;
+  const sheets = grossSheets - wasteSheets;
   const lastSheetUps = ups > 0 && net.netSheets > 0 ? inputs.quantity - (net.netSheets - 1) * ups : 0;
   const lastSheetPercent = ups > 0 ? Math.round((lastSheetUps / ups) * 100) : 0;
+  /** Arkusze dodane przez zaokrąglenie „do 10” (zapas). */
+  const roundingExtra = Math.max(0, sheets - netSheets);
   const paper = calculatePaper({ sheet: sheet.size, grammage: inputs.grammage, sheets: grossSheets });
   const cost = inputs.pricePerSheet > 0 ? round(grossSheets * inputs.pricePerSheet, 2) : null;
+  const costPerPiece = cost != null && inputs.quantity > 0 ? round(cost / inputs.quantity, 4) : null;
+  const issue = validateInputs(inputs, ups);
   const pieceWeightG = ((inputs.width * inputs.height) / 1_000_000) * inputs.grammage;
   return {
     sheet,
@@ -87,7 +110,10 @@ export function computeCalculation(inputs: CalcInputs, settings: Settings, myShe
     grossSheets,
     lastSheetUps,
     lastSheetPercent,
+    roundingExtra,
     cost,
+    costPerPiece,
+    issue,
     sheetWeightG: paper.sheetWeightG,
     totalWeightKg: paper.totalWeightKg,
     pieceWeightG: round(pieceWeightG, 2),
@@ -96,11 +122,13 @@ export function computeCalculation(inputs: CalcInputs, settings: Settings, myShe
   };
 }
 
-/** Liczba użytków i arkuszy dla dowolnego arkusza przy bieżących wejściach (do listy wyboru arkusza). */
-export function quickUps(inputs: CalcInputs, sheet: ResolvedSheet, rounding: Settings['rounding']): { ups: number; sheets: number } {
-  const ups = upsOnSheet(buildImpositionInput(inputs, sheet));
-  const sheets = ups ? roundSheets(Math.ceil(inputs.quantity / ups), rounding) : 0;
-  return { ups, sheets };
+/** Liczba użytków i arkuszy do zakupu (z naddatkiem i zaokrągleniem) dla dowolnego arkusza – do listy wyboru. */
+export function quickUps(inputs: CalcInputs, sheet: ResolvedSheet, settings: Settings): { ups: number; sheets: number } {
+  const ups = inputs.width > 0 && inputs.height > 0 ? upsOnSheet(buildImpositionInput(inputs, sheet)) : 0;
+  if (!ups || inputs.quantity <= 0) return { ups, sheets: 0 };
+  const net = Math.ceil(inputs.quantity / ups);
+  const waste = inputs.wastePercent > 0 ? Math.max(Math.ceil((net * inputs.wastePercent) / 100), Math.max(0, settings.wasteMinSheets)) : 0;
+  return { ups, sheets: roundSheets(net + waste, settings.rounding) };
 }
 
 export function useCalculation(): Calculation {
@@ -124,4 +152,34 @@ export function strategyLabel(c: Calculation): string {
 
 export function trim(n: number): string {
   return String(Math.round(n * 10) / 10).replace('.', ',');
+}
+
+export interface SheetSuggestion {
+  sheet: LibrarySheet;
+  ups: number;
+  grossSheets: number;
+  /** Oszczędność papieru w % powierzchni względem bieżącego arkusza. */
+  savingPercent: number;
+}
+
+/**
+ * Szuka arkusza z tej samej grupy (offset / cyfra / wielki format), na którym ten sam nakład zużyje
+ * wyraźnie mniej papieru (m²). Zwraca null, gdy bieżący arkusz jest już najlepszy lub różnica < 5 %.
+ */
+export function suggestSheet(inputs: CalcInputs, settings: Settings, allSheets: LibrarySheet[], current: Calculation): SheetSuggestion | null {
+  if (current.issue || inputs.customSheet) return null;
+  const cur = allSheets.find((s) => s.id === inputs.sheetId);
+  if (!cur) return null;
+  const area = (w: number, h: number) => (w * h) / 1_000_000;
+  const curArea = area(cur.width, cur.height) * current.grossSheets;
+  let best: SheetSuggestion | null = null;
+  for (const s of allSheets) {
+    if (s.id === cur.id || s.group !== cur.group) continue;
+    const c = computeCalculation({ ...inputs, sheetId: s.id, customSheet: null }, settings, allSheets.filter((x) => !x.builtin), '');
+    if (c.issue || c.grossSheets === 0) continue;
+    const a = area(s.width, s.height) * c.grossSheets;
+    const saving = Math.round((1 - a / curArea) * 100);
+    if (saving >= 5 && (!best || saving > best.savingPercent)) best = { sheet: s, ups: c.ups, grossSheets: c.grossSheets, savingPercent: saving };
+  }
+  return best;
 }

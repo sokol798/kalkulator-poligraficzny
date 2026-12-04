@@ -1,10 +1,10 @@
 /** Ustawienia: lista sekcji; każda pozycja otwiera własny ekran (jak w ustawieniach systemowych). */
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Alert, Platform, View } from 'react-native';
+import { Alert, Linking, Platform, View } from 'react-native';
 
 import { ChevronRight } from '@/components/icons';
 import { Card, Label, PillButton, Row, Screen, SectionLabel, Text, Toggle, StackHeader } from '@/components/ui';
+import { SITE } from '@/config/site';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { exportHistoryCsv } from '@/lib/export';
@@ -76,7 +76,7 @@ export function SettingsScreen() {
           <Toggle value={s.autoSave} onChange={(v) => setSetting('autoSave', v)} accessibilityLabel={t.settings.autoSave} />
         </Row>
         <Row title={t.history.title} onPress={() => router.push('/history')}>
-          <Value>{`${history.length} ${t.common.entries}`}</Value>
+          <Value>{t.common.entries(history.length)}</Value>
         </Row>
         <Row title={t.settings.exportCsv} onPress={() => void exportHistoryCsv(history)}>
           <ChevronRight color={theme.muted} />
@@ -104,7 +104,7 @@ export function SettingsScreen() {
         <Row title={t.settings.howWeCount} onPress={() => router.push('/help')}>
           <ChevronRight color={theme.muted} />
         </Row>
-        <Row title="Prywatność i zasady korzystania" onPress={() => router.push('/information')}>
+        <Row title={t.settings.contact} hint={SITE.contactEmail} onPress={() => void Linking.openURL(`mailto:${SITE.contactEmail}`)}>
           <ChevronRight color={theme.muted} />
         </Row>
         <Row title="Usuń dane z tego urządzenia" onPress={() => confirm('Usunąć historię, zapisane zlecenia, własne formaty i ustawienia kalkulatora?', clearLocalData)}>
@@ -115,7 +115,20 @@ export function SettingsScreen() {
         </Row>
       </Card>
 
-      <Label style={{ textAlign: 'center', marginTop: spacing.sm }}>{`${t.settings.version} ${Constants.expoConfig?.version ?? '—'}`}</Label>
+      <SectionLabel>{t.settings.legal}</SectionLabel>
+      <Card style={{ paddingVertical: 2, gap: 0 }}>
+        <Row title={t.footer.terms} onPress={() => router.push('/regulamin')}>
+          <ChevronRight color={theme.muted} />
+        </Row>
+        <Row title={t.settings.privacyPolicy} onPress={() => router.push('/polityka-prywatnosci')}>
+          <ChevronRight color={theme.muted} />
+        </Row>
+        <Row title={t.footer.licenses} onPress={() => router.push('/licencje')} last>
+          <ChevronRight color={theme.muted} />
+        </Row>
+      </Card>
+
+      <Label style={{ textAlign: 'center', marginTop: spacing.sm }}>{`${t.settings.version} ${SITE.version} · © ${new Date().getFullYear()} ${SITE.owner}`}</Label>
       <PillButton title={t.settings.done} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
     </Screen>
   );

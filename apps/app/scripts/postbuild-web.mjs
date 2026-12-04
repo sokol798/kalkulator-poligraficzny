@@ -1,0 +1,127 @@
+// Uzupełnia statyczny eksport web: język pl, meta/SEO/Open Graph, lokalna czcionka Inter,
+// manifest PWA, ikony, 404 dla GitHub Pages i plik z licencjami.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const appDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const dist = path.join(appDir, 'dist');
+const app = JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).expo;
+const base = (app.experiments?.baseUrl ?? '').replace(/\/$/, '');
+const siteUrl = `https://sokol798.github.io${base}/`;
+const title = 'Kalkulator poligraficzny – użytki, arkusze, papier';
+const description =
+  'Darmowy kalkulator poligraficzny online: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, waga i koszt papieru, karta zlecenia PDF. Bez logowania, dane zostają na Twoim urządzeniu.';
+
+const fontFaces = [400, 500, 600]
+  .flatMap((w) => [
+    ['latin-ext', 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF'],
+    ['latin', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'],
+  ].map(([sub, range]) => `@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:${w};src:url(${base}/fonts/inter-${sub}-${w}-normal.woff2) format('woff2');unicode-range:${range}}`))
+  .join('');
+
+const head = [
+  `<meta name="description" content="${description}"/>`,
+  `<meta name="theme-color" content="#eceff2"/>`,
+  `<meta name="color-scheme" content="light dark"/>`,
+  `<meta name="referrer" content="strict-origin-when-cross-origin"/>`,
+  `<meta name="format-detection" content="telephone=no"/>`,
+  `<meta name="apple-mobile-web-app-capable" content="yes"/>`,
+  `<meta name="mobile-web-app-capable" content="yes"/>`,
+  `<meta name="apple-mobile-web-app-title" content="Kalkulator"/>`,
+  `<meta name="author" content="Jerzy Owczak"/>`,
+  `<link rel="canonical" href="${siteUrl}"/>`,
+  `<link rel="manifest" href="${base}/manifest.webmanifest"/>`,
+  `<link rel="apple-touch-icon" href="${base}/apple-touch-icon.png"/>`,
+  `<link rel="preload" href="${base}/fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin/>`,
+  `<meta property="og:type" content="website"/>`,
+  `<meta property="og:locale" content="pl_PL"/>`,
+  `<meta property="og:site_name" content="Kalkulator poligraficzny"/>`,
+  `<meta property="og:title" content="${title}"/>`,
+  `<meta property="og:description" content="${description}"/>`,
+  `<meta property="og:url" content="${siteUrl}"/>`,
+  `<meta property="og:image" content="${siteUrl}og.png"/>`,
+  `<meta property="og:image:width" content="1200"/>`,
+  `<meta property="og:image:height" content="630"/>`,
+  `<meta property="og:image:alt" content="Kalkulator poligraficzny – ikona i opis"/>`,
+  `<meta name="twitter:card" content="summary_large_image"/>`,
+  `<meta name="twitter:title" content="${title}"/>`,
+  `<meta name="twitter:description" content="${description}"/>`,
+  `<meta name="twitter:image" content="${siteUrl}og.png"/>`,
+  `<style id="inter-font">${fontFaces}</style>`,
+  `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Kalkulator poligraficzny',
+    url: siteUrl,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    inLanguage: 'pl',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'PLN' },
+    author: { '@type': 'Person', name: 'Jerzy Owczak' },
+  })}</script>`,
+  `<noscript><style>body{overflow:auto}</style></noscript>`,
+].join('');
+
+// Kontrola: eksport musi zawierać skrypty aplikacji (zabezpieczenie przed opublikowaniem pustej strony).
+const indexHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+if (!/<script\b[^>]*\bsrc="[^"]*\/_expo\/static\/js\/web\/[^"]+"/.test(indexHtml) || !indexHtml.includes('</head>')) {
+  throw new Error('Eksport Expo nie zawiera skryptów potrzebnych do uruchomienia kalkulatora.');
+}
+
+let count = 0;
+function patch(file) {
+  let html = fs.readFileSync(file, 'utf8');
+  if (html.includes('id="inter-font"')) return;
+  html = html.replace(/<html lang="[^"]*"/, '<html lang="pl"');
+  html = html.replace(/<meta name="viewport" content="[^"]*"\/>/, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>');
+  if (!/<title>[^<]+<\/title>/.test(html)) html = html.replace(/<title><\/title>/, '').replace('</head>', `<title>${title}</title></head>`);
+  html = html.replace('</head>', `${head}</head>`);
+  html = html.replace(
+    /<body>/,
+    '<body><noscript><p style="font-family:sans-serif;padding:24px">Kalkulator poligraficzny wymaga włączonej obsługi JavaScript w przeglądarce.</p></noscript>',
+  );
+  fs.writeFileSync(file, html);
+  count++;
+}
+(function walk(dir) {
+  for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, f.name);
+    if (f.isDirectory()) walk(p);
+    else if (f.name.endsWith('.html')) patch(p);
+  }
+})(dist);
+
+fs.writeFileSync(
+  path.join(dist, 'manifest.webmanifest'),
+  JSON.stringify(
+    {
+      name: 'Kalkulator poligraficzny',
+      short_name: 'Kalkulator',
+      description,
+      lang: 'pl',
+      start_url: `${base}/`,
+      scope: `${base}/`,
+      display: 'standalone',
+      background_color: '#eceff2',
+      theme_color: '#eceff2',
+      icons: [
+        { src: `${base}/icon-192.png`, sizes: '192x192', type: 'image/png' },
+        { src: `${base}/icon-512.png`, sizes: '512x512', type: 'image/png' },
+        { src: `${base}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    null,
+    2,
+  ),
+);
+fs.copyFileSync(path.join(dist, 'index.html'), path.join(dist, '404.html'));
+fs.writeFileSync(path.join(dist, '.nojekyll'), '');
+fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`);
+const pages = ['', 'regulamin', 'polityka-prywatnosci', 'licencje', 'help'];
+fs.writeFileSync(
+  path.join(dist, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')}\n</urlset>\n`,
+);
+execFileSync(process.execPath, [path.join(appDir, 'scripts/third-party-licenses.mjs'), path.join(dist, 'licencje.txt')], { stdio: 'inherit' });
+console.log(`postbuild: ${count} plików HTML uzupełnionych, baza ${base || '/'}`);

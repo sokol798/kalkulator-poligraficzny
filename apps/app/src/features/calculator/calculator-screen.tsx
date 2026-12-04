@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BookmarkIcon, ChevronDown, ChevronRight, GearIcon } from '@/components/icons';
@@ -9,12 +9,12 @@ import { ValueTile } from '@/components/value-tile';
 import { Card, Chip, IconButton, Label, PillButton, Screen, TabHeader, Text } from '@/components/ui';
 import { FunctionsMenu, MenuTitle } from '@/features/calculator/functions-menu';
 import { summaryOf } from '@/features/calculator/use-auto-save';
-import { useCalculation } from '@/hooks/use-calculation';
+import { suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { fmtDec, fmtInt } from '@/lib/format';
 import { BLEED_OPTIONS, MARGIN_TOP_OPTIONS, QUICK_FORMAT_IDS, QUICK_GRAMMAGES } from '@/lib/library-data';
-import { findFormat, useAppStore } from '@/store/app-store';
+import { findFormat, useAllSheets, useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -24,13 +24,15 @@ export function CalculatorScreen() {
   const inputs = useAppStore((s) => s.inputs);
   const settings = useAppStore((s) => s.settings);
   const myFormats = useAppStore((s) => s.formats);
-  const { setInput, setSize, applyFormat, saveCurrent, toggleStar } = useAppStore();
+  const { setInput, setSize, applyFormat, applySheet, saveCurrent, toggleStar } = useAppStore();
   const currentEntryId = useAppStore((s) => s.currentEntryId);
   const starred = useAppStore((s) => (s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId)?.starred : false)) ?? false;
   const calc = useCalculation();
+  const allSheets = useAllSheets();
   const [menuOpen, setMenuOpen] = useState(false);
   const [computed, setComputed] = useState(false);
   const firstRender = useRef(true);
+  const suggestion = useMemo(() => (computed ? suggestSheet(inputs, settings, allSheets, calc) : null), [computed, inputs, settings, allSheets, calc]);
 
   // Wynik pokazujemy dopiero po „Oblicz”; każda zmiana danych chowa go ponownie.
   useEffect(() => {
@@ -43,7 +45,7 @@ export function CalculatorScreen() {
 
   const compute = () => {
     setComputed(true);
-    if (settings.autoSave && calc.ups > 0) saveCurrent(summaryOf(calc, settings));
+    if (settings.autoSave && !calc.issue) saveCurrent(summaryOf(calc, settings));
   };
 
   const quickFormats = QUICK_FORMAT_IDS.map((id) => findFormat(id, myFormats)!).filter(Boolean);
@@ -154,21 +156,21 @@ export function CalculatorScreen() {
       {/* Spady | Marginesy */}
       <View style={styles.twoCol}>
         <Card style={styles.col}>
-          <Label>{t.calc.bleed}</Label>
+          <Label>{t.calc.bleed(unit.unit)}</Label>
           <View style={styles.chips}>
             {BLEED_OPTIONS.map((b) => (
               <Chip key={b} small label={unit.fmt(b)} on={inputs.bleed === b} onPress={() => setInput('bleed', b)} />
             ))}
-            {otherField({ value: unit.toDisplay(inputs.bleed), isCustom: customBleed, onChange: (v) => setInput('bleed', unit.fromDisplay(v)), decimals: unit.digits, max: unit.toDisplay(50), label: t.calc.bleed })}
+            {otherField({ value: unit.toDisplay(inputs.bleed), isCustom: customBleed, onChange: (v) => setInput('bleed', unit.fromDisplay(v)), decimals: unit.digits, max: unit.toDisplay(50), label: t.calc.bleed(unit.unit) })}
           </View>
         </Card>
         <Card style={styles.col}>
-          <Label>{t.calc.margins}</Label>
+          <Label>{t.calc.margins(unit.unit)}</Label>
           <View style={styles.chips}>
             {MARGIN_TOP_OPTIONS.map((m) => (
               <Chip key={m} small label={unit.fmt(m)} on={marginTop === m} onPress={() => setInput('marginTop', m)} />
             ))}
-            {otherField({ value: unit.toDisplay(marginTop), isCustom: customMargin, onChange: (v) => setInput('marginTop', unit.fromDisplay(v)), decimals: unit.digits, max: unit.toDisplay(100), label: t.calc.margins })}
+            {otherField({ value: unit.toDisplay(marginTop), isCustom: customMargin, onChange: (v) => setInput('marginTop', unit.fromDisplay(v)), decimals: unit.digits, max: unit.toDisplay(100), label: t.calc.margins(unit.unit) })}
           </View>
           <Label style={{ fontSize: 11 }}>{t.calc.marginsSides(unit.fmtWithUnit(calc.sheet.marginSides))}</Label>
         </Card>
@@ -180,27 +182,27 @@ export function CalculatorScreen() {
           <View style={styles.resultRow}>
             <View style={{ flex: 1, gap: 4 }}>
               <Label>{t.calc.youNeed}</Label>
-              <Text variant="hero" color={calc.ups ? 'ink' : 'muted'}>
-                {calc.ups ? fmtInt(calc.grossSheets) : '—'}
+              <Text variant="hero" color={calc.issue ? 'muted' : 'ink'}>
+                {calc.issue ? '—' : fmtInt(calc.grossSheets)}
               </Text>
-              {calc.ups ? (
+              {!calc.issue ? (
                 <>
                   <Text variant="body">
-                    {t.calc.sheetsOf(calc.sheet.name)} <Label>{t.calc.perSheet(calc.ups, calc.utilization)}</Label>
+                    {t.calc.sheetsOf(calc.sheet.name, calc.grossSheets)} <Label>{t.calc.perSheet(calc.ups, calc.utilization)}</Label>
                   </Text>
                   <Text variant="body">
                     {t.calc.paperWeight(fmtDec(calc.totalWeightKg, 1))} <Label>{t.calc.perPiece(fmtDec(calc.pieceWeightG, 1), fmtDec(calc.runWeightKg, 1))}</Label>
                   </Text>
-                  {calc.wasteSheets > 0 || calc.cost != null ? (
+                  {calc.cost != null ? (
                     <Text variant="body">
-                      {calc.cost != null ? t.calc.cost(fmtDec(calc.cost, 2)) : ''}
-                      {calc.wasteSheets > 0 ? <Label>{`${calc.cost != null ? ' · ' : ''}${t.calc.plusWaste(fmtInt(calc.wasteSheets))}`}</Label> : null}
+                      {t.calc.cost(fmtDec(calc.cost, 2))} <Label>{t.calc.costPerPiece(fmtDec(calc.costPerPiece ?? 0, calc.costPerPiece != null && calc.costPerPiece < 0.1 ? 4 : 2))}</Label>
                     </Text>
                   ) : null}
+                  {calc.wasteSheets > 0 ? <Label>{t.calc.plusWaste(fmtInt(calc.wasteSheets))}</Label> : null}
                 </>
               ) : (
                 <Text variant="label" color="danger">
-                  {t.calc.noFit}
+                  {t.calc.issues[calc.issue]}
                 </Text>
               )}
             </View>
@@ -209,11 +211,21 @@ export function CalculatorScreen() {
         </Card>
       ) : null}
 
+      {computed && suggestion ? (
+        <Card style={styles.between}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Label>{t.calc.suggestTitle}</Label>
+            <Text variant="bodySemibold">{t.calc.suggestText(suggestion.sheet.name, fmtInt(suggestion.grossSheets), suggestion.savingPercent)}</Text>
+          </View>
+          <Chip small label={t.library.use} onPress={() => applySheet(suggestion.sheet.id)} accessibilityLabel={`${t.library.use}: ${suggestion.sheet.name}`} />
+        </Card>
+      ) : null}
+
       <View style={styles.actions}>
         {computed ? (
           <>
-            <PillButton title={t.calc.card} onPress={() => router.push('/card')} icon={<ChevronRight color={theme.onInk} />} style={{ flex: 1 }} disabled={!calc.ups} />
-            <IconButton accessibilityLabel={starred ? t.calc.saved : t.calc.save} onPress={calc.ups ? onSave : undefined} bordered size={50}>
+            <PillButton title={t.calc.card} onPress={() => router.push('/card')} icon={<ChevronRight color={theme.onInk} />} style={{ flex: 1 }} disabled={!!calc.issue} />
+            <IconButton accessibilityLabel={starred ? t.calc.saved : t.calc.save} onPress={!calc.issue ? onSave : undefined} bordered size={50}>
               <BookmarkIcon color={theme.ink} filled={starred} />
             </IconButton>
           </>

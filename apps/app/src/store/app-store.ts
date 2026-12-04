@@ -4,6 +4,7 @@ import type { ResolvedSheet } from '@/hooks/use-calculation';
  * Wyniki nie są przechowywane – zawsze wyliczane z wejścia (hook use-calculation).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -211,9 +212,19 @@ export const useAppStore = create<AppState>()(
             ...rest,
             wastePercent: wasteEnabled ? (rest.wastePercent ?? 5) : 0,
             pricePerSheet: priceEnabled ? (rest.pricePerSheet ?? 0) : 0,
-            theme: 'light',
+            // Domyślnie biały; zachowujemy tylko świadomy wybór motywu czarnego.
+            theme: rest.theme === 'dark' ? 'dark' : 'light',
           };
-          if (st.inputs && !wasteEnabled) st.inputs = { ...st.inputs, wastePercent: 0 };
+          // Wcześniej naddatek i cena były wyłączane przełącznikiem, a w danych zostawały wartości domyślne.
+          // Zerujemy je w bieżących danych i w historii, żeby „Powtórz” dawało ten sam wynik co zapisany.
+          const norm = (i: CalcInputs): CalcInputs => ({
+            ...i,
+            marginTop: i.marginTop ?? null,
+            wastePercent: wasteEnabled ? i.wastePercent ?? 0 : 0,
+            pricePerSheet: priceEnabled ? i.pricePerSheet ?? 0 : 0,
+          });
+          if (st.inputs) st.inputs = norm(st.inputs);
+          if (st.history) st.history = st.history.map((h) => ({ ...h, inputs: norm(h.inputs) }));
         }
         return st as AppState;
       },
@@ -227,12 +238,12 @@ export const useAppStore = create<AppState>()(
 
 export function useAllSheets(): LibrarySheet[] {
   const mine = useAppStore((s) => s.sheets);
-  return [...mine, ...BUILTIN_SHEETS];
+  return useMemo(() => [...mine, ...BUILTIN_SHEETS], [mine]);
 }
 
 export function useAllFormats(): LibraryFormat[] {
   const mine = useAppStore((s) => s.formats);
-  return [...mine, ...BUILTIN_FORMATS];
+  return useMemo(() => [...mine, ...BUILTIN_FORMATS], [mine]);
 }
 
 export function findSheet(id: string, mine: LibrarySheet[]): LibrarySheet | undefined {

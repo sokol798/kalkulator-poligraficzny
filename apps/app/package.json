@@ -1,6 +1,6 @@
 {
   "name": "@printcalc/app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -36,6 +36,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@fontsource/inter": "^5.3.0",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
@@ -47,7 +48,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web --output-dir dist && node scripts/postbuild-web.mjs"
   },
   "private": true
 }

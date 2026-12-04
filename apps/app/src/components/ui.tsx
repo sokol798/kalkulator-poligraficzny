@@ -4,7 +4,6 @@
  */
 import { router } from 'expo-router';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Link } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text as RNText, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -270,11 +269,27 @@ export function Hairline() {
 
 /** Stopka z informacją o prawach autorskich. */
 export function Footer() {
+  const link = (label: string, href: '/regulamin' | '/polityka-prywatnosci' | '/licencje') => (
+    <Pressable onPress={() => router.push(href)} accessibilityRole="link" hitSlop={6}>
+      <Text variant="small" color="muted" style={{ textDecorationLine: 'underline' }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
   return (
     <View style={styles.footer}>
-      <Link href="/information"><Text variant="label">Prywatność i zasady korzystania</Text></Link>
       <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
         {`© ${new Date().getFullYear()} ${t.footer.owner}`}
+      </Text>
+      <View style={styles.footerLinks}>
+        {link(t.footer.terms, '/regulamin')}
+        <Text variant="small" color="muted">·</Text>
+        {link(t.footer.privacy, '/polityka-prywatnosci')}
+        <Text variant="small" color="muted">·</Text>
+        {link(t.footer.licenses, '/licencje')}
+      </View>
+      <Text variant="small" color="muted" style={{ textAlign: 'center', fontSize: 11 }}>
+        {t.footer.note}
       </Text>
     </View>
   );
@@ -292,7 +307,8 @@ export function Empty({ children }: PropsWithChildren) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  footer: { paddingTop: spacing.lg, paddingBottom: spacing.sm, alignItems: 'center' },
+  footer: { paddingTop: spacing.lg, paddingBottom: spacing.sm, alignItems: 'center', gap: spacing.xs },
+  footerLinks: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' },
   scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: layout.pagePadding },
   content: { width: '100%', maxWidth: layout.maxContentWidth, gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.control, marginBottom: spacing.xs },

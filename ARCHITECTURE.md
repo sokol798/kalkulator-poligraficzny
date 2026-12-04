@@ -142,3 +142,12 @@ Buildy sklepowe: `cd apps/app && npx eas-cli build --profile production --platfo
 4. Druk dwustronny z odwracaniem (work-and-turn / work-and-tumble) – liczba form.
 5. Kalkulacja kosztów: papier + arkusz drukowy + przygotowalnia + uszlachetnienia.
 6. Tryb offline już działa (brak backendu); ewentualna synchronizacja presetów przez konto.
+
+
+## 10. Publikacja web i zgodność (od wersji 1.1.0)
+
+- **Brak zewnętrznych połączeń.** Czcionka Inter jest serwowana z `public/fonts` (woff2, łacina + łacina rozszerzona), bez Google Fonts. Test dymny sprawdza, że strona nie łączy się z żadnym obcym serwerem.
+- **Dokumenty:** `/regulamin` (wymagany przez art. 8 ustawy o świadczeniu usług drogą elektroniczną), `/polityka-prywatnosci`, `/licencje` + `licencje.txt` generowany przy buildzie (`scripts/third-party-licenses.mjs`) i `fonts/OFL.txt`. Linki w stopce i w Ustawieniach.
+- **Brak cookies i analityki.** Dane zapisywane tylko w localStorage (wyjątek „niezbędne do świadczenia usługi”), więc baner zgody nie jest potrzebny.
+- **Build web:** `npm run export:web` = `expo export` + `scripts/postbuild-web.mjs` (lang="pl", meta description, Open Graph/Twitter z `og.png`, manifest PWA i ikony, `robots.txt`, `sitemap.xml`, `404.html`, `.nojekyll`).
+- **Odporność:** `ErrorBoundary` w `src/app/_layout.tsx` (ekran awaryjny z opcją wyczyszczenia danych), bezpieczna nawigacja `src/lib/nav.ts` przy wejściu z bezpośredniego linku, sprzątanie starego service workera.

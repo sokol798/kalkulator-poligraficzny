@@ -12,6 +12,7 @@ import { computeCalculation, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { cardText, exportCardPdf, shareCard } from '@/lib/export';
+import { goHome } from '@/lib/nav';
 import { fmtDate, fmtDec, fmtInt } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
@@ -62,7 +63,7 @@ export function CardScreen() {
   };
 
   const best = calc.imposition.best;
-  const layoutText = best ? `${calc.ups} · ${best.columns} × ${best.rows} · ${layoutLabel(best.strategy)}` : '—';
+  const layoutText = best ? (best.strategy === 'mixed' ? `${calc.ups} · ${layoutLabel(best.strategy)}` : `${calc.ups} · ${best.columns} × ${best.rows} · ${layoutLabel(best.strategy)}`) : '—';
 
   return (
     <Screen
@@ -89,7 +90,7 @@ export function CardScreen() {
               <Text variant="heroSmall">{calc.ups ? fmtInt(calc.grossSheets) : '—'}</Text>
             </View>
             <Stat label={t.card.quantity} value={`${fmtInt(inputs.quantity)} ${t.common.pcs}`} />
-            <Stat label={t.card.lastSheet} value={calc.ups ? `${calc.lastSheetPercent} %` : '—'} />
+            <Stat label={t.card.lastSheet} value={calc.ups ? `${calc.lastSheetPercent} %${calc.roundingExtra ? ` · +${calc.roundingExtra} ${t.card.spare}` : ''}` : '—'} />
             <Stat label={t.card.paper} value={`${inputs.grammage} g/m² · ${fmtDec(calc.totalWeightKg, 1)} kg`} />
             {calc.cost != null ? <Stat label={t.card.cost} value={`${fmtDec(calc.cost, 2)} zł`} /> : null}
           </View>
@@ -105,6 +106,7 @@ export function CardScreen() {
         {calc.wasteSheets > 0 ? <KV label={`${t.card.waste} (${inputs.wastePercent} %)`} value={`${fmtInt(calc.sheets)} + ${fmtInt(calc.wasteSheets)} = ${fmtInt(calc.grossSheets)} ark.`} /> : null}
         <KV label={t.card.sheetsWeight(calc.grossSheets, fmtDec(calc.sheetWeightG, 1))} value={`${fmtDec(calc.totalWeightKg, 1)} kg`} />
         {calc.cost != null ? <KV label={`${t.card.cost} (${fmtInt(calc.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`} value={`${fmtDec(calc.cost, 2)} zł`} /> : null}
+        {calc.costPerPiece != null ? <KV label={t.card.costPerPiece} value={`${fmtDec(calc.costPerPiece, calc.costPerPiece < 0.1 ? 4 : 2)} zł`} /> : null}
         <KV label={t.card.pieceWeight} value={`${fmtDec(calc.pieceWeightG, 1)} g / ${fmtDec(calc.runWeightKg, 1)} kg`} />
         <KV label={t.card.date} value={fmtDate(when)} last />
       </Card>
@@ -121,8 +123,7 @@ export function CardScreen() {
         title={t.card.newCalc}
         onPress={() => {
           newCalculation();
-          router.dismissAll();
-          router.replace('/');
+          goHome();
         }}
         style={{ marginTop: spacing.md }}
       />

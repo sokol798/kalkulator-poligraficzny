@@ -1,0 +1,89 @@
+// Test dymny gotowego buildu web: serwuje dist pod ścieżką bazową, przeklikuje główny scenariusz,
+// sprawdza dokumenty prawne i to, że strona NIE łączy się z żadnym zewnętrznym serwerem.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const appDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const dist = path.join(appDir, 'dist');
+const base = (JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).expo.experiments?.baseUrl ?? '').replace(/\/$/, '');
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.ico': 'image/x-icon', '.xml': 'application/xml', '.ttf': 'font/ttf' };
+
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (!p.startsWith(base + '/') && p !== base) return void res.writeHead(404).end();
+  p = p.slice(base.length) || '/';
+  let file = path.join(dist, p);
+  if (p.endsWith('/')) file = path.join(file, 'index.html');
+  else if (!fs.existsSync(file) && fs.existsSync(file + '.html')) file += '.html';
+  if (!fs.existsSync(file)) file = path.join(dist, '404.html');
+  res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file));
+});
+await new Promise((r) => server.listen(0, r));
+const origin = `http://127.0.0.1:${server.address().port}`;
+const url = `${origin}${base}/`;
+
+const failures = [];
+const check = (ok, msg) => {
+  console.log(`${ok ? '✓' : '✗'} ${msg}`);
+  if (!ok) failures.push(msg);
+};
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+const errors = [];
+const external = new Set();
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('request', (r) => {
+  const u = new URL(r.url());
+  if (!['data:', 'blob:'].includes(u.protocol) && u.origin !== origin) external.add(u.origin);
+});
+
+await page.goto(url, { waitUntil: 'networkidle' });
+const html = await page.content();
+check(/<html lang="pl"/.test(html), 'język strony: pl');
+check(/og:image/.test(html) && /name="description"/.test(html), 'meta description i Open Graph');
+check(/Kalkulator poligraficzny/.test(await page.innerText('body')), 'kalkulator się wyświetla');
+check(!/Potrzebujesz/.test(await page.innerText('body')), 'wynik ukryty przed „Oblicz”');
+await page.getByRole('button', { name: 'Oblicz' }).click();
+await page.waitForTimeout(300);
+const body = await page.innerText('body');
+check(/Potrzebujesz/.test(body) && /arkuszy B1/.test(body), 'wynik po „Oblicz”');
+await page.getByRole('button', { name: 'Karta zlecenia' }).click();
+await page.waitForTimeout(400);
+check((await page.innerText('body')).includes('Format netto'), 'karta zlecenia');
+await page.goto(url, { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: 'Nakład', exact: true }).click();
+await page.waitForTimeout(400);
+await page.getByRole('button', { name: '2500' }).click();
+await page.getByRole('button', { name: 'Gotowe' }).last().click();
+await page.waitForTimeout(300);
+check(/2500/.test(await page.innerText('body')), 'zmiana nakładu w arkuszu dolnym');
+await page.getByLabel('szerokość mm').fill('2000');
+await page.getByRole('button', { name: 'Oblicz' }).click();
+await page.waitForTimeout(300);
+check((await page.innerText('body')).includes('nie mieści się w obszarze zadruku'), 'komunikat dla użytku większego niż arkusz');
+const fontOk = await page.evaluate(() => document.fonts.check('500 16px Inter'));
+check(fontOk, 'czcionka Inter załadowana lokalnie');
+for (const [route, text] of [['regulamin', '§ 1. Postanowienia ogólne'], ['polityka-prywatnosci', 'Administrator'], ['licencje', 'Inter']]) {
+  await page.goto(`${url}${route}`, { waitUntil: 'networkidle' });
+  check((await page.innerText('body')).includes(text), `strona /${route}`);
+}
+for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.txt', 'robots.txt', 'sitemap.xml']) {
+  const r = await page.request.get(`${url}${f}`);
+  check(r.ok() && (await r.body()).length > 0, `plik ${f}`);
+}
+check(external.size === 0, `brak połączeń z zewnętrznymi serwerami${external.size ? `: ${[...external].join(', ')}` : ''}`);
+check(errors.length === 0, `brak błędów w konsoli${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
+
+await browser.close();
+server.close();
+if (failures.length) {
+  console.error(`\n${failures.length} błąd(y) w teście dymnym`);
+  process.exit(1);
+}
+console.log('\nTest dymny: OK');

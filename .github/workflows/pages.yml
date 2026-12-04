@@ -22,13 +22,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run core:test
-      - run: npx expo export --platform web --output-dir dist
+      - name: Testy silnika
+        run: npm run core:test
+      - name: Kontrola typów
+        run: npm run typecheck
+      - name: Build web (eksport + meta, czcionki, licencje)
+        run: npm run export:web
         working-directory: apps/app
         env:
           EXPO_NO_TELEMETRY: '1'
-      - run: node scripts/prepare-pages.mjs
-      # Publikacja do gałęzi gh-pages, z której serwowane jest GitHub Pages tego repozytorium.
+      - name: Test dymny w przeglądarce
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node apps/app/scripts/smoke-test.mjs
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

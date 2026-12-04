@@ -1,3 +1,4 @@
+import { goBack, goHome } from '@/lib/nav';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -36,9 +37,8 @@ export function NewSheetScreen() {
     if (makeDefault) setSetting('defaultSheetId', s.id);
     if (use) {
       applySheet(s.id);
-      router.dismissAll();
-      router.replace('/');
-    } else router.back();
+      goHome();
+    } else goBack();
   };
 
   return (
@@ -47,7 +47,7 @@ export function NewSheetScreen() {
         <StackHeader
           title={editing ? t.newSheet.editTitle : t.newSheet.title}
           right={
-            <IconButton accessibilityLabel={t.newFormat.cancel} onPress={() => router.back()}>
+            <IconButton accessibilityLabel={t.newFormat.cancel} onPress={() => goBack()}>
               <CloseIcon color={theme.ink} />
             </IconButton>
           }

@@ -1,0 +1,20 @@
+/**
+ * Dane serwisu i właściciela używane w stopce, regulaminie i polityce prywatności.
+ * Adres kontaktowy jest wymagany przez art. 5 ustawy o świadczeniu usług drogą elektroniczną.
+ */
+export const SITE = {
+  name: 'Kalkulator poligraficzny',
+  url: 'https://sokol798.github.io/kalkulator-poligraficzny/',
+  owner: 'Jerzy Owczak',
+  /** Adres e-mail do kontaktu i reklamacji. Pusty = w dokumentach pokazuje się formularz zgłoszeń na GitHubie. */
+  contactEmail: 'kontakt.kalkulator@gmail.com',
+  /** Publiczny kanał zgłoszeń (zawsze dostępny). */
+  issuesUrl: 'https://github.com/sokol798/kalkulator-poligraficzny/issues',
+  /** Data wejścia w życie dokumentów. */
+  legalDate: '4 grudnia 2026 r.',
+  version: '1.1.0',
+} as const;
+
+export function contactLine(): string {
+  return SITE.contactEmail ? `e-mail: ${SITE.contactEmail}` : `formularz zgłoszeń: ${SITE.issuesUrl}`;
+}

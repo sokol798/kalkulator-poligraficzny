@@ -47,6 +47,9 @@ function WheelColumn({ count, value, onChange, render, unit, accessibilityLabel,
   const dragging = useRef(false);
   const lastEmitted = useRef(value);
   const mouseStart = useRef<{ y: number; offset: number } | null>(null);
+  const wheelAcc = useRef(0);
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const [ready, setReady] = useState(false);
 
   const items = useMemo(() => Array.from({ length: count }, (_, i) => i), [count]);
@@ -54,8 +57,21 @@ function WheelColumn({ count, value, onChange, render, unit, accessibilityLabel,
   useEffect(() => {
     if (!ready || dragging.current || lastEmitted.current === value) return;
     ref.current?.scrollTo({ y: value * ROW, animated: true });
+    offset.current = value * ROW;
     lastEmitted.current = value;
   }, [value, ready]);
+
+  /** Po puszczeniu: jeśli rodzic przyciął wartość (limit 500 000), wróć kolumną na faktyczną wartość. */
+  const settle = () => {
+    setTimeout(() => {
+      const v = valueRef.current;
+      if (Math.round(offset.current / ROW) !== v) {
+        ref.current?.scrollTo({ y: v * ROW, animated: true });
+        offset.current = v * ROW;
+      }
+      lastEmitted.current = v;
+    }, 60);
+  };
 
   const emit = (y: number) => {
     const i = Math.max(0, Math.min(count - 1, Math.round(y / ROW)));
@@ -72,6 +88,7 @@ function WheelColumn({ count, value, onChange, render, unit, accessibilityLabel,
     offset.current = e.nativeEvent.contentOffset.y;
     emit(offset.current);
     dragging.current = false;
+    settle();
   };
 
   const webDrag =
@@ -96,23 +113,30 @@ function WheelColumn({ count, value, onChange, render, unit, accessibilityLabel,
             emit(y);
             mouseStart.current = null;
             dragging.current = false;
+            settle();
           },
           onResponderTerminate: () => {
             mouseStart.current = null;
             dragging.current = false;
           },
+          // Gładzik wysyła dziesiątki małych zdarzeń – sumujemy je i przesuwamy o jeden wiersz na każde ~40 px.
           onWheel: (e: { deltaY: number }) => {
-            const y = Math.max(0, Math.min((count - 1) * ROW, Math.round(offset.current / ROW) * ROW + (e.deltaY > 0 ? ROW : -ROW)));
+            wheelAcc.current += e.deltaY;
+            const steps = Math.trunc(wheelAcc.current / ROW);
+            if (!steps) return;
+            wheelAcc.current -= steps * ROW;
+            const y = Math.max(0, Math.min((count - 1) * ROW, Math.round(offset.current / ROW) * ROW + steps * ROW));
             offset.current = y;
             ref.current?.scrollTo({ y, animated: true });
             emit(y);
+            settle();
           },
         }
       : {};
 
   return (
     <View
-      style={[styles.column, { flex }, Platform.OS === 'web' && ({ cursor: 'ns-resize', userSelect: 'none' } as object)]}
+      style={[styles.column, { flex }, Platform.OS === 'web' && ({ cursor: 'ns-resize', userSelect: 'none', touchAction: 'none' } as object)]}
       accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ now: value, min: 0, max: count - 1 }}
@@ -124,6 +148,8 @@ function WheelColumn({ count, value, onChange, render, unit, accessibilityLabel,
         decelerationRate="fast"
         scrollEventThrottle={16}
         nestedScrollEnabled
+        // Na web przewijaniem steruje wyłącznie obsługa przeciągania i kółka powyżej – bez rozjazdu z wartością.
+        scrollEnabled={Platform.OS !== 'web'}
         onLayout={() => {
           ref.current?.scrollTo({ y: value * ROW, animated: false });
           setReady(true);

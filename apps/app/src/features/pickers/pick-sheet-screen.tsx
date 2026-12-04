@@ -1,3 +1,4 @@
+import { goBack, goHome } from '@/lib/nav';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -19,7 +20,6 @@ export function PickSheetScreen() {
   const unit = useUnit();
   const sheets = useAllSheets();
   const inputs = useAppStore((s) => s.inputs);
-  const rounding = useAppStore((s) => s.settings.rounding);
   const { applySheet, applyCustomSheet } = useAppStore();
   const calc = useCalculation();
   const settings = useAppStore((s) => s.settings);
@@ -29,20 +29,20 @@ export function PickSheetScreen() {
     () =>
       sheets.map((s) => ({
         sheet: s,
-        ...quickUps({ ...inputs, customSheet: null, sheetId: s.id }, resolveSheet({ ...inputs, customSheet: null, sheetId: s.id }, sheets.filter((x) => !x.builtin)), rounding),
+        ...quickUps({ ...inputs, customSheet: null, sheetId: s.id }, resolveSheet({ ...inputs, customSheet: null, sheetId: s.id }, sheets.filter((x) => !x.builtin)), settings),
       })),
-    [sheets, inputs, rounding],
+    [sheets, inputs, settings],
   );
   const group = (g: LibrarySheet['group']) => rows.filter((r) => r.sheet.group === g);
 
   const pick = (s: LibrarySheet) => {
     applySheet(s.id);
-    router.back();
+    goBack();
   };
   const useCustom = () => {
     if (custom.width > 0 && custom.height > 0) {
       applyCustomSheet(custom);
-      router.back();
+      goBack();
     }
   };
 
@@ -86,7 +86,7 @@ export function PickSheetScreen() {
           <Text variant="headerTitle" style={{ fontSize: 18 }}>
             {t.pickSheet.title}
           </Text>
-          <IconButton accessibilityLabel={t.common.close} onPress={() => router.back()} size={36} style={{ backgroundColor: theme.field }}>
+          <IconButton accessibilityLabel={t.common.close} onPress={() => goBack()} size={36} style={{ backgroundColor: theme.field }}>
             <CloseIcon color={theme.ink} />
           </IconButton>
         </View>

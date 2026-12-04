@@ -1,3 +1,4 @@
+import { goBack, goHome } from '@/lib/nav';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -38,7 +39,7 @@ export function NewFormatScreen() {
   const preview = useMemo(() => {
     const probe = { ...inputs, width, height, bleed, customSheet: null, sheetId: settings.defaultSheetId };
     const sheet = resolveSheet(probe, mySheets);
-    return { sheet, ...quickUps(probe, sheet, settings.rounding) };
+    return { sheet, ...quickUps(probe, sheet, settings) };
   }, [inputs, width, height, bleed, settings, mySheets]);
 
   const build = (): LibraryFormat => ({
@@ -54,9 +55,8 @@ export function NewFormatScreen() {
     upsertFormat(f);
     if (use) {
       applyFormat(f);
-      router.dismissAll();
-      router.replace('/');
-    } else router.back();
+      goHome();
+    } else goBack();
   };
 
   return (
@@ -66,7 +66,7 @@ export function NewFormatScreen() {
           title={editing ? t.newFormat.editTitle : t.newFormat.title}
           backLabel={t.newFormat.cancel}
           right={
-            <IconButton accessibilityLabel={t.newFormat.cancel} onPress={() => router.back()}>
+            <IconButton accessibilityLabel={t.newFormat.cancel} onPress={() => goBack()}>
               <CloseIcon color={theme.ink} />
             </IconButton>
           }
