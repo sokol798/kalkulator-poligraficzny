@@ -278,9 +278,6 @@ export function Footer() {
   );
   return (
     <View style={styles.footer}>
-      <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
-        {`© ${new Date().getFullYear()} ${t.footer.owner}`}
-      </Text>
       <View style={styles.footerLinks}>
         {link(t.footer.terms, '/regulamin')}
         <Text variant="small" color="muted">·</Text>

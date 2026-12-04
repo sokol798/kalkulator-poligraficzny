@@ -56,7 +56,9 @@ function WheelColumn({ count, value, onChange, render, unit, accessibilityLabel,
 
   useEffect(() => {
     if (!ready || dragging.current || lastEmitted.current === value) return;
-    ref.current?.scrollTo({ y: value * ROW, animated: true });
+    // Duży skok (np. wpisanie 350 000) – bez animacji, żeby kolumna od razu stanęła na właściwej wartości.
+    const far = Math.abs(Math.round(offset.current / ROW) - value) > 5;
+    ref.current?.scrollTo({ y: value * ROW, animated: !far });
     offset.current = value * ROW;
     lastEmitted.current = value;
   }, [value, ready]);

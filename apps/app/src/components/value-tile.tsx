@@ -32,7 +32,7 @@ export function ValueTile({ label, value, unit, muted, sub, onPress, accessibili
         <ChevronRight color={theme.muted} size={12} />
       </View>
       <View style={styles.valueRow}>
-        <Text variant="heroSmall" color={muted ? 'muted' : 'ink'} numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>
+        <Text variant="heroSmall" color={muted ? 'muted' : 'ink'} numberOfLines={1} style={{ flexShrink: 1, ...fitFont(value) }}>
           {value}
         </Text>
         {unit ? (
@@ -46,6 +46,15 @@ export function ValueTile({ label, value, unit, muted, sub, onPress, accessibili
       </Label>
     </Pressable>
   );
+}
+
+/** Pełna liczba zawsze widoczna: im dłuższa wartość, tym mniejsza czcionka (zamiast ucinania „35…”). */
+function fitFont(value: string): { fontSize: number; lineHeight: number; letterSpacing: number } {
+  const n = value.length;
+  if (n <= 4) return { fontSize: 48, lineHeight: 52, letterSpacing: -1.9 };
+  if (n <= 5) return { fontSize: 40, lineHeight: 46, letterSpacing: -1.5 };
+  if (n <= 6) return { fontSize: 34, lineHeight: 40, letterSpacing: -1.2 };
+  return { fontSize: 28, lineHeight: 34, letterSpacing: -0.8 };
 }
 
 const styles = StyleSheet.create({

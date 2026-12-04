@@ -128,7 +128,7 @@ export function SettingsScreen() {
         </Row>
       </Card>
 
-      <Label style={{ textAlign: 'center', marginTop: spacing.sm }}>{`${t.settings.version} ${SITE.version} · © ${new Date().getFullYear()} ${SITE.owner}`}</Label>
+      <Label style={{ textAlign: 'center', marginTop: spacing.sm }}>{`${t.settings.version} ${SITE.version}`}</Label>
       <PillButton title={t.settings.done} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
     </Screen>
   );
