@@ -48,7 +48,6 @@ export function NewFormatScreen() {
     width,
     height,
     bleed,
-    group: 'other',
   });
   const save = (use: boolean) => {
     const f = build();

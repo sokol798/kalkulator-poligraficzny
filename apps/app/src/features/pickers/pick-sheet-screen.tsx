@@ -1,19 +1,21 @@
-import { goBack, goHome } from '@/lib/nav';
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CloseIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
-import { Hairline, IconButton, Label, PillButton, Screen, SectionLabel, Text } from '@/components/ui';
+import { SeriesFilter, SizeGrid, type GridItem, type GridSection } from '@/components/size-grid';
+import { IconButton, Label, PillButton, Screen, SectionLabel, Text } from '@/components/ui';
 import { quickUps, resolveSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { fmtInt } from '@/lib/format';
-import type { LibrarySheet } from '@/lib/library-data';
+import { SHEET_SERIES } from '@/lib/library-data';
 import { useAllSheets, useAppStore } from '@/store/app-store';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
+import { goBack } from '@/lib/nav';
+
+const ALL = 'all';
 
 export function PickSheetScreen() {
   const theme = useTheme();
@@ -33,10 +35,35 @@ export function PickSheetScreen() {
       })),
     [sheets, inputs, settings],
   );
-  const group = (g: LibrarySheet['group']) => rows.filter((r) => r.sheet.group === g);
+  const [series, setSeries] = useState<string>(ALL);
+  const sections = useMemo<GridSection[]>(() => {
+    const tile = (r: (typeof rows)[number]): GridItem => {
+      const selected = !inputs.customSheet && inputs.sheetId === r.sheet.id;
+      return {
+        id: r.sheet.id,
+        title: r.sheet.name,
+        size: r.sheet.name.includes('×') ? `${t.pickSheet.margins} ${unit.fmt(r.sheet.marginTop)} / ${unit.fmt(r.sheet.marginSides)}` : unit.fmtSize(r.sheet.width, r.sheet.height),
+        width: r.sheet.width,
+        height: r.sheet.height,
+        extra: r.ups ? `${t.pickSheet.upsOn(r.ups)}\n${fmtInt(r.sheets)} ${t.pickSheet.ark}` : t.pickSheet.noFit,
+        selected,
+        muted: !r.ups,
+        badge: selected ? t.pickSheet.selected : undefined,
+      };
+    };
+    const out: GridSection[] = [];
+    if (series === ALL || series === 'mine') out.push({ key: 'mine', title: t.pickFormat.mine, items: rows.filter((r) => !r.sheet.builtin).map(tile) });
+    for (const s of SHEET_SERIES) {
+      if (series !== ALL && series !== s.key) continue;
+      out.push({ key: s.key, title: s.label, items: rows.filter((r) => r.sheet.builtin && r.sheet.series === s.key).map(tile) });
+    }
+    return out;
+  }, [rows, series, inputs.customSheet, inputs.sheetId, unit]);
+  const hasMine = sheets.some((s) => !s.builtin);
+  const filters = [{ key: ALL, label: t.pickFormat.all }, ...(hasMine ? [{ key: 'mine', label: t.pickFormat.mine }] : []), ...SHEET_SERIES.map((s) => ({ key: s.key, label: s.label.replace('Seria ', '') }))];
 
-  const pick = (s: LibrarySheet) => {
-    applySheet(s.id);
+  const pick = (id: string) => {
+    applySheet(id);
     goBack();
   };
   const useCustom = () => {
@@ -45,39 +72,6 @@ export function PickSheetScreen() {
       goBack();
     }
   };
-
-  const renderGroup = (title: string, list: typeof rows) =>
-    list.length ? (
-      <View>
-        <SectionLabel style={{ marginBottom: spacing.xs }}>{title}</SectionLabel>
-        {list.map((r, i) => {
-          const selected = !inputs.customSheet && inputs.sheetId === r.sheet.id;
-          return (
-            <View key={r.sheet.id}>
-              <Pressable onPress={() => pick(r.sheet)} accessibilityRole="button" accessibilityState={{ selected }} style={({ pressed }) => [styles.opt, pressed && { opacity: 0.6 }]}>
-                <Text variant="item" style={{ minWidth: 64 }}>
-                  {r.sheet.name}
-                </Text>
-                <Label style={{ flex: 1 }} >
-                  {`${r.sheet.name.includes('×') ? '' : `${unit.fmtSize(r.sheet.width, r.sheet.height, false)} · `}${t.pickSheet.margins} ${unit.fmt(r.sheet.marginTop)} / ${unit.fmt(r.sheet.marginSides)}`}
-                </Label>
-                <Text variant="label" color={r.ups ? 'ink' : 'muted'}>
-                  {r.ups ? `${r.ups} · ${fmtInt(r.sheets)} ${t.pickSheet.ark}` : '—'}
-                </Text>
-                {selected ? (
-                  <View style={[styles.tag, { backgroundColor: theme.ink }]}>
-                    <Text variant="small" color="onInk">
-                      {t.pickSheet.selected}
-                    </Text>
-                  </View>
-                ) : null}
-              </Pressable>
-              {i < list.length - 1 ? <Hairline /> : null}
-            </View>
-          );
-        })}
-      </View>
-    ) : null;
 
   return (
     <Screen
@@ -92,9 +86,8 @@ export function PickSheetScreen() {
         </View>
       }>
       <Label>{t.pickSheet.hint(calc.formatName, fmtInt(inputs.quantity))}</Label>
-      {renderGroup(t.pickSheet.offset, group('offset'))}
-      {renderGroup(t.pickSheet.digital, group('digital'))}
-      {renderGroup(t.pickSheet.large, group('large'))}
+      <SeriesFilter options={filters} value={series} onChange={setSeries} />
+      <SizeGrid sections={sections} onPress={pick} />
       <View>
         <SectionLabel style={{ marginBottom: spacing.sm }}>{t.pickSheet.custom}</SectionLabel>
         <View style={styles.customRow}>
@@ -114,7 +107,5 @@ export function PickSheetScreen() {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingHorizontal: spacing.xs },
-  tag: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   customRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
 });

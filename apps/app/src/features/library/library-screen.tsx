@@ -4,10 +4,11 @@ import { Alert, Platform, StyleSheet, View } from 'react-native';
 
 import { PlusIcon, SearchIcon, TrashIcon } from '@/components/icons';
 import { TextField } from '@/components/text-field';
+import { SeriesFilter, SizeGrid } from '@/components/size-grid';
 import { Chip, Empty, FormatThumb, IconButton, Label, ListItem, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
-import type { LibraryFormat, LibrarySheet } from '@/lib/library-data';
+import { FORMAT_SERIES, SHEET_SERIES, type LibraryFormat, type LibrarySheet } from '@/lib/library-data';
 import { useAllFormats, useAllSheets, useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -58,6 +59,7 @@ function FormatsList() {
   const match = (f: LibraryFormat) => !query || f.name.toLowerCase().includes(query) || `${f.width}`.includes(query) || `${f.height}`.includes(query);
   const mine = formats.filter((f) => !f.builtin && match(f));
   const standard = formats.filter((f) => f.builtin && match(f));
+  const [series, setSeries] = useState('all');
 
   const use = (f: LibraryFormat) => {
     applyFormat(f);
@@ -82,18 +84,20 @@ function FormatsList() {
           <Chip small label={t.library.use} onPress={() => use(f)} />
         </ListItem>
       ))}
-      <SectionLabel>{t.library.standard}</SectionLabel>
-      {standard.map((f) => (
-        <ListItem key={f.id} style={{ minHeight: 56, paddingVertical: 10 }}>
-          <View style={styles.inline}>
-            <Text variant="item" style={{ minWidth: 40 }}>
-              {f.name}
-            </Text>
-            <Label>{unit.fmtSize(f.width, f.height)}</Label>
-          </View>
-          <Chip small label={t.library.use} onPress={() => use(f)} />
-        </ListItem>
-      ))}
+      <SeriesFilter options={[{ key: 'all', label: t.pickFormat.all }, ...FORMAT_SERIES.map((x) => ({ key: x.key, label: x.label.replace('Seria ', '').replace(' (koperty)', '') }))]} value={series} onChange={setSeries} />
+      <SizeGrid
+        accessibilityPrefix={t.library.use}
+        sections={FORMAT_SERIES.filter((x) => series === 'all' || x.key === series).map((x) => ({
+          key: x.key,
+          title: x.label,
+          items: standard.filter((f) => f.series === x.key).map((f) => ({ id: f.id, title: f.name, size: unit.fmtSize(f.width, f.height), width: f.width, height: f.height, extra: f.bleed != null ? `${t.library.bleed} ${unit.fmtWithUnit(f.bleed)}` : undefined })),
+        }))}
+        onPress={(id) => {
+          const f = standard.find((x) => x.id === id);
+          if (f) use(f);
+        }}
+      />
+      <Label style={{ marginHorizontal: spacing.xs }}>{t.library.tapToUse}</Label>
     </>
   );
 }
@@ -104,14 +108,8 @@ function SheetsList() {
   const sheets = useAllSheets();
   const defaultId = useAppStore((s) => s.settings.defaultSheetId);
   const { setSetting, applySheet, removeSheet } = useAppStore();
-  const groups = useMemo(
-    () => [
-      { title: t.pickSheet.offset, items: sheets.filter((s) => s.group === 'offset') },
-      { title: t.pickSheet.digital, items: sheets.filter((s) => s.group === 'digital') },
-      { title: t.pickSheet.large, items: sheets.filter((s) => s.group === 'large') },
-    ],
-    [sheets],
-  );
+  const mine = sheets.filter((s) => !s.builtin);
+  const [series, setSeries] = useState('all');
 
   const row = (s: LibrarySheet) => {
     const isDefault = s.id === defaultId;
@@ -146,12 +144,33 @@ function SheetsList() {
   return (
     <>
       <Label style={{ marginHorizontal: spacing.xs }}>{t.library.sheetHint}</Label>
-      {groups.map((g) => (
-        <View key={g.title} style={{ gap: spacing.sm }}>
-          <SectionLabel>{g.title}</SectionLabel>
-          {g.items.map(row)}
+      {mine.length ? (
+        <View style={{ gap: spacing.sm }}>
+          <SectionLabel>{t.library.mine}</SectionLabel>
+          {mine.map(row)}
         </View>
-      ))}
+      ) : null}
+      <SeriesFilter options={[{ key: 'all', label: t.pickFormat.all }, ...SHEET_SERIES.map((x) => ({ key: x.key, label: x.label.replace('Seria ', '') }))]} value={series} onChange={setSeries} />
+      <SizeGrid
+        accessibilityPrefix={t.library.default}
+        sections={SHEET_SERIES.filter((x) => series === 'all' || x.key === series).map((x) => ({
+          key: x.key,
+          title: x.label,
+          items: sheets
+            .filter((sh) => sh.builtin && sh.series === x.key)
+            .map((sh) => ({
+              id: sh.id,
+              title: sh.name,
+              size: sh.name.includes('×') ? `${t.library.margins} ${unit.fmt(sh.marginTop)} / ${unit.fmt(sh.marginSides)}` : unit.fmtSize(sh.width, sh.height),
+              width: sh.width,
+              height: sh.height,
+              extra: sh.name.includes('×') ? undefined : `${t.library.margins} ${unit.fmt(sh.marginTop)} / ${unit.fmt(sh.marginSides)}`,
+              selected: sh.id === defaultId,
+              badge: sh.id === defaultId ? t.library.default : undefined,
+            })),
+        }))}
+        onPress={(id) => setSetting('defaultSheetId', id)}
+      />
     </>
   );
 }
