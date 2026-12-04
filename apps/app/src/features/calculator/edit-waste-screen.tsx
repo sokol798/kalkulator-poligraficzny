@@ -35,7 +35,7 @@ export function EditWasteScreen() {
       }>
       <Card>
         <Label>{t.calc.wasteCard}</Label>
-        <Label style={{ fontSize: 11 }}>{t.calc.wasteHint}</Label>
+        <Label style={{ fontSize: 12 }}>{t.calc.wasteHint}</Label>
         <View style={styles.row}>
           <NumberField value={waste} onChange={set} decimals={1} max={100} size="lg" placeholder="0" accessibilityLabel={t.calc.waste} format={(n) => (n > 0 ? String(n).replace('.', ',') : '')} />
           <Text variant="value" color="muted">
@@ -56,7 +56,7 @@ export function EditWasteScreen() {
             </Text>
           </Pressable>
         </View>
-        {minSheets > 0 ? <Label style={{ fontSize: 11 }}>{`${t.settings.wasteMin}: ${minSheets} ${t.common.sheets}`}</Label> : null}
+        {minSheets > 0 ? <Label style={{ fontSize: 12 }}>{`${t.settings.wasteMin}: ${minSheets} ${t.common.sheets}`}</Label> : null}
       </Card>
       <PillButton title={t.calc.done} onPress={close} />
     </Screen>

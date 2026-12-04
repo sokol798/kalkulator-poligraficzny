@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { BookmarkIcon, DownloadIcon, ShareIcon } from '@/components/icons';
+import { BookmarkIcon, DownloadIcon, LinkIcon, ShareIcon } from '@/components/icons';
 import { SheetPreview } from '@/components/sheet-preview';
 import { TextField } from '@/components/text-field';
 import { Card, IconButton, KV, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
@@ -11,7 +11,8 @@ import { summaryOf } from '@/features/calculator/use-auto-save';
 import { computeCalculation, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
-import { cardText, exportCardPdf, shareCard } from '@/lib/export';
+import { calcLink } from '@/lib/calc-link';
+import { cardText, copyCalcLink, exportCardPdf, shareCard } from '@/lib/export';
 import { goHome } from '@/lib/nav';
 import { fmtDate, fmtDec, fmtInt } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
@@ -59,6 +60,17 @@ export function CardScreen() {
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
       setShareText(cardText(name, inputs, calc, when));
+    }
+  };
+
+  const copyLink = async () => {
+    setExportMessage('');
+    setShareText('');
+    try {
+      const r = await copyCalcLink(inputs);
+      if (r === 'copied') setExportMessage(t.card.linkCopied);
+    } catch {
+      setShareText(calcLink(inputs));
     }
   };
 
@@ -118,6 +130,7 @@ export function CardScreen() {
         <PillButton kind="secondary" title={t.card.pdf} icon={<DownloadIcon color={theme.ink} />} style={{ flex: 1 }} disabled={!calc.ups} onPress={() => void print()} />
         <PillButton kind="secondary" title={t.card.share} icon={<ShareIcon color={theme.ink} />} style={{ flex: 1 }} disabled={!calc.ups} onPress={() => void share()} />
       </View>
+      <PillButton kind="secondary" title={t.card.copyLink} icon={<LinkIcon color={theme.ink} />} disabled={!calc.ups} onPress={() => void copyLink()} />
 
       <PillButton
         title={t.card.newCalc}

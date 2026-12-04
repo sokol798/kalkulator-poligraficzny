@@ -142,6 +142,30 @@ function WheelColumn({ count, value, onChange, render, unit, accessibilityLabel,
       accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ now: value, min: 0, max: count - 1 }}
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={count - 1}
+      aria-valuetext={render(value, true)}
+      focusable
+      // Klawiatura (web) i czytniki ekranu: strzałki / gesty zmieniają wartość o 1, PageUp/PageDown o 10.
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'increment') onChange(Math.min(count - 1, value + 1));
+        if (e.nativeEvent.actionName === 'decrement') onChange(Math.max(0, value - 1));
+      }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      {...(Platform.OS === 'web'
+        ? {
+            tabIndex: 0,
+            onKeyDown: (ev: unknown) => {
+              const e = ev as { nativeEvent?: { key?: string }; key?: string; preventDefault?: () => void };
+              const key = e.key ?? e.nativeEvent?.key ?? '';
+              const step = ({ ArrowUp: -1, ArrowDown: 1, PageUp: -10, PageDown: 10, Home: -count, End: count } as Record<string, number>)[key];
+              if (step === undefined) return;
+              e.preventDefault?.();
+              onChange(Math.max(0, Math.min(count - 1, value + step)));
+            },
+          }
+        : {} as object)}
       {...webDrag}>
       <ScrollView
         ref={ref}
@@ -167,8 +191,8 @@ function WheelColumn({ count, value, onChange, render, unit, accessibilityLabel,
         {items.map((i) => {
           const selected = i === value;
           return (
-            <View key={i} style={styles.row}>
-              <Text variant={selected ? 'input' : 'value'} color={selected ? 'ink' : 'muted'} style={[styles.num, !selected && { opacity: 0.55 }]}>
+            <View key={i} style={styles.row} aria-hidden={!selected} importantForAccessibility={selected ? 'auto' : 'no-hide-descendants'}>
+              <Text variant={selected ? 'input' : 'value'} color={selected ? 'ink' : 'muted'} style={styles.num}>
                 {render(i, selected)}
               </Text>
               {selected ? (

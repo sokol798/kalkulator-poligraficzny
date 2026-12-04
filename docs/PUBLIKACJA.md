@@ -1,0 +1,58 @@
+# Pakiet publikacyjny – Kalkulator poligraficzny
+
+**Adres:** https://sokol798.github.io/kalkulator-poligraficzny/
+
+Przykładowy link do gotowego obliczenia (wizytówki 90 × 50, 5000 szt., SRA3, 350 g, 0,90 zł/ark.):
+https://sokol798.github.io/kalkulator-poligraficzny/?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9
+
+## Lista kontrolna przed publikacją
+
+- [ ] Otwórz stronę na telefonie w oknie prywatnym i kliknij „Oblicz” (wymusza najnowszą wersję).
+- [ ] Wyślij próbną wiadomość na kontakt.kalkulator@gmail.com i sprawdź, że dochodzi – ten adres jest w Regulaminie i Polityce prywatności.
+- [ ] Sprawdź podgląd linku: wklej adres w wiadomości do siebie na Messengerze lub w debuggerze udostępniania Facebooka – powinien pojawić się obrazek z ikoną i tytułem.
+- [ ] Przeczytaj Regulamin i Politykę prywatności (Ustawienia › Informacje prawne). Jeśli działasz jako firma, warto, by przejrzał je prawnik.
+- [ ] Zajrzyj czasem do zakładki Issues na GitHubie – tam też mogą trafiać zgłoszenia.
+- [ ] Przed wklejeniem posta sprawdź regulamin danego forum lub grupy (część zabrania autopromocji albo wymaga zgody moderatora).
+
+## Krótki opis (1 zdanie)
+
+Darmowy kalkulator poligraficzny w przeglądarce: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, ile waży i kosztuje papier.
+
+## Post na forum (dłuższy)
+
+> **Darmowy kalkulator poligraficzny – użytki, arkusze, papier**
+>
+> Cześć, zrobiłem prosty kalkulator dla drukarni, grafików i osób zamawiających druk:
+> https://sokol798.github.io/kalkulator-poligraficzny/
+>
+> Co liczy:
+> - ile użytków zmieści się na arkuszu (sam wybiera najlepszy układ, także mieszany),
+> - ile arkuszy potrzeba na nakład, z naddatkiem i zaokrąglaniem,
+> - wagę i koszt papieru, także koszt na sztukę,
+> - podpowiada arkusz, na którym zużyjesz mniej papieru.
+>
+> Ma bibliotekę formatów (A, B, C, RA, SRA, handlowe, wizytówki, plakaty), kartę zlecenia z PDF i link do obliczenia, który można wkleić tutaj w wątku.
+>
+> Działa w przeglądarce na telefonie i komputerze, bez logowania. Nic nie zbiera – dane zostają na Twoim urządzeniu.
+>
+> Wyniki są orientacyjne, zawsze warto potwierdzić je z drukarnią. Chętnie przyjmę uwagi i propozycje: kontakt.kalkulator@gmail.com
+
+## Post na Facebooka (krótki)
+
+> Zrobiłem darmowy kalkulator poligraficzny 🖨️ Wpisujesz format, nakład i arkusz – dostajesz liczbę użytków, arkuszy, wagę i koszt papieru oraz kartę zlecenia do PDF. Bez logowania, działa na telefonie.
+> 👉 https://sokol798.github.io/kalkulator-poligraficzny/
+
+## Odpowiedzi na częste pytania
+
+- **Czy to płatne / czy zbiera dane?** Nie. Nie ma kont, cookies ani analityki. Ustawienia i historia (jeśli włączysz zapis) są tylko w Twojej przeglądarce.
+- **Skąd te marginesy?** To typowe wartości chwytu maszyny (offset 8–15 mm, cyfra 5 mm). Można je zmienić przy każdym obliczeniu i w ustawieniach.
+- **Czemu B1 ma 700 × 1000, a nie 707 × 1000?** Arkusze drukowe w Polsce mają wymiary handlowe 700 × 1000. Formaty produktów serii B są w wymiarach ISO.
+- **Czy uwzględnia kierunek włókna / druk dwustronny / koszty druku?** Nie, liczy układ, arkusze i papier. Koszt to tylko papier według podanej ceny za arkusz.
+- **Jak podać komuś mój wynik?** Karta zlecenia › „Kopiuj link do obliczenia”.
+- **Dodać do ekranu telefonu?** Safari: Udostępnij › Do ekranu początkowego. Chrome: menu › Dodaj do ekranu głównego.
+
+## Materiały
+
+- Obrazek do posta / podglądu linku: `apps/app/public/og.png` (1200 × 630).
+- Ikona: `apps/app/public/icon-512.png`.
+- Zrzuty ekranów: `docs/screenshots/`.

@@ -57,7 +57,7 @@ await page.getByRole('button', { name: 'Karta zlecenia' }).click();
 await page.waitForTimeout(400);
 check((await page.innerText('body')).includes('Format netto'), 'karta zlecenia');
 await page.goto(url, { waitUntil: 'networkidle' });
-await page.getByRole('button', { name: 'Nakład', exact: true }).click();
+await page.getByRole('button', { name: /^Nakład \(szt\.\)/ }).click();
 await page.waitForTimeout(400);
 await page.getByRole('button', { name: '2500' }).click();
 await page.getByRole('button', { name: 'Gotowe' }).last().click();
@@ -73,6 +73,15 @@ for (const [route, text] of [['regulamin', '§ 1. Postanowienia ogólne'], ['pol
   await page.goto(`${url}${route}`, { waitUntil: 'networkidle' });
   check((await page.innerText('body')).includes(text), `strona /${route}`);
 }
+await page.goto(`${url}settings/theme`, { waitUntil: 'networkidle' });
+check((await page.innerText('body')).includes('Czarny'), 'bezpośredni link do podstrony ustawień');
+await page.goto(`${url}nie-ma-takiej-strony`, { waitUntil: 'networkidle' });
+check((await page.innerText('body')).includes('Nie ma takiej strony'), 'polska strona 404');
+await page.goto(`${url}?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(400);
+const linked = await page.innerText('body');
+check(/Potrzebujesz/.test(linked) && /SRA3/.test(linked) && /5000/.test(linked.replace(/\s/g, '')), 'link do obliczenia otwiera gotowy wynik');
+check(!page.url().includes('?'), 'adres czyszczony po wczytaniu linku');
 for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.txt', 'robots.txt', 'sitemap.xml']) {
   const r = await page.request.get(`${url}${f}`);
   check(r.ok() && (await r.body()).length > 0, `plik ${f}`);

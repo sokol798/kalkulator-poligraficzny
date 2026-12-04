@@ -86,7 +86,7 @@ export function SizeGrid({ sections, onPress, onLongPress, accessibilityPrefix }
                     </Text>
                   ) : null}
                   {it.badge ? (
-                    <Text variant="small" color={it.selected ? 'onInk' : 'muted'} style={{ fontSize: 10 }}>
+                    <Text variant="small" color={it.selected ? 'onInk' : 'muted'} style={{ fontSize: 12 }}>
                       {it.badge}
                     </Text>
                   ) : null}

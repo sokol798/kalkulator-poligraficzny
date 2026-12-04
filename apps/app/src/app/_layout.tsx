@@ -1,12 +1,12 @@
 import '@/global.css';
 
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, useFonts } from '@expo-google-fonts/inter';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
+import { useAppFonts } from '@/hooks/use-app-fonts';
 import { cleanupLegacyServiceWorker } from '@/lib/cleanup-legacy-sw';
 import { palette } from '@/theme/tokens';
 import { useAppColorScheme } from '@/theme/use-theme';
@@ -16,7 +16,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const scheme = useAppColorScheme();
   const colors = palette[scheme === 'dark' ? 'dark' : 'light'];
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
+  const [fontsLoaded, fontError] = useAppFonts();
 
   useEffect(() => {
     if (fontsLoaded || fontError || Platform.OS === 'web') SplashScreen.hideAsync();
@@ -73,7 +73,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
       <Text style={{ fontSize: 14, color: '#5c6670', textAlign: 'center', maxWidth: 420 }}>
         Spróbuj ponownie. Jeśli błąd się powtarza, wyczyść zapisane dane aplikacji – historia i ustawienia zostaną usunięte.
       </Text>
-      <Text style={{ fontSize: 11, color: '#5c6670', textAlign: 'center' }}>{error.message}</Text>
+      <Text style={{ fontSize: 12, color: '#5c6670', textAlign: 'center' }}>{error.message}</Text>
       <Pressable onPress={() => void retry()} accessibilityRole="button" style={{ backgroundColor: '#111111', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 }}>
         <Text style={{ color: '#ffffff', fontWeight: '600' }}>Spróbuj ponownie</Text>
       </Pressable>

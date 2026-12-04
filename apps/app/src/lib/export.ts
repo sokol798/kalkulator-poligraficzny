@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform, Share } from 'react-native';
 
 import { strategyLabel, type Calculation } from '@/hooks/use-calculation';
+import { calcLink } from '@/lib/calc-link';
 import { fmtDate, fmtDec, fmtInt, fmtNum } from '@/lib/format';
 import type { CalcInputs, HistoryEntry } from '@/store/app-store';
 
@@ -22,6 +23,7 @@ export function cardText(name: string, inputs: CalcInputs, c: Calculation, when 
     `Papier: ${inputs.grammage} g/m², ${fmtDec(c.totalWeightKg, 1)} kg (${fmtInt(c.grossSheets)} × ${fmtDec(c.sheetWeightG, 1)} g)`,
     ...(c.cost != null ? [`Koszt papieru: ${fmtDec(c.cost, 2)} zł (${fmtInt(c.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`] : []),
     `Data: ${fmtDate(when)}`,
+    `Link do obliczenia: ${calcLink(inputs)}`,
   ].join('\n');
 }
 
@@ -174,4 +176,17 @@ export async function exportHistoryCsv(entries: HistoryEntry[]): Promise<void> {
   file.create();
   file.write(csv);
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: filename });
+}
+
+/** Kopiuje link do obliczenia (web: schowek; aplikacja: systemowe udostępnianie). */
+export async function copyCalcLink(inputs: CalcInputs): Promise<'copied' | 'shared'> {
+  const url = calcLink(inputs);
+  if (Platform.OS === 'web') {
+    const nav = globalThis.navigator as Navigator & { clipboard?: { writeText(s: string): Promise<void> } };
+    if (!nav.clipboard) throw new Error('Schowek niedostępny');
+    await nav.clipboard.writeText(url);
+    return 'copied';
+  }
+  await Share.share({ message: url });
+  return 'shared';
 }

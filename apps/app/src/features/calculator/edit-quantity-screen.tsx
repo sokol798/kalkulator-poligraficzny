@@ -37,7 +37,7 @@ export function EditQuantityScreen() {
       <Card>
         <View style={styles.between}>
           <Label>{t.calc.quantity}</Label>
-          <Label style={{ fontSize: 11 }}>{t.calc.quantityMax}</Label>
+          <Label style={{ fontSize: 12 }}>{t.calc.quantityMax}</Label>
         </View>
         <View style={styles.stepper}>
           <Step label="−" onPress={() => set(stepQuantity(quantity, -1))} accessibilityLabel={t.calc.less} />

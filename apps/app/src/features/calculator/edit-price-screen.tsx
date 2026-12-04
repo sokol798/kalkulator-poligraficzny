@@ -34,7 +34,7 @@ export function EditPriceScreen() {
       }>
       <Card>
         <Label>{t.calc.priceCard}</Label>
-        <Label style={{ fontSize: 11 }}>{t.calc.priceHint}</Label>
+        <Label style={{ fontSize: 12 }}>{t.calc.priceHint}</Label>
         <View style={styles.row}>
           <NumberField value={price} onChange={set} decimals={2} size="lg" placeholder={t.calc.pricePlaceholder} accessibilityLabel={t.calc.price} format={(n) => (n > 0 ? n.toFixed(2).replace('.', ',') : '')} />
           <Text variant="value" color="muted">

@@ -30,7 +30,6 @@ const head = [
   `<meta name="mobile-web-app-capable" content="yes"/>`,
   `<meta name="apple-mobile-web-app-title" content="Kalkulator"/>`,
   `<meta name="author" content="Jerzy Owczak"/>`,
-  `<link rel="canonical" href="${siteUrl}"/>`,
   `<link rel="manifest" href="${base}/manifest.webmanifest"/>`,
   `<link rel="apple-touch-icon" href="${base}/apple-touch-icon.png"/>`,
   `<link rel="preload" href="${base}/fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin/>`,
@@ -69,13 +68,32 @@ if (!/<script\b[^>]*\bsrc="[^"]*\/_expo\/static\/js\/web\/[^"]+"/.test(indexHtml
   throw new Error('Eksport Expo nie zawiera skryptów potrzebnych do uruchomienia kalkulatora.');
 }
 
+const PAGE_TITLES = {
+  '': title,
+  regulamin: 'Regulamin – Kalkulator poligraficzny',
+  'polityka-prywatnosci': 'Polityka prywatności – Kalkulator poligraficzny',
+  licencje: 'Licencje – Kalkulator poligraficzny',
+  help: 'Jak liczymy użytki i arkusze – Kalkulator poligraficzny',
+  card: 'Karta zlecenia – Kalkulator poligraficzny',
+  library: 'Biblioteka formatów i arkuszy – Kalkulator poligraficzny',
+  history: 'Historia obliczeń – Kalkulator poligraficzny',
+  settings: 'Ustawienia – Kalkulator poligraficzny',
+  'pick-sheet': 'Wybierz arkusz – Kalkulator poligraficzny',
+  'pick-format': 'Wybierz format – Kalkulator poligraficzny',
+};
+/** Strony pomocnicze (edycja, wybór) nie powinny trafiać do wyszukiwarki jako osobne wyniki. */
+const NOINDEX = /^(card|edit-|pick-|new-|settings|history|library|information|\+not-found|_sitemap)/;
+
 let count = 0;
 function patch(file) {
   let html = fs.readFileSync(file, 'utf8');
   if (html.includes('id="inter-font"')) return;
+  const route = path.relative(dist, file).replace(/\\/g, '/').replace(/(index)?\.html$/, '').replace(/\/$/, '');
+  const pageTitle = PAGE_TITLES[route] ?? title;
+  html = html.replace(/<title>[^<]*<\/title>/g, '');
+  html = html.replace('</head>', `<title>${pageTitle}</title><link rel="canonical" href="${siteUrl}${route}"/>${NOINDEX.test(route) ? '<meta name="robots" content="noindex"/>' : ''}</head>`);
   html = html.replace(/<html lang="[^"]*"/, '<html lang="pl"');
   html = html.replace(/<meta name="viewport" content="[^"]*"\/>/, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>');
-  if (!/<title>[^<]+<\/title>/.test(html)) html = html.replace(/<title><\/title>/, '').replace('</head>', `<title>${title}</title></head>`);
   html = html.replace('</head>', `${head}</head>`);
   html = html.replace(
     /<body>/,
@@ -115,10 +133,12 @@ fs.writeFileSync(
     2,
   ),
 );
-fs.copyFileSync(path.join(dist, 'index.html'), path.join(dist, '404.html'));
+// GitHub Pages pokazuje 404.html dla nieistniejących adresów – używamy polskiej strony „Nie ma takiej strony”.
+const notFound = path.join(dist, '+not-found.html');
+fs.copyFileSync(fs.existsSync(notFound) ? notFound : path.join(dist, 'index.html'), path.join(dist, '404.html'));
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`);
-const pages = ['', 'regulamin', 'polityka-prywatnosci', 'licencje', 'help'];
+const pages = ['', 'help', 'regulamin', 'polityka-prywatnosci', 'licencje'];
 fs.writeFileSync(
   path.join(dist, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')}\n</urlset>\n`,

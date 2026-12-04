@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,9 +12,10 @@ import { summaryOf } from '@/features/calculator/use-auto-save';
 import { suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
+import { parseCalcLink } from '@/lib/calc-link';
 import { fmtDec, fmtInt } from '@/lib/format';
-import { BLEED_OPTIONS, MARGIN_TOP_OPTIONS, QUICK_FORMAT_IDS, QUICK_GRAMMAGES } from '@/lib/library-data';
-import { findFormat, useAllSheets, useAppStore } from '@/store/app-store';
+import { BLEED_OPTIONS, BUILTIN_FORMATS, MARGIN_TOP_OPTIONS, QUICK_FORMAT_IDS, QUICK_GRAMMAGES } from '@/lib/library-data';
+import { findFormat, findSheet, useAllSheets, useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -34,14 +35,42 @@ export function CalculatorScreen() {
   const firstRender = useRef(true);
   const suggestion = useMemo(() => (computed ? suggestSheet(inputs, settings, allSheets, calc) : null), [computed, inputs, settings, allSheets, calc]);
 
+  const skipReset = useRef(false);
+  const params = useLocalSearchParams();
+
   // Wynik pokazujemy dopiero po „Oblicz”; każda zmiana danych chowa go ponownie.
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
       return;
     }
+    if (skipReset.current) {
+      skipReset.current = false;
+      return;
+    }
     setComputed(false);
   }, [inputs]);
+
+  // Otwarcie „linku do obliczenia” (np. z forum): wstawiamy dane z adresu i od razu pokazujemy wynik.
+  useEffect(() => {
+    const parsed = parseCalcLink(params);
+    if (!parsed) return;
+    const apply = () => {
+      const st = useAppStore.getState();
+      if (parsed.sheetId && !findSheet(parsed.sheetId, st.sheets)) delete parsed.sheetId;
+      if (parsed.formatId && !findFormat(parsed.formatId, st.formats)) parsed.formatId = null;
+      // Bez nazwy formatu w linku rozpoznajemy go po wymiarach (np. 90 × 50 → „Wizytówka 90 × 50”).
+      if (!parsed.formatId) parsed.formatId = [...st.formats, ...BUILTIN_FORMATS].find((f) => f.width === parsed.width && f.height === parsed.height)?.id ?? null;
+      skipReset.current = true;
+      st.loadInputs({ ...st.inputs, ...parsed });
+      setComputed(true);
+      // Czyścimy adres, żeby odświeżenie strony nie nadpisało późniejszych zmian danymi z linku.
+      router.setParams(Object.fromEntries(Object.keys(params).map((k) => [k, undefined])) as never);
+    };
+    if (useAppStore.persist.hasHydrated()) apply();
+    else return useAppStore.persist.onFinishHydration(apply);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const compute = () => {
     setComputed(true);
@@ -172,7 +201,7 @@ export function CalculatorScreen() {
             ))}
             {otherField({ value: unit.toDisplay(marginTop), isCustom: customMargin, onChange: (v) => setInput('marginTop', unit.fromDisplay(v)), decimals: unit.digits, max: unit.toDisplay(100), label: t.calc.margins(unit.unit) })}
           </View>
-          <Label style={{ fontSize: 11 }}>{t.calc.marginsSides(unit.fmtWithUnit(calc.sheet.marginSides))}</Label>
+          <Label style={{ fontSize: 12 }}>{t.calc.marginsSides(unit.fmtWithUnit(calc.sheet.marginSides))}</Label>
         </Card>
       </View>
 

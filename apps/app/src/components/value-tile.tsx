@@ -24,7 +24,7 @@ export function ValueTile({ label, value, unit, muted, sub, onPress, accessibili
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityLabel}
       accessibilityValue={{ text: `${value}${unit ? ` ${unit}` : ''}` }}
       style={({ pressed }) => [styles.tile, { backgroundColor: theme.surface, opacity: pressed ? 0.75 : 1 }]}>
       <View style={styles.top}>
@@ -41,7 +41,7 @@ export function ValueTile({ label, value, unit, muted, sub, onPress, accessibili
           </Text>
         ) : null}
       </View>
-      <Label style={{ fontSize: 11 }} numberOfLines={1}>
+      <Label style={{ fontSize: 12 }} numberOfLines={2}>
         {sub ?? t.calc.tapToEdit}
       </Label>
     </Pressable>

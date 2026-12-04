@@ -14,7 +14,7 @@ export function MenuTitle({ title, open, onToggle }: { title: string; open: bool
     <Pressable
       onPress={onToggle}
       accessibilityRole="button"
-      accessibilityLabel={open ? t.menu.close : t.menu.open}
+      accessibilityLabel={`${title} – ${open ? t.menu.close : t.menu.open}`.toLowerCase().replace(/^./, (c) => c.toUpperCase())}
       accessibilityState={{ expanded: open }}
       hitSlop={8}
       style={({ pressed }) => [styles.title, pressed && { opacity: 0.7 }]}>

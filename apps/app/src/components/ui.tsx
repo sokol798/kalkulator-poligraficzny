@@ -25,8 +25,10 @@ export function Screen({ children, header, bottomInset = 0, scroll = true, style
   const insets = useSafeAreaInsets();
   const body = (
     <View style={[styles.content, style]}>
-      {header}
-      {children}
+      {header ? <View role="banner">{header}</View> : null}
+      <View role="main" style={styles.main}>
+        {children}
+      </View>
       {footer ? <Footer /> : null}
     </View>
   );
@@ -177,6 +179,7 @@ export function Segmented<T extends string>({ options, value, onChange, style, s
             onPress={() => onChange(o.value)}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
+            aria-checked={on}
             style={({ pressed }) => [styles.segItem, on && { backgroundColor: surface ? theme.ink : theme.surface }, pressed && { opacity: 0.8 }]}>
             <Text variant="label" color={on ? (surface ? 'onInk' : 'ink') : 'muted'} numberOfLines={1}>
               {o.label}
@@ -248,6 +251,7 @@ export function Toggle({ value, onChange, accessibilityLabel }: { value: boolean
       onPress={() => onChange(!value)}
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
+      aria-checked={value}
       accessibilityLabel={accessibilityLabel}
       style={[styles.toggle, { backgroundColor: value ? theme.ink : theme.border }]}>
       <View style={[styles.knob, { backgroundColor: theme.surface, alignSelf: value ? 'flex-end' : 'flex-start' }]} />
@@ -277,7 +281,7 @@ export function Footer() {
     </Pressable>
   );
   return (
-    <View style={styles.footer}>
+    <View role="contentinfo" style={styles.footer}>
       <View style={styles.footerLinks}>
         {link(t.footer.terms, '/regulamin')}
         <Text variant="small" color="muted">·</Text>
@@ -285,7 +289,7 @@ export function Footer() {
         <Text variant="small" color="muted">·</Text>
         {link(t.footer.licenses, '/licencje')}
       </View>
-      <Text variant="small" color="muted" style={{ textAlign: 'center', fontSize: 11 }}>
+      <Text variant="small" color="muted" style={{ textAlign: 'center', fontSize: 12 }}>
         {t.footer.note}
       </Text>
     </View>
@@ -308,6 +312,7 @@ const styles = StyleSheet.create({
   footerLinks: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' },
   scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: layout.pagePadding },
   content: { width: '100%', maxWidth: layout.maxContentWidth, gap: spacing.md },
+  main: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.control, marginBottom: spacing.xs },
   card: { borderRadius: radius.lg, paddingHorizontal: layout.pagePadding, paddingVertical: 14, gap: spacing.md },
   section: { marginTop: spacing.sm, marginBottom: -spacing.xs, marginHorizontal: spacing.xs },

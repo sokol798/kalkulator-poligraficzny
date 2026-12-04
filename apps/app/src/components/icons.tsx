@@ -93,3 +93,8 @@ export const StarIcon = ({ size = 14, color, filled }: P & { filled?: boolean })
     <Path d="M8 1.5l2 4.3 4.7.5-3.5 3.2 1 4.6L8 11.7l-4.2 2.4 1-4.6L1.3 6.3 6 5.8z" fill={filled ? color : 'none'} stroke={color} strokeWidth={1.3} strokeLinejoin="round" />
   </Svg>
 );
+export const LinkIcon = ({ size = 16, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 16 16">
+    <Path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 0 1-4-4L5 7.5" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
+  </Svg>
+);

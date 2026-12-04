@@ -60,7 +60,8 @@ function ChoiceCard({ field, value, onChange }: { field: ChoiceField; value: unk
           const on = o.value === value;
           return (
             <View key={String(o.value)}>
-              <Pressable onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={({ pressed }) => [styles.opt, pressed && { opacity: 0.6 }]}>
+              <Pressable onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+            aria-checked={on} style={({ pressed }) => [styles.opt, pressed && { opacity: 0.6 }]}>
                 <Text variant="body" style={{ flex: 1 }}>
                   {o.label}
                   {field.custom?.unit && typeof o.value === 'number' && !o.label.includes(field.custom.unit) ? <Label>{`  ${field.custom.unit}`}</Label> : null}
