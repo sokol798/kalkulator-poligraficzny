@@ -109,3 +109,20 @@ export const ChecklistIcon = ({ size = 18, color }: P) => (
     <Path d="M2.5 4.5l1.5 1.5 2.5-2.5M2.5 9.5l1.5 1.5 2.5-2.5M2.5 14.5l1.5 1.5 2.5-2.5M9 5h7M9 10h7M9 15h5" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
+export const DocumentIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M4.5 1.8h6l3 3v11.4h-9z" fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+    <Path d="M7 9h4.5M7 12h4.5" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
+  </Svg>
+);
+export const RefreshIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M14.5 9a5.5 5.5 0 1 1-1.8-4.1M13 2.5v3h-3" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+export const SheetIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Rect x={3.5} y={1.8} width={11} height={14.4} rx={1.5} fill="none" stroke={color} strokeWidth={1.5} />
+    <Path d="M5.8 5h2.6v3H5.8zM9.6 5h2.6v3H9.6zM5.8 10h2.6v3H5.8zM9.6 10h2.6v3H9.6z" fill={color} stroke="none" />
+  </Svg>
+);

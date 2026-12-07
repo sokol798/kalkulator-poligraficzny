@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CalculatorIcon, ChecklistIcon, ChevronDown, ChevronRight, GearIcon, HistoryIcon, LibraryIcon, RulerIcon } from '@/components/icons';
+import { CalculatorIcon, ChecklistIcon, ChevronDown, ChevronRight, GearIcon, HistoryIcon, LibraryIcon, RulerIcon, SheetIcon } from '@/components/icons';
 import { Card, Hairline, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
 import { radius, spacing } from '@/theme/tokens';
@@ -72,13 +72,31 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
         }),
       })),
     },
-    ...(extra.length ? [{ title: TOOLS.find((x) => x.key === active)!.label, items: extra.map((e) => ({ ...e, onPress: go(e.onPress) })) }] : []),
     { title: 'Więcej', items: common },
   ];
+  const actions = extra.map((e) => ({ ...e, onPress: go(e.onPress) }));
   return (
     <Card style={{ paddingVertical: 6, gap: 0 }} accessibilityRole="menu">
       {sections.map((sec, si) => (
         <View key={sec.title} style={si ? { marginTop: spacing.sm } : undefined}>
+          {si === 1 && actions.length ? (
+            <View style={styles.actions}>
+              {actions.map((a) => (
+                <Pressable
+                  key={a.label}
+                  onPress={a.onPress}
+                  disabled={a.disabled}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ disabled: !!a.disabled }}
+                  style={({ pressed }) => [styles.action, { backgroundColor: theme.field, opacity: a.disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
+                  {a.icon}
+                  <Text variant="label" numberOfLines={1}>
+                    {a.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <Text variant="section" color="muted" style={{ marginTop: spacing.xs, marginBottom: 2 }}>
             {sec.title}
           </Text>
@@ -119,7 +137,7 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
 function ToolIcon({ tool, color }: { tool: ToolKey; color: string }) {
   switch (tool) {
     case 'calc':
-      return <LibraryIcon color={color} />;
+      return <SheetIcon color={color} />;
     case 'basic':
       return <CalculatorIcon color={color} />;
     case 'convert':
@@ -133,4 +151,6 @@ const styles = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   arrow: { width: 24, height: 24, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 6 },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, marginTop: spacing.xs },
+  action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.md, paddingHorizontal: spacing.sm },
 });
