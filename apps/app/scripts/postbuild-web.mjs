@@ -147,4 +147,16 @@ fs.writeFileSync(
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')}\n</urlset>\n`,
 );
 execFileSync(process.execPath, [path.join(appDir, 'scripts/third-party-licenses.mjs'), path.join(dist, 'licencje.txt')], { stdio: 'inherit' });
+// Lista plików tej wersji: przy kolejnej publikacji zostają one na serwerze, żeby otwarte wcześniej karty
+// (np. Safari na iPhonie) mogły nadal otwierać ekrany. Patrz krok w .github/workflows/pages.yml.
+const own = [];
+const walk = (dir) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) walk(full);
+    else own.push(path.relative(dist, full).split(path.sep).join('/'));
+  }
+};
+walk(path.join(dist, '_expo'));
+fs.writeFileSync(path.join(dist, 'build-files.txt'), own.sort().join('\n') + '\n');
 console.log(`postbuild: ${count} plików HTML uzupełnionych, baza ${base || '/'}`);

@@ -9,6 +9,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import { useAppFonts } from '@/hooks/use-app-fonts';
 import { cleanupLegacyServiceWorker } from '@/lib/cleanup-legacy-sw';
 import { registerOffline } from '@/lib/offline';
+import { isStaleChunkError, recoverFromStaleChunk } from '@/lib/stale-version';
 import { palette } from '@/theme/tokens';
 import { useAppColorScheme } from '@/theme/use-theme';
 
@@ -65,6 +66,11 @@ export default function RootLayout() {
 
 /** Ekran awaryjny zamiast pustej strony, gdy coś pójdzie nie tak. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  // Plik ekranu ze starej wersji (po publikacji nowej) – wczytujemy stronę od nowa.
+  const stale = isStaleChunkError(error);
+  useEffect(() => {
+    if (stale) recoverFromStaleChunk(error);
+  }, [stale, error]);
   const reset = () => {
     try {
       if (Platform.OS === 'web') globalThis.localStorage?.removeItem('printcalc-v3');
@@ -75,17 +81,26 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
   };
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: '#eceff2' }}>
-      <Text style={{ fontSize: 20, fontWeight: '600', color: '#111111', textAlign: 'center' }}>Coś poszło nie tak</Text>
+      <Text style={{ fontSize: 20, fontWeight: '600', color: '#111111', textAlign: 'center' }}>{stale ? 'Jest nowa wersja kalkulatora' : 'Coś poszło nie tak'}</Text>
       <Text style={{ fontSize: 14, color: '#5c6670', textAlign: 'center', maxWidth: 420 }}>
-        Spróbuj ponownie. Jeśli błąd się powtarza, wyczyść zapisane dane aplikacji – historia i ustawienia zostaną usunięte.
+        {stale ? 'Wczytuję ją… Jeśli strona się nie odświeży, dotknij „Odśwież stronę”. Twoje dane zostają.' : 'Spróbuj ponownie. Jeśli błąd się powtarza, wyczyść zapisane dane aplikacji – historia i ustawienia zostaną usunięte.'}
       </Text>
-      <Text style={{ fontSize: 12, color: '#5c6670', textAlign: 'center' }}>{error.message}</Text>
-      <Pressable onPress={() => void retry()} accessibilityRole="button" style={{ backgroundColor: '#111111', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 }}>
-        <Text style={{ color: '#ffffff', fontWeight: '600' }}>Spróbuj ponownie</Text>
-      </Pressable>
-      <Pressable onPress={reset} accessibilityRole="button" style={{ borderRadius: 999, borderWidth: 1, borderColor: '#dbe0e5', paddingHorizontal: 22, paddingVertical: 12 }}>
-        <Text style={{ color: '#111111' }}>Wyczyść dane i uruchom ponownie</Text>
-      </Pressable>
+      {stale ? null : <Text style={{ fontSize: 12, color: '#5c6670', textAlign: 'center' }}>{error.message}</Text>}
+      {stale ? (
+        <Pressable onPress={() => globalThis.location?.reload()} accessibilityRole="button" style={{ backgroundColor: '#111111', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 }}>
+          <Text style={{ color: '#ffffff', fontWeight: '600' }}>Odśwież stronę</Text>
+        </Pressable>
+      ) : null}
+      {stale ? null : (
+        <>
+          <Pressable onPress={() => void retry()} accessibilityRole="button" style={{ backgroundColor: '#111111', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 }}>
+            <Text style={{ color: '#ffffff', fontWeight: '600' }}>Spróbuj ponownie</Text>
+          </Pressable>
+          <Pressable onPress={reset} accessibilityRole="button" style={{ borderRadius: 999, borderWidth: 1, borderColor: '#dbe0e5', paddingHorizontal: 22, paddingVertical: 12 }}>
+            <Text style={{ color: '#111111' }}>Wyczyść dane i uruchom ponownie</Text>
+          </Pressable>
+        </>
+      )}
     </View>
   );
 }

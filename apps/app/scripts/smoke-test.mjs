@@ -148,7 +148,7 @@ await page.goto(`${url}specyfikacja?c=posters&w=500&h=700&b=5&s=10&m=large&p=unc
 await page.waitForTimeout(500);
 const specLinked = await page.innerText('body');
 check(specLinked.includes('510 × 710 mm') && !page.url().includes('?'), 'link do specyfikacji: plakat 500 × 700 + spady 5 mm');
-for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.txt', 'robots.txt', 'sitemap.xml']) {
+for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.txt', 'robots.txt', 'sitemap.xml', 'build-files.txt', 'app-sw.js']) {
   const r = await page.request.get(`${url}${f}`);
   check(r.ok() && (await r.body()).length > 0, `plik ${f}`);
 }
