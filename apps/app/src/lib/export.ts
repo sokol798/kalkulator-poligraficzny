@@ -70,11 +70,11 @@ export function cardHtml(name: string, inputs: CalcInputs, c: Calculation, when 
 </body></html>`;
 }
 
-export async function exportCardPdf(name: string, inputs: CalcInputs, c: Calculation, when?: number): Promise<void> {
-  const html = cardHtml(name, inputs, c, when);
+/** Drukuje (lub zapisuje jako PDF) dowolny dokument HTML: web – ukryta ramka, aplikacja – plik PDF i udostępnianie. */
+export async function printHtml(html: string, title: string): Promise<void> {
   if (Platform.OS === 'web') {
     const frame = document.createElement('iframe');
-    frame.title = 'Podgląd wydruku karty zlecenia';
+    frame.title = title;
     frame.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
     await new Promise<void>((resolve, reject) => {
       frame.onload = () => {
@@ -101,8 +101,24 @@ export async function exportCardPdf(name: string, inputs: CalcInputs, c: Calcula
   }
   const { uri } = await Print.printToFileAsync({ html });
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: name || 'Karta zlecenia' });
+    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
   }
+}
+
+export async function exportCardPdf(name: string, inputs: CalcInputs, c: Calculation, when?: number): Promise<void> {
+  await printHtml(cardHtml(name, inputs, c, when), name || 'Karta zlecenia');
+}
+
+/** Kopiuje tekst do schowka (web) albo otwiera systemowe udostępnianie (aplikacja). */
+export async function copyText(text: string, title: string): Promise<'copied' | 'shared'> {
+  if (Platform.OS === 'web') {
+    const nav = globalThis.navigator as Navigator & { clipboard?: { writeText(s: string): Promise<void> } };
+    if (!nav.clipboard) throw new Error('Schowek niedostępny');
+    await nav.clipboard.writeText(text);
+    return 'copied';
+  }
+  await Share.share({ message: text, title });
+  return 'shared';
 }
 
 export async function shareCard(name: string, inputs: CalcInputs, c: Calculation, when?: number): Promise<'shared' | 'copied'> {

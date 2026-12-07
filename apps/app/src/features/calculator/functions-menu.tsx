@@ -41,6 +41,8 @@ export function FunctionsMenu({ onClose, onNewCalculation, cardDisabled }: MenuP
   const items: { label: string; icon: React.ReactNode; onPress: () => void; disabled?: boolean }[] = [
     { label: t.menu.card, icon: <CalculatorIcon color={theme.ink} />, onPress: go(() => router.push('/card')), disabled: cardDisabled },
     { label: t.menu.newCalc, icon: <CalculatorIcon color={theme.ink} />, onPress: go(onNewCalculation) },
+    { label: 'Przelicznik jednostek', icon: <CalculatorIcon color={theme.ink} />, onPress: go(() => router.replace('/przelicznik')) },
+    { label: 'Specyfikacja do druku', icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.replace('/specyfikacja')) },
     { label: t.menu.library, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.navigate('/library')) },
     { label: t.menu.history, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.navigate('/history')) },
     { label: t.menu.settings, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },

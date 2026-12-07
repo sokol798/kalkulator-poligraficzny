@@ -9,7 +9,7 @@ const dist = path.join(appDir, 'dist');
 const app = JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).expo;
 const base = (app.experiments?.baseUrl ?? '').replace(/\/$/, '');
 const siteUrl = `https://sokol798.github.io${base}/`;
-const title = 'Kalkulator poligraficzny – użytki, arkusze, papier';
+const title = 'Kalkulator poligraficzny – użytki, arkusze, papier, przelicznik, specyfikacja';
 const description =
   'Darmowy kalkulator poligraficzny online: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, waga i koszt papieru, karta zlecenia PDF. Bez logowania, dane zostają na Twoim urządzeniu.';
 
@@ -74,6 +74,8 @@ const PAGE_TITLES = {
   'polityka-prywatnosci': 'Polityka prywatności – Kalkulator poligraficzny',
   licencje: 'Licencje – Kalkulator poligraficzny',
   help: 'Jak liczymy użytki i arkusze – Kalkulator poligraficzny',
+  przelicznik: 'Przelicznik jednostek: mm, cm, cale, punkty, DPI ↔ piksele – Kalkulator poligraficzny',
+  specyfikacja: 'Generator specyfikacji pliku do druku: spady, CMYK, DPI, checklista – Kalkulator poligraficzny',
   card: 'Karta zlecenia – Kalkulator poligraficzny',
   library: 'Biblioteka formatów i arkuszy – Kalkulator poligraficzny',
   history: 'Historia obliczeń – Kalkulator poligraficzny',
@@ -138,7 +140,7 @@ const notFound = path.join(dist, '+not-found.html');
 fs.copyFileSync(fs.existsSync(notFound) ? notFound : path.join(dist, 'index.html'), path.join(dist, '404.html'));
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`);
-const pages = ['', 'help', 'regulamin', 'polityka-prywatnosci', 'licencje'];
+const pages = ['', 'przelicznik', 'specyfikacja', 'help', 'regulamin', 'polityka-prywatnosci', 'licencje'];
 fs.writeFileSync(
   path.join(dist, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')}\n</urlset>\n`,

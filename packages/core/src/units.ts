@@ -1,12 +1,18 @@
 /** Konwersje jednostek. Wewnętrznie wszystko w mm. */
 
-export type LengthUnit = 'mm' | 'cm' | 'in' | 'pt';
+export type LengthUnit = 'mm' | 'cm' | 'm' | 'in' | 'pt' | 'didot';
 
-const TO_MM: Record<LengthUnit, number> = {
+/**
+ * Współczynniki do mm. `pt` = punkt DTP / PostScript (1/72 cala = 0,3528 mm), używany w programach graficznych.
+ * `didot` = punkt typograficzny Didota (0,376065 mm), tradycyjna miara w polskiej typografii (1 cycero = 12 pt Didota).
+ */
+export const TO_MM: Record<LengthUnit, number> = {
   mm: 1,
   cm: 10,
+  m: 1000,
   in: 25.4,
   pt: 25.4 / 72,
+  didot: 0.376065,
 };
 
 export function toMm(value: number, unit: LengthUnit): number {
@@ -37,4 +43,21 @@ function trimZeros(n: number): string {
 /** Powierzchnia prostokąta w m² (wymiary w mm). */
 export function areaM2(size: { width: number; height: number }): number {
   return (size.width * size.height) / 1_000_000;
+}
+
+/* ——— Rozdzielczość: DPI ↔ piksele ——— */
+
+/** Liczba pikseli potrzebna na długość `mm` przy rozdzielczości `dpi` (zaokrąglona w górę). */
+export function mmToPx(mm: number, dpi: number): number {
+  return Math.ceil(round((mm / 25.4) * dpi, 6));
+}
+
+/** Długość w mm, którą zajmie `px` pikseli przy rozdzielczości `dpi`. */
+export function pxToMm(px: number, dpi: number): number {
+  return (px / dpi) * 25.4;
+}
+
+/** Efektywna rozdzielczość obrazu o `px` pikselach rozciągniętego na `mm` milimetrów. */
+export function effectiveDpi(px: number, mm: number): number {
+  return mm > 0 ? (px / mm) * 25.4 : 0;
 }

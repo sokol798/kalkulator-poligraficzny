@@ -8,6 +8,7 @@ import { SheetPreview } from '@/components/sheet-preview';
 import { ValueTile } from '@/components/value-tile';
 import { Card, Chip, IconButton, Label, PillButton, Screen, TabHeader, Text } from '@/components/ui';
 import { FunctionsMenu, MenuTitle } from '@/features/calculator/functions-menu';
+import { ToolSwitcher } from '@/features/tools/tool-switcher';
 import { summaryOf } from '@/features/calculator/use-auto-save';
 import { suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
@@ -112,14 +113,17 @@ export function CalculatorScreen() {
     <Screen
       footer
       header={
-        <TabHeader
-          title={<MenuTitle title={t.calc.title} open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} />}
-          right={
-            <IconButton accessibilityLabel={t.settings.title} onPress={() => router.push('/settings')}>
-              <GearIcon color={theme.ink} />
-            </IconButton>
-          }
-        />
+        <View style={{ gap: spacing.md }}>
+          <TabHeader
+            title={<MenuTitle title={t.calc.title} open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} />}
+            right={
+              <IconButton accessibilityLabel={t.settings.title} onPress={() => router.push('/settings')}>
+                <GearIcon color={theme.ink} />
+              </IconButton>
+            }
+          />
+          <ToolSwitcher active="calc" />
+        </View>
       }>
       {menuOpen ? <FunctionsMenu onClose={() => setMenuOpen(false)} onNewCalculation={() => useAppStore.getState().newCalculation()} cardDisabled={!calc.ups} /> : null}
 

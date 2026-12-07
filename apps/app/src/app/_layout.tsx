@@ -35,7 +35,9 @@ export default function RootLayout() {
     <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: colors.bg, card: colors.surface, border: colors.border, text: colors.ink, primary: colors.ink } }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-        <Stack.Screen name="index" />
+        <Stack.Screen name="index" options={{ animation: 'none' }} />
+        <Stack.Screen name="przelicznik" options={{ animation: 'none' }} />
+        <Stack.Screen name="specyfikacja" options={{ animation: 'none' }} />
         <Stack.Screen name="library" />
         <Stack.Screen name="history" />
         <Stack.Screen name="pick-format" options={sheet} />
