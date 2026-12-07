@@ -1,10 +1,11 @@
-/** Nagłówek każdego narzędzia: tytuł ze strzałką (menu narzędzi) + koło zębate. */
+/** Nagłówek każdego narzędzia: tytuł ze strzałką (menu narzędzi) + „⋯” (historia, biblioteka, ustawienia, pomoc, kontakt). */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { GearIcon, HistoryIcon } from '@/components/icons';
-import { IconButton, TabHeader } from '@/components/ui';
+import { ChevronRight, GearIcon, HelpIcon, HistoryIcon, LibraryIcon, MailIcon, MoreIcon } from '@/components/icons';
+import { Card, Hairline, IconButton, TabHeader, Text } from '@/components/ui';
+import { SITE } from '@/config/site';
 import { MenuTitle, TOOLS, ToolsMenu, type MenuItem, type ToolKey } from '@/features/calculator/functions-menu';
 import { t } from '@/i18n/pl';
 import { spacing } from '@/theme/tokens';
@@ -12,26 +13,56 @@ import { useTheme } from '@/theme/use-theme';
 
 export function ToolHeader({ active, extra }: { active: ToolKey; extra?: MenuItem[] }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<'tools' | 'more' | null>(null);
   const title = TOOLS.find((x) => x.key === active)!.label;
+  const close = () => setOpen(null);
+  const go = (fn: () => void) => () => {
+    close();
+    fn();
+  };
+
+  const more: MenuItem[] = [
+    { label: t.history.title, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.push('/history')) },
+    { label: t.library.title, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.push('/library')) },
+    { label: t.settings.title, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },
+    { label: t.settings.howWeCount, icon: <HelpIcon color={theme.ink} />, onPress: go(() => router.push('/help')) },
+    { label: t.settings.contact, icon: <MailIcon color={theme.ink} />, onPress: go(() => void Linking.openURL(`mailto:${SITE.contactEmail}`)) },
+  ];
+
   return (
     <View style={{ gap: spacing.md }}>
       <TabHeader
-        title={<MenuTitle title={title} open={open} onToggle={() => setOpen((v) => !v)} />}
+        title={<MenuTitle title={title} open={open === 'tools'} onToggle={() => setOpen((v) => (v === 'tools' ? null : 'tools'))} />}
         right={
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {active === 'calc' ? (
-              <IconButton accessibilityLabel={t.history.title} onPress={() => router.push('/history')}>
-                <HistoryIcon color={theme.ink} size={20} />
-              </IconButton>
-            ) : null}
-            <IconButton accessibilityLabel={t.settings.title} onPress={() => router.push('/settings')}>
-              <GearIcon color={theme.ink} />
-            </IconButton>
-          </View>
+          <IconButton
+            accessibilityLabel={open === 'more' ? 'Zamknij menu' : 'Więcej opcji'}
+            onPress={() => setOpen((v) => (v === 'more' ? null : 'more'))}
+            style={open === 'more' ? { backgroundColor: theme.ink } : undefined}>
+            <MoreIcon color={open === 'more' ? theme.onInk : theme.ink} />
+          </IconButton>
         }
       />
-      {open ? <ToolsMenu active={active} extra={extra} onClose={() => setOpen(false)} /> : null}
+      {open === 'tools' ? <ToolsMenu active={active} extra={extra} onClose={close} /> : null}
+      {open === 'more' ? (
+        <Card style={{ paddingVertical: 4, gap: 0 }} accessibilityRole="menu">
+          {more.map((it, i) => (
+            <View key={it.label}>
+              <Pressable onPress={it.onPress} accessibilityRole="menuitem" style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
+                {it.icon}
+                <Text variant="body" style={{ flex: 1 }}>
+                  {it.label}
+                </Text>
+                <ChevronRight color={theme.muted} />
+              </Pressable>
+              {i < more.length - 1 ? <Hairline /> : null}
+            </View>
+          ))}
+        </Card>
+      ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 6 },
+});

@@ -126,3 +126,22 @@ export const SheetIcon = ({ size = 18, color }: P) => (
     <Path d="M5.8 5h2.6v3H5.8zM9.6 5h2.6v3H9.6zM5.8 10h2.6v3H5.8zM9.6 10h2.6v3H9.6z" fill={color} stroke="none" />
   </Svg>
 );
+export const MoreIcon = ({ size = 20, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 20 20">
+    <Circle cx={4} cy={10} r={1.7} fill={color} />
+    <Circle cx={10} cy={10} r={1.7} fill={color} />
+    <Circle cx={16} cy={10} r={1.7} fill={color} />
+  </Svg>
+);
+export const HelpIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Circle cx={9} cy={9} r={7} fill="none" stroke={color} strokeWidth={1.5} />
+    <Path d="M6.9 7a2.1 2.1 0 1 1 3 1.9c-.6.3-.9.8-.9 1.4v.4M9 13.2h.01" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
+  </Svg>
+);
+export const MailIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Rect x={2} y={4} width={14} height={10} rx={1.5} fill="none" stroke={color} strokeWidth={1.5} />
+    <Path d="M2.5 5l6.5 5 6.5-5" fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+  </Svg>
+);
