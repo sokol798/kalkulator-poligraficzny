@@ -1,8 +1,8 @@
 /** Ustawienia: lista sekcji; każda pozycja otwiera własny ekran (jak w ustawieniach systemowych). */
 import { router } from 'expo-router';
-import { Alert, Linking, Platform, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { ChevronRight } from '@/components/icons';
+import { ChevronRight, HistoryIcon, LibraryIcon } from '@/components/icons';
 import { Card, Label, PillButton, Row, Screen, SectionLabel, Text, Toggle, StackHeader } from '@/components/ui';
 import { SITE } from '@/config/site';
 import { useUnit } from '@/hooks/use-unit';
@@ -41,6 +41,19 @@ export function SettingsScreen() {
 
   return (
     <Screen header={<StackHeader title={t.settings.title} />}>
+      <View style={styles.quick}>
+        <Pressable onPress={() => router.push('/library')} accessibilityRole="button" style={({ pressed }) => [styles.quickTile, { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 }]}>
+          <LibraryIcon color={theme.ink} size={22} />
+          <Text variant="bodySemibold">{t.library.title}</Text>
+          <Label>{t.settings.libraryHint}</Label>
+        </Pressable>
+        <Pressable onPress={() => router.push('/history')} accessibilityRole="button" style={({ pressed }) => [styles.quickTile, { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 }]}>
+          <HistoryIcon color={theme.ink} size={22} />
+          <Text variant="bodySemibold">{t.history.title}</Text>
+          <Label>{t.common.entries(history.length)}</Label>
+        </Pressable>
+      </View>
+
       <SectionLabel>{t.settings.calc}</SectionLabel>
       <Card style={{ paddingVertical: 2, gap: 0 }}>
         <Row title={t.settings.bleed} onPress={open('bleed')}>
@@ -75,9 +88,6 @@ export function SettingsScreen() {
         <Row title={t.settings.autoSave} hint={t.settings.autoSaveHint}>
           <Toggle value={s.autoSave} onChange={(v) => setSetting('autoSave', v)} accessibilityLabel={t.settings.autoSave} />
         </Row>
-        <Row title={t.history.title} onPress={() => router.push('/history')}>
-          <Value>{t.common.entries(history.length)}</Value>
-        </Row>
         <Row title={t.settings.exportCsv} onPress={() => void exportHistoryCsv(history)}>
           <ChevronRight color={theme.muted} />
         </Row>
@@ -98,9 +108,6 @@ export function SettingsScreen() {
 
       <SectionLabel>{t.settings.help}</SectionLabel>
       <Card style={{ paddingVertical: 2, gap: 0 }}>
-        <Row title={t.library.title} onPress={() => router.push('/library')}>
-          <ChevronRight color={theme.muted} />
-        </Row>
         <Row title={t.settings.howWeCount} onPress={() => router.push('/help')}>
           <ChevronRight color={theme.muted} />
         </Row>
@@ -133,3 +140,8 @@ export function SettingsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  quick: { flexDirection: 'row', gap: spacing.md },
+  quickTile: { flex: 1, borderRadius: 16, padding: spacing.lg, gap: spacing.xs, minHeight: 104 },
+});

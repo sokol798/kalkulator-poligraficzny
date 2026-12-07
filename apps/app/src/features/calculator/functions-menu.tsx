@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CalculatorIcon, ChecklistIcon, ChevronDown, ChevronRight, GearIcon, HistoryIcon, LibraryIcon, RulerIcon, SheetIcon } from '@/components/icons';
+import { CalculatorIcon, ChecklistIcon, ChevronDown, ChevronRight, RulerIcon, SheetIcon } from '@/components/icons';
 import { Card, Hairline, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
 import { radius, spacing } from '@/theme/tokens';
@@ -56,11 +56,6 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
     onClose();
     fn();
   };
-  const common: MenuItem[] = [
-    { label: t.menu.library, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.navigate('/library')) },
-    { label: t.menu.history, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.navigate('/history')) },
-    { label: t.menu.settings, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },
-  ];
   const sections: { title: string; items: MenuItem[] }[] = [
     {
       title: 'Narzędzia',
@@ -72,31 +67,12 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
         }),
       })),
     },
-    { title: 'Więcej', items: common },
   ];
   const actions = extra.map((e) => ({ ...e, onPress: go(e.onPress) }));
   return (
     <Card style={{ paddingVertical: 6, gap: 0 }} accessibilityRole="menu">
       {sections.map((sec, si) => (
         <View key={sec.title} style={si ? { marginTop: spacing.sm } : undefined}>
-          {si === 1 && actions.length ? (
-            <View style={styles.actions}>
-              {actions.map((a) => (
-                <Pressable
-                  key={a.label}
-                  onPress={a.onPress}
-                  disabled={a.disabled}
-                  accessibilityRole="menuitem"
-                  accessibilityState={{ disabled: !!a.disabled }}
-                  style={({ pressed }) => [styles.action, { backgroundColor: theme.field, opacity: a.disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
-                  {a.icon}
-                  <Text variant="label" numberOfLines={1}>
-                    {a.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
           <Text variant="section" color="muted" style={{ marginTop: spacing.xs, marginBottom: 2 }}>
             {sec.title}
           </Text>
@@ -128,6 +104,24 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
               </View>
             );
           })}
+          {si === 0 && actions.length ? (
+            <View style={[styles.actions, { marginBottom: spacing.xs, marginTop: spacing.sm }]}>
+              {actions.map((a) => (
+                <Pressable
+                  key={a.label}
+                  onPress={a.onPress}
+                  disabled={a.disabled}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ disabled: !!a.disabled }}
+                  style={({ pressed }) => [styles.action, { backgroundColor: theme.field, opacity: a.disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
+                  {a.icon}
+                  <Text variant="label" numberOfLines={1}>
+                    {a.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
       ))}
     </Card>

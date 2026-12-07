@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { GearIcon } from '@/components/icons';
+import { GearIcon, HistoryIcon } from '@/components/icons';
 import { IconButton, TabHeader } from '@/components/ui';
 import { MenuTitle, TOOLS, ToolsMenu, type MenuItem, type ToolKey } from '@/features/calculator/functions-menu';
 import { t } from '@/i18n/pl';
@@ -19,9 +19,16 @@ export function ToolHeader({ active, extra }: { active: ToolKey; extra?: MenuIte
       <TabHeader
         title={<MenuTitle title={title} open={open} onToggle={() => setOpen((v) => !v)} />}
         right={
-          <IconButton accessibilityLabel={t.settings.title} onPress={() => router.push('/settings')}>
-            <GearIcon color={theme.ink} />
-          </IconButton>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {active === 'calc' ? (
+              <IconButton accessibilityLabel={t.history.title} onPress={() => router.push('/history')}>
+                <HistoryIcon color={theme.ink} size={20} />
+              </IconButton>
+            ) : null}
+            <IconButton accessibilityLabel={t.settings.title} onPress={() => router.push('/settings')}>
+              <GearIcon color={theme.ink} />
+            </IconButton>
+          </View>
         }
       />
       {open ? <ToolsMenu active={active} extra={extra} onClose={() => setOpen(false)} /> : null}

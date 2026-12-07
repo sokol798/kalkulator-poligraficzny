@@ -234,6 +234,7 @@ export const t = {
     themeSystem: 'Automatyczny',
     help: 'Pomoc i informacje',
     legal: 'Informacje prawne',
+    libraryHint: 'formaty i arkusze',
     contact: 'Kontakt i zgłoszenia błędów',
     privacyPolicy: 'Polityka prywatności',
     howWeCount: 'Jak liczymy użytki na arkuszu',
