@@ -38,7 +38,7 @@ Darmowy kalkulator poligraficzny w przeglądarce: ile użytków zmieści się na
 > Do tego trzy narzędzia (pod strzałką przy tytule):
 > - **Kalkulator klasyczny** – + − × ÷ i procenty, z kolejnością działań, działa też z klawiatury,
 > - **Przelicznik** – 8 folderów: jednostki (mm, cm, cale, punkty DTP i Didota), piksele i DPI, czy zdjęcie wystarczy do druku, waga papieru (kg ↔ arkusze, ryza), grubość i stos, grzbiet książki, powierzchnia m² banerów z oczkami oraz skalowanie,
-> - **Specyfikacja do druku** – dla wybranego produktu podaje format pliku ze spadami, margines bezpieczeństwa, profil ICC, limit farby, rozdzielczość i checklistę do odhaczenia; można ją skopiować, wysłać e-mailem albo linkiem lub zapisać jako PDF dla grafika.
+> - **Specyfikacja do druku** – dla wybranego produktu podaje format pliku ze spadami, margines bezpieczeństwa, profil ICC, limit farby, rozdzielczość i uwagi do danego produktu; można ją skopiować, wysłać e-mailem albo linkiem lub zapisać jako PDF dla grafika.
 >
 > Działa w przeglądarce na telefonie i komputerze, bez logowania, także offline po pierwszym otwarciu. Nic nie zbiera – dane zostają na Twoim urządzeniu.
 >

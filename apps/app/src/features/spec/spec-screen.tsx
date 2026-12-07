@@ -1,4 +1,4 @@
-/** Generator specyfikacji pliku do druku: produkt, format, spady, margines, kolor, rozdzielczość, checklista. */
+/** Generator specyfikacji pliku do druku: produkt, format, spady, margines, kolor, rozdzielczość. */
 import { mmToPx } from '@printcalc/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -7,7 +7,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { CategoryIcon } from '@/components/category-icons';
 import { NumberField } from '@/components/number-field';
 import { Card, Chip, KV, Label, PillButton, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
-import { CATEGORY_SPEC, METHODS, PAPERS, baseChecklist, colorRules, type PaperKind, type PrintMethod } from '@/features/spec/spec-data';
+import { CATEGORY_SPEC, METHODS, PAPERS, colorRules, type PaperKind, type PrintMethod } from '@/features/spec/spec-data';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { SITE } from '@/config/site';
 import { companyHeader, companyHtml, copyText, printHtml } from '@/lib/export';
@@ -32,7 +32,6 @@ export function SpecScreen() {
   const [safe, setSafe] = useState(cs.safe);
   const [method, setMethod] = useState<PrintMethod>(cs.method);
   const [paper, setPaper] = useState<PaperKind>('coated');
-  const [done, setDone] = useState<Record<string, boolean>>({});
   const [msg, setMsg] = useState('');
 
   // Otwarcie linku do specyfikacji: ustawiamy produkt, format, spady, margines i druk z adresu.
@@ -71,7 +70,6 @@ export function SpecScreen() {
     const first = BUILTIN_FORMATS.find((f) => f.category === c);
     if (first) pickFormat(first);
     else setFormatId(null);
-    setDone({});
   };
   const pickFormat = (f: LibraryFormat) => {
     setFormatId(f.id);
@@ -105,9 +103,6 @@ export function SpecScreen() {
     ['Format pliku', rules.pdf],
     ['Nazwa pliku (propozycja)', fileName],
   ];
-  const checklist = [...baseChecklist(method, bleed, safe), ...(cs.checks ?? [])];
-  // Zaznaczenia przypięte do treści punktu – zmiana spadu lub druku nie przenosi „ptaszka” na inny punkt.
-  const doneCount = checklist.filter((c) => done[c]).length;
 
   const asText = () =>
     [
@@ -117,19 +112,15 @@ export function SpecScreen() {
       ...rows.map(([k, v]) => `${k}: ${v}`),
       ...(cs.notes.length ? ['', 'Uwagi:', ...cs.notes.map((n) => `- ${n}`)] : []),
       '',
-      'Checklista przygotowania pliku:',
-      ...checklist.map((c) => `[${done[c] ? 'x' : ' '}] ${c}`),
-      '',
       'Wartości typowe – potwierdź profil, spady i limit farby z drukarnią.',
       `Link do specyfikacji: ${specLink()}`,
     ].join('\n');
 
   const asHtml = () => `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Specyfikacja – ${esc(productName)}</title>
-<style>body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}.sub{color:#5c6670;margin-bottom:18px}table{border-collapse:collapse;width:100%}td{padding:6px 0;border-bottom:1px solid #dbe0e5;vertical-align:top}td:first-child{color:#5c6670;width:38%;padding-right:12px}h2{font-size:14px;margin:20px 0 6px}li{margin:4px 0}.box{display:inline-block;width:11px;height:11px;border:1px solid #111;margin-right:6px;vertical-align:-1px}</style></head><body>
+<style>body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}.sub{color:#5c6670;margin-bottom:18px}table{border-collapse:collapse;width:100%}td{padding:6px 0;border-bottom:1px solid #dbe0e5;vertical-align:top}td:first-child{color:#5c6670;width:38%;padding-right:12px}h2{font-size:14px;margin:20px 0 6px}li{margin:4px 0}</style></head><body>
 ${companyHtml()}<h1>Specyfikacja pliku do druku</h1><div class="sub">${esc(productName)} · ${esc(formatName)} · kalkulator poligraficzny</div>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
 ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-<h2>Checklista przygotowania pliku</h2><div>${checklist.map((c) => `<div style="margin:5px 0"><span class="box">${done[c] ? '✓' : ''}</span>${esc(c)}</div>`).join('')}</div>
 <p style="color:#5c6670;margin-top:18px">Wartości typowe – potwierdź profil ICC, spady i limit farby z drukarnią.</p></body></html>`;
 
   const copy = async () => {
@@ -165,7 +156,7 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
     }
   };
   const mail = () => {
-    const body = [...rows.map(([k, v]) => `${k}: ${v}`), '', `Pełna specyfikacja z checklistą: ${specLink()}`].join('\n');
+    const body = [...rows.map(([k, v]) => `${k}: ${v}`), '', `Pełna specyfikacja: ${specLink()}`].join('\n');
     const url = `mailto:?subject=${encodeURIComponent(`Specyfikacja pliku do druku – ${productName} ${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm`)}&body=${encodeURIComponent(body)}`;
     void Linking.openURL(url).catch(() => setMsg('Brak programu pocztowego – użyj „Kopiuj specyfikację”.'));
   };
@@ -257,33 +248,6 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
         </Card>
       ) : null}
 
-      {/* Checklista */}
-      <Card>
-        <View style={styles.between}>
-          <SectionLabel>Checklista pliku</SectionLabel>
-          <Text variant="label" color={doneCount === checklist.length ? 'ink' : 'muted'}>{`${doneCount} / ${checklist.length}`}</Text>
-        </View>
-        {checklist.map((c) => {
-          const on = !!done[c];
-          return (
-            <Pressable
-              key={c}
-              onPress={() => setDone({ ...done, [c]: !on })}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              aria-checked={on}
-              style={({ pressed }) => [styles.check, pressed && { opacity: 0.7 }]}>
-              <View style={[styles.box, { borderColor: on ? theme.ink : theme.muted, backgroundColor: on ? theme.ink : 'transparent' }]}>
-                {on ? <Text variant="small" color="onInk">✓</Text> : null}
-              </View>
-              <Text variant="label" color={on ? 'muted' : 'ink'} style={[{ flex: 1 }, on && { textDecorationLine: 'line-through' }]}>
-                {c}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </Card>
-
       {msg ? <Text variant="label" accessibilityLiveRegion="polite">{msg}</Text> : null}
       <View style={styles.actions}>
         <PillButton kind="secondary" title="Kopiuj specyfikację" onPress={() => void copy()} style={{ flex: 1 }} />
@@ -336,8 +300,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   sizeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  check: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: 6, minHeight: 36 },
-  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.md },
 });

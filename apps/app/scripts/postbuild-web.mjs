@@ -76,7 +76,7 @@ const PAGE_TITLES = {
   help: 'Jak liczymy użytki i arkusze – Kalkulator poligraficzny',
   kalkulator: 'Kalkulator klasyczny online – Kalkulator poligraficzny',
   przelicznik: 'Przelicznik jednostek: mm, cm, cale, punkty, DPI ↔ piksele – Kalkulator poligraficzny',
-  specyfikacja: 'Generator specyfikacji pliku do druku: spady, CMYK, DPI, checklista – Kalkulator poligraficzny',
+  specyfikacja: 'Generator specyfikacji pliku do druku: spady, CMYK, DPI, profil ICC – Kalkulator poligraficzny',
   card: 'Karta zlecenia – Kalkulator poligraficzny',
   library: 'Biblioteka formatów i arkuszy – Kalkulator poligraficzny',
   history: 'Historia obliczeń – Kalkulator poligraficzny',

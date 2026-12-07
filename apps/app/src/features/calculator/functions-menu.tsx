@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CalculatorIcon, ChecklistIcon, ChevronDown, ChevronRight, RulerIcon, SheetIcon } from '@/components/icons';
+import { CalculatorIcon, ChevronDown, ChevronRight, DocumentIcon, RulerIcon, SheetIcon } from '@/components/icons';
 import { Card, Hairline, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
 import { radius, spacing } from '@/theme/tokens';
@@ -32,7 +32,7 @@ export const TOOLS: { key: ToolKey; label: string; hint: string; route: '/' | '/
   { key: 'calc', label: 'Kalkulator poligraficzny', hint: 'użytki, arkusze, papier', route: '/' },
   { key: 'basic', label: 'Kalkulator klasyczny', hint: '+ − × ÷ %', route: '/kalkulator' },
   { key: 'convert', label: 'Przelicznik', hint: 'jednostki, DPI, papier, grzbiet, m²', route: '/przelicznik' },
-  { key: 'spec', label: 'Specyfikacja do druku', hint: 'spady, CMYK, checklista', route: '/specyfikacja' },
+  { key: 'spec', label: 'Specyfikacja do druku', hint: 'spady, CMYK, profil ICC', route: '/specyfikacja' },
 ];
 
 export interface MenuItem {
@@ -138,7 +138,7 @@ function ToolIcon({ tool, color }: { tool: ToolKey; color: string }) {
     case 'convert':
       return <RulerIcon color={color} />;
     default:
-      return <ChecklistIcon color={color} />;
+      return <DocumentIcon color={color} />;
   }
 }
 

@@ -169,7 +169,7 @@ await page.getByRole('radio', { name: 'Wizytówki' }).click();
 await page.waitForTimeout(300);
 const spec = await page.innerText('body');
 check(spec.includes('94 × 54 mm') && spec.includes('FOGRA'), 'specyfikacja: wizytówka 90 × 50 + spady 2 mm = 94 × 54 mm, profil ICC');
-check(/Checklista pliku/i.test(spec), 'specyfikacja: checklista');
+check(!/checklist/i.test(spec) && /uwagi dla tego produktu/i.test(spec), 'specyfikacja: bez checklisty, uwagi do produktu zostają');
 check(/Kopiuj link/.test(spec) && /Wyślij e-mailem/.test(spec), 'specyfikacja: link i e-mail');
 await page.goto(`${url}specyfikacja?c=posters&w=500&h=700&b=5&s=10&m=large&p=uncoated`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
