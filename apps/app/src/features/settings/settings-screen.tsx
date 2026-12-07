@@ -111,7 +111,7 @@ export function SettingsScreen() {
         <Row title={t.settings.howWeCount} onPress={() => router.push('/help')}>
           <ChevronRight color={theme.muted} />
         </Row>
-        <Row title={t.settings.contact} hint={SITE.contactEmail} onPress={() => void Linking.openURL(`mailto:${SITE.contactEmail}`)}>
+        <Row title={t.settings.contact} hint={SITE.contactEmail} onPress={() => void Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => (Platform.OS === 'web' ? globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`) : Alert.alert('Kontakt', SITE.contactEmail)))}>
           <ChevronRight color={theme.muted} />
         </Row>
         <Row title="Usuń dane z tego urządzenia" onPress={() => confirm('Usunąć historię, zapisane zlecenia, własne formaty i ustawienia kalkulatora?', clearLocalData)}>

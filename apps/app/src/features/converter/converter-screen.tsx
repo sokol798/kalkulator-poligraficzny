@@ -127,7 +127,11 @@ export function ConverterScreen() {
           <KV label={`Efektywne DPI na ${num(bw, 1)} × ${num(bh, 1)} mm`} value={`${num(bestFit, 0)} dpi`} last />
         </View>
         <Text variant="bodySemibold" color={bestFit >= dpi * 0.83 ? 'ink' : 'danger'}>
-          {bestFit >= dpi * 0.83 ? '✓ Wystarczy do druku w tej rozdzielczości.' : `✗ Za mała rozdzielczość – zdjęcie zostanie rozciągnięte (${num(bestFit, 0)} z ${dpi} dpi).`}
+          {bestFit >= dpi
+            ? '✓ Wystarczy do druku w tej rozdzielczości.'
+            : bestFit >= dpi * 0.83
+              ? `≈ Na granicy: ${num(bestFit, 0)} z ${dpi} dpi – zwykle akceptowalne, ale ostrość może być nieco słabsza.`
+              : `✗ Za mała rozdzielczość – zdjęcie zostanie rozciągnięte (${num(bestFit, 0)} z ${dpi} dpi).`}
         </Text>
       </Card>
     </Screen>

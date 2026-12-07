@@ -96,21 +96,21 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany (wg makiet „styl 8”)
+## 6. Ekrany i narzędzia (wersja 1.5)
+
+Nawigacja: strzałka przy tytule otwiera menu narzędzi (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
 
 | Trasa | Ekran | Zawartość |
 |---|---|---|
-| `/` | Kalkulator | Chipy formatów (A5/A4/A6/DL/Więcej), szer. × wys., nakład: pole + przyciski ± + przewijana taśma z podziałką (do 500 000), chipy arkuszy (B1/B2/Więcej), gramatura (80/130/170/300/inna), opcjonalnie naddatek % i cena za arkusz (włączane w ustawieniach), linia „Spady · marginesy · Zmień”, wynik na żywo (arkusze do zakupu, użytki, %, masa, koszt) z miniaturą arkusza. Układ użytków zawsze najoszczędniejszy (pion / poziom / mieszany wybierany automatycznie). |
-| `/pick-format` | Wybierz format | Arkusz dolny: szukaj, ostatnio używane, moje, seria A, seria B, inne, „Własny wymiar” → nowy format. |
-| `/pick-sheet` | Wybierz arkusz | Arkusz dolny: Offset / Cyfra, przy każdym arkuszu użytki i liczba arkuszy dla bieżącego nakładu; własny arkusz (szer., wys., chwyt). |
-| `/card` | Karta zlecenia | Nazwa, numerowany rozkład użytków, arkusze/nakład/na arkuszu/papier, tabela szczegółów, PDF i udostępnianie, „Nowe obliczenie”. |
-| `/library` | Biblioteka | Segment Formaty (szukaj, Moje, Standardowe, Użyj) / Arkusze (Offset, Cyfra, Domyślny/Użyj, +). |
-| `/new-format`, `/new-sheet` | Nowy format / arkusz | Wymiar, nazwa, spady lub chwyt i margines, podgląd „Na B2 zmieści się N”, „Zapisz i użyj” / „Zapisz”. Edycja własnych pozycji przez tę samą trasę z `id`. |
-| `/history` | Historia | Wszystkie / Zapisane ★, grupy Dzisiaj / Wczoraj / Wcześniej, duża liczba arkuszy, „Powtórz”, tap → karta. |
-| `/settings` | Ustawienia | Spady, chwyt, gramatura, arkusz domyślny, orientacja; zaokrąglanie (w górę / do 10), auto-zapis historii, jednostka mm/cm; pomoc i eksport CSV. |
-| `/help` | Jak liczymy | Krótkie wyjaśnienie algorytmu. |
-
-Stan ekranu zapisywany jest lokalnie (AsyncStorage / localStorage); historia trzyma do 200 wpisów, auto-zapis nadpisuje bieżący wpis po 2 s od zmiany.
+| `/` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”; karta zlecenia, zapis, „Zresetuj”. Link do obliczenia (`?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
+| `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |
+| `/przelicznik` | Przelicznik | mm ↔ cm ↔ m ↔ cale ↔ punkty DTP ↔ punkty Didota; DPI ↔ piksele dla formatu ze spadem; „Czy zdjęcie wystarczy?”. Logika: `packages/core/src/units.ts`. |
+| `/specyfikacja` | Specyfikacja do druku | Produkt (17 folderów), format, spady, margines bezpieczeństwa, offset/cyfra/wielki format, papier → profil ICC, TAC, DPI, czerń, PDF/X, nazwa pliku; checklista; kopiuj / PDF / „Policz arkusze”. Reguły: `features/spec/spec-data.ts`. |
+| `/pick-format`, `/pick-sheet` | Wybór formatu / arkusza | Foldery produktów z ikonami (`lib/product-formats.ts`, ~200 formatów) i kafelki; arkusze w seriach A, B, RA, SRA, handlowe, długie. |
+| `/card` | Karta zlecenia | Rozkład użytków, szczegóły, PDF, udostępnianie, kopiowanie linku. |
+| `/library`, `/history` | Biblioteka, Historia | Własne i standardowe formaty/arkusze; zapisane obliczenia. |
+| `/settings`, `/settings/[item]` | Ustawienia | Kafelki Biblioteka/Historia, wartości domyślne, motyw, jednostki, dane, dokumenty. |
+| `/regulamin`, `/polityka-prywatnosci`, `/licencje`, `/help` | Dokumenty i pomoc | |
 
 ## 7. Warstwa wizualna – gdzie designer wprowadza zmiany
 
@@ -134,7 +134,7 @@ npm run app:export:web     # statyczny build web → apps/app/dist
 
 Buildy sklepowe: `cd apps/app && npx eas-cli build --profile production --platform all` (wymaga konta Expo; identyfikatory `pl.printcalc.app` w `app.json`).
 
-## 9. Roadmapa (kolejne kroki)
+## 9. Pomysły na kolejne wersje
 
 1. Eksport wyniku: PDF z podglądem arkusza + tabelą, udostępnianie (Share API).
 2. Zapisywane kalkulacje / historia i nazwane presety firmowe (np. „B1 Heidelberg, łapka 11”).

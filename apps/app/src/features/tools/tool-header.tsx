@@ -1,7 +1,7 @@
 /** Nagłówek każdego narzędzia: tytuł ze strzałką (menu narzędzi) + „⋯” (historia, biblioteka, ustawienia, pomoc, kontakt). */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ChevronRight, GearIcon, HelpIcon, HistoryIcon, LibraryIcon, MailIcon, MoreIcon } from '@/components/icons';
 import { Card, Hairline, IconButton, TabHeader, Text } from '@/components/ui';
@@ -26,7 +26,13 @@ export function ToolHeader({ active, extra }: { active: ToolKey; extra?: MenuIte
     { label: t.library.title, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.push('/library')) },
     { label: t.settings.title, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },
     { label: t.settings.howWeCount, icon: <HelpIcon color={theme.ink} />, onPress: go(() => router.push('/help')) },
-    { label: t.settings.contact, icon: <MailIcon color={theme.ink} />, onPress: go(() => void Linking.openURL(`mailto:${SITE.contactEmail}`)) },
+    { label: t.settings.contact, icon: <MailIcon color={theme.ink} />, onPress: go(() =>
+        Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => {
+          // Brak programu pocztowego – pokazujemy adres do skopiowania.
+          if (Platform.OS === 'web') globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`);
+          else Alert.alert('Kontakt', SITE.contactEmail);
+        }),
+      ) },
   ];
 
   return (

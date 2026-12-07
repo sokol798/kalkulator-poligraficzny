@@ -4,7 +4,7 @@
  */
 import { router } from 'expo-router';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text as RNText, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text as RNText, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackIcon } from '@/components/icons';
@@ -224,7 +224,7 @@ export function KV({ label, value, last }: { label: string; value: string; last?
       <Text variant="label" color="muted" style={{ flex: 1 }}>
         {label}
       </Text>
-      <Text variant="body" style={{ textAlign: 'right', flexShrink: 1 }}>
+      <Text variant="body" style={[{ textAlign: 'right', flexShrink: 1 }, Platform.OS === 'web' && ({ overflowWrap: 'anywhere' } as object)]}>
         {value}
       </Text>
     </View>

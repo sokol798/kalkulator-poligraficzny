@@ -65,3 +65,30 @@ describe('kalkulator klasyczny', () => {
     expect(formatEntry('1000.50')).toBe('1 000,50');
   });
 });
+
+describe('kalkulator klasyczny – przypadki brzegowe', () => {
+  it('cofnięcie operatora wraca do poprzedniej liczby', () => {
+    expect(press('2+<+3=').entry).toBe('5');
+    expect(press('12*<<4=').entry).toBe('14');
+  });
+  it('„5 + =” daje 5 i można liczyć dalej', () => {
+    expect(press('5+=').entry).toBe('5');
+    expect(press('5+=+3=').entry).toBe('8');
+  });
+  it('dzielenie przez zero i przekroczenie zakresu mają różne komunikaty', () => {
+    expect(press('5/0=').error).toBe('Nie można dzielić przez zero');
+    const big = equals({ ...initialBasicState(), tokens: [1e300, '×'], entry: '1e300' });
+    expect(big.error).toBe('Wynik poza zakresem');
+  });
+  it('wynik w zapisie wykładniczym nie jest edytowany cyfra po cyfrze', () => {
+    const s = press('999999999999999*99999999=');
+    expect(s.entry).toMatch(/e/);
+    expect(press('<5', s).entry).toBe('5');
+    expect(press('<.', s).entry).toBe('0.');
+  });
+  it('zapis wykładniczy bez zbędnego przecinka', () => {
+    expect(formatNumber(1e21)).toBe('1e+21');
+    expect(formatNumber(1.5e-7)).toBe('1,5e−7');
+    expect(formatNumber(1e-7)).toBe('1e−7');
+  });
+});

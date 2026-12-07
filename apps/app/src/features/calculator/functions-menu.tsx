@@ -85,7 +85,8 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
                   onPress={it.onPress}
                   disabled={it.disabled}
                   accessibilityRole="menuitem"
-                  accessibilityState={{ selected: isActive, disabled: !!it.disabled }}
+                  accessibilityState={{ disabled: !!it.disabled }}
+                  aria-current={isActive ? 'page' : undefined}
                   style={({ pressed }) => [styles.item, isActive && { backgroundColor: theme.ink, borderRadius: radius.md, paddingHorizontal: spacing.sm, marginHorizontal: -spacing.sm }, { opacity: it.disabled ? 0.4 : pressed ? 0.6 : 1 }]}>
                   {it.icon}
                   <View style={{ flex: 1 }}>

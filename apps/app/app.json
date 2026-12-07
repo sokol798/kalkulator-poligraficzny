@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kalkulator Poligraficzny",
     "slug": "kalkulator-poligraficzny",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "printcalc",
@@ -31,7 +31,7 @@
       "lang": "pl",
       "themeColor": "#eceff2",
       "backgroundColor": "#eceff2",
-      "description": "Darmowy kalkulator poligraficzny: ile użytków na arkuszu, ile arkuszy na nakład, waga i koszt papieru."
+      "description": "Darmowe narzędzia poligraficzne: kalkulator użytków i arkuszy, kalkulator klasyczny, przelicznik jednostek i DPI, specyfikacja pliku do druku."
     },
     "plugins": [
       "expo-router",
@@ -49,6 +49,6 @@
       "reactCompiler": true,
       "baseUrl": "/kalkulator-poligraficzny"
     },
-    "description": "Darmowy kalkulator poligraficzny: ile użytków na arkuszu, ile arkuszy na nakład, waga i koszt papieru."
+    "description": "Darmowe narzędzia poligraficzne: kalkulator użytków i arkuszy, kalkulator klasyczny, przelicznik jednostek i DPI, specyfikacja pliku do druku."
   }
 }

@@ -40,7 +40,7 @@ export function parseCalcLink(params: Params): Partial<CalcInputs> | null {
   const width = num(params.w, 1, 10000);
   const height = num(params.h, 1, 10000);
   if (width == null || height == null) return null;
-  const out: Partial<CalcInputs> = { width, height, formatId: str(params.f, /^[\w-]{1,40}$/) ?? null };
+  const out: Partial<CalcInputs> = { width, height, formatId: str(params.f, /^[\w-]{1,80}$/) ?? null };
   const b = num(params.b, 0, 50);
   if (b != null) out.bleed = b;
   const q = num(params.q, 1, QUANTITY_MAX);
@@ -50,7 +50,7 @@ export function parseCalcLink(params: Params): Partial<CalcInputs> | null {
     const [w, h, mt, ms] = cs.split('x').map(Number) as [number, number, number, number];
     if (w >= 1 && h >= 1 && w <= 10000 && h <= 10000) out.customSheet = { width: w, height: h, marginTop: Math.min(mt, 100), marginSides: Math.min(ms, 100) };
   } else {
-    const s = str(params.s, /^[\w-]{1,40}$/);
+    const s = str(params.s, /^[\w-]{1,80}$/);
     if (s) {
       out.sheetId = s;
       out.customSheet = null;

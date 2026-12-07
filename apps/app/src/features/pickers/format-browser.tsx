@@ -55,7 +55,7 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
 
   const searchSections = useMemo<GridSection[]>(() => {
     if (!query) return [];
-    const nq = query.replace(/\s|x/g, '×');
+    const nq = query.replace(/\s*[x×*]\s*/g, '×').replace(/\s+/g, '');
     const match = (f: LibraryFormat) =>
       f.name.toLowerCase().includes(query) || `${f.width}×${f.height}`.includes(nq) || `${f.width}`.startsWith(query) || `${f.height}`.startsWith(query);
     const out: GridSection[] = [];

@@ -67,8 +67,12 @@ function toEntry(n: number): string {
   return String(c);
 }
 
+const isExp = (entry: string) => /e/i.test(entry);
+
 export function inputDigit(s: BasicCalcState, d: string): BasicCalcState {
   if (s.error || s.justEvaluated) return { ...initialBasicState(), entry: d };
+  // Liczby w zapisie wykładniczym (bardzo duże / małe) nie są edytowalne – cyfra zaczyna nową liczbę.
+  if (isExp(s.entry)) return { ...s, entry: d };
   if (s.entry === '0') return { ...s, entry: d };
   if (s.entry === '-0') return { ...s, entry: `-${d}` };
   if (digitsIn(s.entry) >= MAX_DIGITS) return s;
@@ -77,7 +81,7 @@ export function inputDigit(s: BasicCalcState, d: string): BasicCalcState {
 
 export function inputDecimal(s: BasicCalcState): BasicCalcState {
   if (s.error || s.justEvaluated) return { ...initialBasicState(), entry: '0.' };
-  if (s.entry === '') return { ...s, entry: '0.' };
+  if (s.entry === '' || isExp(s.entry)) return { ...s, entry: '0.' };
   if (s.entry.includes('.')) return s;
   return { ...s, entry: `${s.entry}.` };
 }
@@ -95,11 +99,13 @@ export function equals(s: BasicCalcState): BasicCalcState {
   if (s.error || s.justEvaluated) return s;
   let tokens = s.entry === '' ? s.tokens.slice(0, -1) : [...s.tokens, Number(s.entry)];
   if (!tokens.length) return s;
-  if (tokens.length === 1) return { ...s, justEvaluated: true };
+  // „5 + =” – zostaje sama liczba; wynik to ta liczba (bez zawieszonego operatora).
+  if (tokens.length === 1) return { tokens: [], entry: toEntry(tokens[0] as number), justEvaluated: true, lastExpression: s.lastExpression, error: null };
   const result = evaluateTokens(tokens);
   const expr = tokens.map((t) => (typeof t === 'number' ? formatNumber(t) : t)).join(' ');
   tokens = [];
-  if (!Number.isFinite(result)) return { ...initialBasicState(), entry: '0', lastExpression: expr, error: 'Nie można dzielić przez zero' };
+  if (Number.isNaN(result)) return { ...initialBasicState(), entry: '0', lastExpression: expr, error: 'Nie można dzielić przez zero' };
+  if (!Number.isFinite(result)) return { ...initialBasicState(), entry: '0', lastExpression: expr, error: 'Wynik poza zakresem' };
   return { tokens, entry: toEntry(result), justEvaluated: true, lastExpression: expr, error: null };
 }
 
@@ -124,7 +130,13 @@ export function toggleSign(s: BasicCalcState): BasicCalcState {
 export function backspace(s: BasicCalcState): BasicCalcState {
   if (s.error) return initialBasicState();
   if (s.justEvaluated) return { ...s, lastExpression: '', justEvaluated: false };
-  if (s.entry === '') return s.tokens.length ? { ...s, tokens: s.tokens.slice(0, -1), entry: String(s.tokens[s.tokens.length - 2] ?? '0'), } : s;
+  // Po operatorze: usuwamy operator i wracamy do edycji poprzedniej liczby.
+  if (s.entry === '') {
+    if (s.tokens.length < 2) return s;
+    const prev = s.tokens[s.tokens.length - 2] as number;
+    return { ...s, tokens: s.tokens.slice(0, -2), entry: String(prev) };
+  }
+  if (isExp(s.entry)) return { ...s, entry: s.tokens.length ? '' : '0' };
   const next = s.entry.slice(0, -1);
   if (next === '' || next === '-') return { ...s, entry: s.tokens.length ? '' : '0' };
   return { ...s, entry: next };
@@ -142,7 +154,7 @@ export function clear(s: BasicCalcState): BasicCalcState {
 export function formatNumber(n: number): string {
   if (!Number.isFinite(n)) return '—';
   const c = clean(n);
-  if (Math.abs(c) >= 1e15 || (c !== 0 && Math.abs(c) < 1e-9)) return c.toExponential(8).replace('.', ',').replace(/0+e/, 'e');
+  if (Math.abs(c) >= 1e15 || (c !== 0 && Math.abs(c) < 1e-6)) return c.toExponential(8).replace('.', ',').replace(/,?0+e/, 'e').replace('-', '−');
   const [int, frac] = String(Math.abs(c)).split('.');
   const grouped = int!.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return `${c < 0 ? '−' : ''}${grouped}${frac ? `,${frac}` : ''}`;

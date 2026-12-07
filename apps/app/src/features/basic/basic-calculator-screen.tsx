@@ -4,7 +4,6 @@ import {
   clear,
   clearLabel,
   equals,
-  evaluateTokens,
   expressionText,
   formatEntry,
   formatNumber,
@@ -49,13 +48,14 @@ export function BasicCalculatorScreen() {
 
   const apply = (k: Key) => {
     setMsg('');
-    setS((prev) => {
-      const next = k.run(prev);
-      if (k.kind === 'eq' && next.justEvaluated && !prev.justEvaluated && next.lastExpression && !next.error && next.lastExpression.includes(' ')) {
-        setTape((t) => [{ expr: next.lastExpression, result: formatEntry(next.entry), value: next.entry }, ...t].slice(0, 12));
-      }
-      return next;
-    });
+    // Liczymy poza funkcją aktualizującą stan – bez efektów ubocznych (taśma nie dubluje wpisów).
+    const prev = stateRef.current;
+    const next = k.run(prev);
+    stateRef.current = next;
+    setS(next);
+    if (k.kind === 'eq' && next.justEvaluated && !prev.justEvaluated && next.lastExpression && !next.error && next.lastExpression.includes(' ')) {
+      setTape((t) => [{ expr: next.lastExpression, result: formatEntry(next.entry), value: next.entry }, ...t].slice(0, 12));
+    }
   };
 
   const keys: Key[][] = [
@@ -89,25 +89,26 @@ export function BasicCalculatorScreen() {
       if (!label) return;
       const k = label === 'AC' ? flat.find((x) => x.label === 'AC' || x.label === 'C') : flat.find((x) => x.label === label);
       if (!k) return;
+      // Faza przechwytywania: Enter nie „klika” ostatnio wciśniętego klawisza ekranowego.
       e.preventDefault();
+      e.stopPropagation();
       apply(label === 'AC' ? { ...k, run: () => initialBasicState() } : k);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);
 
   const pendingOp = s.entry === '' ? (s.tokens[s.tokens.length - 1] as BasicOp | undefined) : undefined;
-  const display = s.error
-    ? s.error
-    : s.entry !== ''
-      ? formatEntry(s.entry)
-      : formatNumber(evaluateTokens(s.tokens.slice(0, -1)));
+  // Gdy czeka operator, pokazujemy ostatnią wpisaną liczbę (jak w telefonie) – wynik częściowy myliłby przy × i ÷.
+  const lastNumber = s.tokens[s.tokens.length - 2];
+  const display = s.error ? s.error : s.entry !== '' ? formatEntry(s.entry) : formatNumber(typeof lastNumber === 'number' ? lastNumber : 0);
   const expression = s.error ? `${s.lastExpression} =` : s.justEvaluated ? (s.lastExpression ? `${s.lastExpression} =` : '') : expressionText(s);
 
   const copyResult = async () => {
+    if (s.error) return;
     try {
-      const r = await copyText(display.replace(/\s/g, '').replace('−', '-'), 'Wynik');
+      const r = await copyText(display.replace(/\s/g, '').replace(/−/g, '-'), 'Wynik');
       if (r === 'copied') setMsg('Wynik skopiowany');
     } catch {
       setMsg('');

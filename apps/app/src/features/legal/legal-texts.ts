@@ -23,7 +23,8 @@ export function termsSections(): LegalSection[] {
     {
       title: '§ 2. Rodzaj i zakres usług',
       paragraphs: [
-        'Serwis udostępnia bezpłatnie narzędzie do orientacyjnych obliczeń poligraficznych: liczby użytków na arkuszu, liczby arkuszy potrzebnych na nakład, naddatku technologicznego, wagi i kosztu papieru, a także do przygotowania karty zlecenia, eksportu do PDF i pliku CSV.',
+        'Serwis udostępnia bezpłatnie narzędzia do orientacyjnych obliczeń poligraficznych: kalkulator poligraficzny (liczba użytków na arkuszu, liczba arkuszy na nakład, naddatek, waga i koszt papieru, karta zlecenia z eksportem do PDF i CSV, link do obliczenia), kalkulator klasyczny, przelicznik jednostek (mm, cm, m, cale, punkty typograficzne, DPI ↔ piksele) oraz generator specyfikacji pliku do druku z checklistą.',
+        'Specyfikacja do druku zawiera typowe wymagania drukarni (spady, profile ICC, limity farby, rozdzielczość). Konkretna drukarnia może mieć inne wymagania – należy je potwierdzić przed przygotowaniem pliku.',
         'Korzystanie z Serwisu nie wymaga rejestracji, zakładania konta ani podawania danych osobowych.',
       ],
     },

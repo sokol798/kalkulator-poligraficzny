@@ -11,7 +11,7 @@ const base = (app.experiments?.baseUrl ?? '').replace(/\/$/, '');
 const siteUrl = `https://sokol798.github.io${base}/`;
 const title = 'Kalkulator poligraficzny – użytki, arkusze, papier, przelicznik, specyfikacja';
 const description =
-  'Darmowy kalkulator poligraficzny online: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, waga i koszt papieru, karta zlecenia PDF. Bez logowania, dane zostają na Twoim urządzeniu.';
+  'Darmowe narzędzia poligraficzne online: ile użytków zmieści się na arkuszu, ile arkuszy na nakład, waga i koszt papieru, karta zlecenia PDF, kalkulator klasyczny, przelicznik mm/cale/punkty/DPI i generator specyfikacji pliku do druku. Bez logowania.';
 
 const fontFaces = [400, 500, 600]
   .flatMap((w) => [

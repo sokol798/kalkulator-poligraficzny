@@ -56,8 +56,14 @@ export function CalculatorScreen() {
     if (!parsed) return;
     const apply = () => {
       const st = useAppStore.getState();
-      if (parsed.sheetId && !findSheet(parsed.sheetId, st.sheets)) delete parsed.sheetId;
-      if (parsed.formatId && !findFormat(parsed.formatId, st.formats)) parsed.formatId = null;
+      if (parsed.sheetId && !findSheet(parsed.sheetId, st.sheets)) {
+        delete parsed.sheetId;
+        delete parsed.customSheet;
+      }
+      // Format z linku zostaje tylko, gdy zgadza się z wymiarami (w dowolnej orientacji).
+      const lf = parsed.formatId ? findFormat(parsed.formatId, st.formats) : undefined;
+      const sameSize = lf && ((lf.width === parsed.width && lf.height === parsed.height) || (lf.width === parsed.height && lf.height === parsed.width));
+      if (!sameSize) parsed.formatId = null;
       // Bez nazwy formatu w linku rozpoznajemy go po wymiarach (np. 90 × 50 → „Wizytówka 90 × 50”).
       if (!parsed.formatId) parsed.formatId = [...st.formats, ...BUILTIN_FORMATS].find((f) => f.width === parsed.width && f.height === parsed.height)?.id ?? null;
       skipReset.current = true;

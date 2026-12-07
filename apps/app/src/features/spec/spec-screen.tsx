@@ -31,7 +31,7 @@ export function SpecScreen() {
   const [safe, setSafe] = useState(cs.safe);
   const [method, setMethod] = useState<PrintMethod>(cs.method);
   const [paper, setPaper] = useState<PaperKind>('coated');
-  const [done, setDone] = useState<Record<number, boolean>>({});
+  const [done, setDone] = useState<Record<string, boolean>>({});
   const [msg, setMsg] = useState('');
 
   const selected = formats.find((f) => f.id === formatId);
@@ -83,7 +83,8 @@ export function SpecScreen() {
     ['Nazwa pliku (propozycja)', fileName],
   ];
   const checklist = [...baseChecklist(method, bleed, safe), ...(cs.checks ?? [])];
-  const doneCount = checklist.filter((_, i) => done[i]).length;
+  // Zaznaczenia przypięte do treści punktu – zmiana spadu lub druku nie przenosi „ptaszka” na inny punkt.
+  const doneCount = checklist.filter((c) => done[c]).length;
 
   const asText = () =>
     [
@@ -93,7 +94,7 @@ export function SpecScreen() {
       ...(cs.notes.length ? ['', 'Uwagi:', ...cs.notes.map((n) => `- ${n}`)] : []),
       '',
       'Checklista przygotowania pliku:',
-      ...checklist.map((c, i) => `[${done[i] ? 'x' : ' '}] ${c}`),
+      ...checklist.map((c) => `[${done[c] ? 'x' : ' '}] ${c}`),
       '',
       'Wartości typowe – potwierdź profil, spady i limit farby z drukarnią.',
     ].join('\n');
@@ -103,7 +104,7 @@ export function SpecScreen() {
 <h1>Specyfikacja pliku do druku</h1><div class="sub">${esc(productName)} · ${esc(formatName)} · kalkulator poligraficzny</div>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
 ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-<h2>Checklista przygotowania pliku</h2><div>${checklist.map((c, i) => `<div style="margin:5px 0"><span class="box">${done[i] ? '✓' : ''}</span>${esc(c)}</div>`).join('')}</div>
+<h2>Checklista przygotowania pliku</h2><div>${checklist.map((c) => `<div style="margin:5px 0"><span class="box">${done[c] ? '✓' : ''}</span>${esc(c)}</div>`).join('')}</div>
 <p style="color:#5c6670;margin-top:18px">Wartości typowe – potwierdź profil ICC, spady i limit farby z drukarnią.</p></body></html>`;
 
   const copy = async () => {
@@ -134,7 +135,7 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
       {/* Produkt */}
       <Card>
         <SectionLabel>1. Produkt</SectionLabel>
-        <View style={styles.cats}>
+        <View style={styles.cats} role="radiogroup" aria-label="Produkt">
           {PRODUCT_CATEGORIES.map((c) => {
             const on = c.key === category;
             return (
@@ -216,12 +217,12 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
           <SectionLabel>Checklista pliku</SectionLabel>
           <Text variant="label" color={doneCount === checklist.length ? 'ink' : 'muted'}>{`${doneCount} / ${checklist.length}`}</Text>
         </View>
-        {checklist.map((c, i) => {
-          const on = !!done[i];
+        {checklist.map((c) => {
+          const on = !!done[c];
           return (
             <Pressable
               key={c}
-              onPress={() => setDone({ ...done, [i]: !on })}
+              onPress={() => setDone({ ...done, [c]: !on })}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
               aria-checked={on}

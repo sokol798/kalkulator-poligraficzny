@@ -1,6 +1,6 @@
 # Kalkulator poligraficzny
 
-Darmowy kalkulator dla drukarni i grafików: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, naddatek, waga i koszt papieru, karta zlecenia (PDF). Działa w przeglądarce, bez logowania; dane zostają na urządzeniu użytkownika.
+Darmowe narzędzia dla drukarni i grafików: **kalkulator poligraficzny** (użytki na arkuszu, arkusze na nakład, naddatek, waga i koszt papieru, karta zlecenia PDF), **kalkulator klasyczny**, **przelicznik** (mm, cm, m, cale, punkty, DPI ↔ piksele) i **generator specyfikacji pliku do druku** z checklistą. Działa w przeglądarce, bez logowania; dane zostają na urządzeniu użytkownika.
 
 **Strona:** https://sokol798.github.io/kalkulator-poligraficzny/
 

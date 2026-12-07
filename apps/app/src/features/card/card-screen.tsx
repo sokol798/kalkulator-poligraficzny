@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BookmarkIcon, DownloadIcon, LinkIcon, ShareIcon } from '@/components/icons';
@@ -37,7 +37,10 @@ export function CardScreen() {
   const [exportMessage, setExportMessage] = useState('');
   const [shareText, setShareText] = useState('');
   const [name, setName] = useState(entry?.name ?? '');
-  const when = entry?.createdAt ?? Date.now();
+  // Bieżący czas ustawiamy dopiero w przeglądarce – inaczej strona zbudowana wcześniej różni się od wyrenderowanej (błąd hydratacji).
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now()), []);
+  const when = entry?.createdAt ?? now ?? undefined;
 
   const persistName = () => {
     if (entry) renameEntry(entry.id, name);
@@ -120,7 +123,7 @@ export function CardScreen() {
         {calc.cost != null ? <KV label={`${t.card.cost} (${fmtInt(calc.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`} value={`${fmtDec(calc.cost, 2)} zł`} /> : null}
         {calc.costPerPiece != null ? <KV label={t.card.costPerPiece} value={`${fmtDec(calc.costPerPiece, calc.costPerPiece < 0.1 ? 4 : 2)} zł`} /> : null}
         <KV label={t.card.pieceWeight} value={`${fmtDec(calc.pieceWeightG, 1)} g / ${fmtDec(calc.runWeightKg, 1)} kg`} />
-        <KV label={t.card.date} value={fmtDate(when)} last />
+        <KV label={t.card.date} value={when ? fmtDate(when) : "—"} last />
       </Card>
 
       {entry && !entry.summary.sheet ? <Label>Starszy wpis. Szczegóły obliczono ponownie z bieżącymi ustawieniami.</Label> : null}

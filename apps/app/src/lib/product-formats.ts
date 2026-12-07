@@ -87,7 +87,7 @@ const DATA: Record<ProductCategory, Row[]> = {
   ],
   invitations: [
     ['A6', 105, 148], ['A5', 148, 210], ['DL', 99, 210],
-    ['Kwadrat S', 100, 100], ['Kwadrat M', 148, 148], ['Kwadrat L', 150, 150], ['Kwadrat XL', 210, 210, 'f-kw210'],
+    ['Kwadrat 100', 100, 100], ['Kwadrat 148', 148, 148], ['Kwadrat 150', 150, 150], ['Kwadrat 210', 210, 210, 'f-kw210'],
     ['Prostokąt 100 × 200', 100, 200], ['Prostokąt 120 × 180', 120, 180], ['Prostokąt 100 × 210', 100, 210],
   ],
   posters: [
