@@ -2,7 +2,7 @@
 import { BLEED_OPTIONS, MARGIN_SIDES_OPTIONS, MARGIN_TOP_OPTIONS, QUICK_GRAMMAGES, WASTE_OPTIONS } from '@/lib/library-data';
 import type { Settings } from '@/store/app-store';
 
-export type SettingsItemKey = 'bleed' | 'margins' | 'rounding' | 'grammage' | 'waste' | 'price' | 'unit' | 'theme';
+export type SettingsItemKey = 'bleed' | 'margins' | 'rounding' | 'grammage' | 'waste' | 'price' | 'unit' | 'theme' | 'quote' | 'company';
 
 export interface ChoiceField {
   kind: 'choice';
@@ -30,7 +30,14 @@ export interface NumberFieldDef {
   /** Pokazuj tylko gdy inne pole (toggle) jest włączone. */
   showIf?: keyof Settings;
 }
-export type SettingsField = ChoiceField | ToggleField | NumberFieldDef;
+export interface TextFieldDef {
+  kind: 'text';
+  key: keyof Settings;
+  title: string;
+  hint?: string;
+  placeholder?: string;
+}
+export type SettingsField = ChoiceField | ToggleField | NumberFieldDef | TextFieldDef;
 
 export interface SettingsItemDef {
   key: SettingsItemKey;
@@ -93,6 +100,24 @@ export const SETTINGS_ITEMS: SettingsItemDef[] = [
     title: 'Koszt papieru',
     hint: 'domyślna cena za arkusz dla nowych obliczeń (0 = nie licz)',
     fields: [{ kind: 'number', key: 'pricePerSheet', title: 'Domyślna cena za arkusz', decimals: 2, unit: 'zł' }],
+  },
+  {
+    key: 'quote',
+    title: 'Wycena',
+    hint: 'domyślny narzut i VAT dla nowych obliczeń',
+    fields: [
+      { kind: 'number', key: 'marginPercent', title: 'Narzut domyślny', hint: '% od kosztów (papier, druk, przygotowanie, obróbka)', decimals: 1, unit: '%' },
+      { kind: 'choice', key: 'vatPercent', title: 'VAT domyślny', options: [23, 8, 5, 0].map((v) => ({ value: v, label: `${v} %` })) },
+    ],
+  },
+  {
+    key: 'company',
+    title: 'Dane firmy na wydrukach',
+    hint: 'Pojawiają się w nagłówku karty zlecenia, wyceny i specyfikacji (PDF i tekst). Zapisane tylko na tym urządzeniu.',
+    fields: [
+      { kind: 'text', key: 'companyName', title: 'Nazwa firmy', placeholder: 'np. Drukarnia Przykład' },
+      { kind: 'text', key: 'companyContact', title: 'Kontakt', hint: 'telefon, e-mail lub adres strony', placeholder: 'np. tel. 600 000 000' },
+    ],
   },
   {
     key: 'theme',

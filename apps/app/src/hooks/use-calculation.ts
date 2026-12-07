@@ -1,5 +1,5 @@
 /** Łączy stan wejściowy z silnikiem @printcalc/core. */
-import { calculateImposition, calculatePaper, calculateSheets, round, upsOnSheet, type ImpositionInput, type ImpositionResult, type Size } from '@printcalc/core';
+import { calculateImposition, calculatePaper, calculateQuote, calculateSheets, guillotineCuts, round, upsOnSheet, type QuoteResult, type ImpositionInput, type ImpositionResult, type Size } from '@printcalc/core';
 import { useMemo } from 'react';
 
 import type { LibrarySheet } from '@/lib/library-data';
@@ -37,6 +37,10 @@ export interface Calculation {
   costPerPiece: number | null;
   /** Problem z danymi wejściowymi (null = dane poprawne). */
   issue: InputIssue | null;
+  /** Szacunkowa liczba cięć gilotyną na arkusz. */
+  cuts: number;
+  /** Wycena (null, gdy nie podano druku, przygotowania, obróbki ani narzutu). */
+  quote: QuoteResult | null;
   sheetWeightG: number;
   totalWeightKg: number;
   pieceWeightG: number;
@@ -98,6 +102,21 @@ export function computeCalculation(inputs: CalcInputs, settings: Settings, myShe
   const cost = inputs.pricePerSheet > 0 ? round(grossSheets * inputs.pricePerSheet, 2) : null;
   const costPerPiece = cost != null && inputs.quantity > 0 ? round(cost / inputs.quantity, 4) : null;
   const issue = validateInputs(inputs, ups);
+  const cuts = guillotineCuts(imposition.best, inputs.bleed);
+  const hasQuote = (inputs.printPerSheet ?? 0) > 0 || (inputs.setupCost ?? 0) > 0 || (inputs.finishingCost ?? 0) > 0 || (inputs.marginPercent ?? 0) > 0;
+  const quote =
+    hasQuote && !issue
+      ? calculateQuote({
+          sheets: grossSheets,
+          quantity: inputs.quantity,
+          paperCost: cost ?? 0,
+          printPerSheet: inputs.printPerSheet ?? 0,
+          setupCost: inputs.setupCost ?? 0,
+          finishingCost: inputs.finishingCost ?? 0,
+          marginPercent: inputs.marginPercent ?? 0,
+          vatPercent: inputs.vatPercent ?? 23,
+        })
+      : null;
   const pieceWeightG = ((inputs.width * inputs.height) / 1_000_000) * inputs.grammage;
   return {
     sheet,
@@ -114,6 +133,8 @@ export function computeCalculation(inputs: CalcInputs, settings: Settings, myShe
     cost,
     costPerPiece,
     issue,
+    cuts,
+    quote,
     sheetWeightG: paper.sheetWeightG,
     totalWeightKg: paper.totalWeightKg,
     pieceWeightG: round(pieceWeightG, 2),

@@ -83,6 +83,16 @@ export function SettingsScreen() {
         </Row>
       </Card>
 
+      <SectionLabel>Wycena i wydruki</SectionLabel>
+      <Card style={{ paddingVertical: 2, gap: 0 }}>
+        <Row title="Narzut i VAT" onPress={open('quote')}>
+          <Value>{`${String(s.marginPercent ?? 0).replace('.', ',')} % · VAT ${s.vatPercent ?? 23} %`}</Value>
+        </Row>
+        <Row title="Dane firmy na wydrukach" onPress={open('company')} last>
+          <Value>{s.companyName ? s.companyName : 'brak'}</Value>
+        </Row>
+      </Card>
+
       <SectionLabel>{t.settings.history}</SectionLabel>
       <Card style={{ paddingVertical: 2, gap: 0 }}>
         <Row title={t.settings.autoSave} hint={t.settings.autoSaveHint}>

@@ -7,12 +7,35 @@ import { Platform, Share } from 'react-native';
 import { strategyLabel, type Calculation } from '@/hooks/use-calculation';
 import { calcLink } from '@/lib/calc-link';
 import { fmtDate, fmtDec, fmtInt, fmtNum } from '@/lib/format';
-import type { CalcInputs, HistoryEntry } from '@/store/app-store';
+import { useAppStore, type CalcInputs, type HistoryEntry } from '@/store/app-store';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export function cardText(name: string, inputs: CalcInputs, c: Calculation, when = Date.now()): string {
+/** Dane firmy z ustawień (opcjonalne) – nagłówek wydruków. */
+export function companyHeader(): { name: string; contact: string } {
+  const st = useAppStore.getState().settings;
+  return { name: (st.companyName ?? '').trim(), contact: (st.companyContact ?? '').trim() };
+}
+
+function quoteLines(inputs: CalcInputs, c: Calculation): [string, string][] {
+  const q = c.quote;
+  if (!q) return [];
   return [
+    [`Druk (${fmtInt(c.grossSheets)} × ${fmtDec(inputs.printPerSheet ?? 0, 2)} zł)`, `${fmtDec(q.printCost, 2)} zł`],
+    ['Przygotowanie + obróbka', `${fmtDec((inputs.setupCost ?? 0) + (inputs.finishingCost ?? 0), 2)} zł`],
+    ['Koszt razem', `${fmtDec(q.totalCost, 2)} zł`],
+    [`Narzut ${fmtDec(inputs.marginPercent ?? 0, 0)} %`, `${fmtDec(q.margin, 2)} zł`],
+    ['Cena netto', `${fmtDec(q.net, 2)} zł`],
+    [`VAT ${inputs.vatPercent ?? 23} %`, `${fmtDec(q.vat, 2)} zł`],
+    ['Cena brutto', `${fmtDec(q.gross, 2)} zł`],
+    ['Za sztukę netto / brutto', `${fmtDec(q.netPerPiece, 4)} / ${fmtDec(q.grossPerPiece, 4)} zł`],
+  ];
+}
+
+export function cardText(name: string, inputs: CalcInputs, c: Calculation, when = Date.now()): string {
+  const co = companyHeader();
+  return [
+    ...(co.name ? [[co.name, co.contact].filter(Boolean).join(' · ')] : []),
     name || `Obliczenie ${c.formatName}`,
     `Arkuszy ${c.sheet.name}: ${fmtInt(c.grossSheets)}${c.wasteSheets ? ` (${fmtInt(c.sheets)} + naddatek ${fmtInt(c.wasteSheets)})` : ''}`,
     `Nakład: ${fmtInt(inputs.quantity)} szt.`,
@@ -22,6 +45,8 @@ export function cardText(name: string, inputs: CalcInputs, c: Calculation, when 
     `Wykorzystanie arkusza: ${c.utilization} %`,
     `Papier: ${inputs.grammage} g/m², ${fmtDec(c.totalWeightKg, 1)} kg (${fmtInt(c.grossSheets)} × ${fmtDec(c.sheetWeightG, 1)} g)`,
     ...(c.cost != null ? [`Koszt papieru: ${fmtDec(c.cost, 2)} zł (${fmtInt(c.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`] : []),
+    `Cięcia gilotyną (szac.): ${c.cuts} na arkusz`,
+    ...quoteLines(inputs, c).map(([k, v]) => `${k}: ${v}`),
     `Data: ${fmtDate(when)}`,
     `Link do obliczenia: ${calcLink(inputs)}`,
   ].join('\n');
@@ -57,17 +82,26 @@ export function cardHtml(name: string, inputs: CalcInputs, c: Calculation, when 
     ...(c.wasteSheets ? ([[`Naddatek (${fmtNum(inputs.wastePercent, 1)} %)`, `${fmtInt(c.sheets)} + ${fmtInt(c.wasteSheets)} = ${fmtInt(c.grossSheets)} ark.`]] as [string, string][]) : []),
     [`Waga arkuszy (${fmtInt(c.grossSheets)} × ${fmtDec(c.sheetWeightG, 1)} g)`, `${fmtDec(c.totalWeightKg, 1)} kg`],
     ...(c.cost != null ? ([['Koszt papieru', `${fmtDec(c.cost, 2)} zł`], ['Koszt papieru na 1 szt.', `${fmtDec(c.costPerPiece ?? 0, (c.costPerPiece ?? 0) < 0.1 ? 4 : 2)} zł`]] as [string, string][]) : []),
+    ['Cięcia gilotyną (szac.)', `${c.cuts} na arkusz`],
+    ...quoteLines(inputs, c),
     ['Data', fmtDate(when)],
   ];
   return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${esc(name || 'Karta zlecenia')}</title>
 <style>body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:32px;font-size:14px}h1{font-size:22px;margin:0 0 4px}.sub{color:#5c6670;margin-bottom:24px}.top{display:flex;gap:28px;align-items:flex-start}.big{font-size:56px;font-weight:600;letter-spacing:-2px;line-height:1}.lbl{color:#5c6670;font-size:12px}.kv{display:grid;grid-template-columns:1fr auto;gap:8px 24px;margin-top:24px;border-top:1px solid #dbe0e5}.kv div{padding:8px 0;border-bottom:1px solid #dbe0e5}.stat{margin-top:10px}.stat b{font-size:16px}</style></head><body>
-<h1>${esc(name || `Obliczenie ${c.formatName}`)}</h1><div class="sub">Karta zlecenia · kalkulator poligraficzny</div>
+${companyHtml()}<h1>${esc(name || `Obliczenie ${c.formatName}`)}</h1><div class="sub">Karta zlecenia</div>
 <div class="top">${previewSvg(c)}<div><div class="lbl">Arkuszy ${esc(c.sheet.name)}</div><div class="big">${fmtInt(c.grossSheets)}</div>
 <div class="stat"><div class="lbl">Nakład</div><b>${fmtInt(inputs.quantity)} szt.</b></div>
 <div class="stat"><div class="lbl">Użytki na arkuszu</div><b>${c.ups} szt.</b></div>
 <div class="stat"><div class="lbl">Papier</div><b>${inputs.grammage} g/m² · ${fmtDec(c.totalWeightKg, 1)} kg</b></div></div></div>
 <div class="kv">${rows.map(([k, v]) => `<div class="lbl">${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
 </body></html>`;
+}
+
+/** Nagłówek HTML z danymi firmy (pusty, gdy nie ustawiono). */
+export function companyHtml(): string {
+  const co = companyHeader();
+  if (!co.name) return '';
+  return `<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:18px"><b style="font-size:16px">${esc(co.name)}</b><span style="color:#5c6670">${esc(co.contact)}</span></div>`;
 }
 
 /** Drukuje (lub zapisuje jako PDF) dowolny dokument HTML: web – ukryta ramka, aplikacja – plik PDF i udostępnianie. */

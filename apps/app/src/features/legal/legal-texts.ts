@@ -23,7 +23,7 @@ export function termsSections(): LegalSection[] {
     {
       title: '§ 2. Rodzaj i zakres usług',
       paragraphs: [
-        'Serwis udostępnia bezpłatnie narzędzia do orientacyjnych obliczeń poligraficznych: kalkulator poligraficzny (liczba użytków na arkuszu, liczba arkuszy na nakład, naddatek, waga i koszt papieru, karta zlecenia z eksportem do PDF i CSV, link do obliczenia), kalkulator klasyczny, przelicznik jednostek (mm, cm, m, cale, punkty typograficzne, DPI ↔ piksele) oraz generator specyfikacji pliku do druku z checklistą.',
+        'Serwis udostępnia bezpłatnie narzędzia do orientacyjnych obliczeń poligraficznych: kalkulator poligraficzny (liczba użytków na arkuszu, liczba arkuszy na nakład, naddatek, waga i koszt papieru, karta zlecenia z eksportem do PDF i CSV, link do obliczenia, orientacyjna wycena zlecenia z narzutem i VAT, porównanie nakładów, szacunkowa liczba cięć), kalkulator klasyczny, przelicznik jednostek (mm, cm, m, cale, punkty typograficzne, DPI ↔ piksele, arkusze ↔ kilogramy papieru) oraz generator specyfikacji pliku do druku z checklistą.',
         'Specyfikacja do druku zawiera typowe wymagania drukarni (spady, profile ICC, limity farby, rozdzielczość). Konkretna drukarnia może mieć inne wymagania – należy je potwierdzić przed przygotowaniem pliku.',
         'Korzystanie z Serwisu nie wymaga rejestracji, zakładania konta ani podawania danych osobowych.',
       ],
@@ -95,7 +95,8 @@ export function privacySections(): LegalSection[] {
     {
       title: '3. Dane zapisywane na Twoim urządzeniu',
       paragraphs: [
-        'Ustawienia, wprowadzone parametry, własne formaty i arkusze oraz historia obliczeń są zapisywane wyłącznie w pamięci Twojej przeglądarki (localStorage). Nie są przesyłane do Administratora ani do nikogo innego.',
+        'Ustawienia (w tym dane firmy, jeśli je wpiszesz do wydruków), wprowadzone parametry, własne formaty i arkusze oraz historia obliczeń są zapisywane wyłącznie w pamięci Twojej przeglądarki (localStorage). Nie są przesyłane do Administratora ani do nikogo innego.',
+        'Aby Serwis działał bez internetu, przeglądarka przechowuje kopię plików strony (pamięć podręczna service workera). Są to wyłącznie pliki Serwisu – bez Twoich danych. Kopię usuniesz, czyszcząc dane witryny w przeglądarce.',
         'Zapis ten jest niezbędny do świadczenia usługi, o którą prosisz (zapamiętanie ustawień i historii), dlatego nie wymaga odrębnej zgody – mieści się w wyjątku dla danych niezbędnych do świadczenia usługi przewidzianym w ustawie – Prawo komunikacji elektronicznej.',
         'Możesz te dane usunąć w każdej chwili: Ustawienia › Usuń dane z tego urządzenia albo przez usunięcie danych witryny w przeglądarce. Zapis historii jest domyślnie wyłączony.',
         'Eksport do PDF, udostępnianie i plik CSV tworzone są na Twoim urządzeniu. Jeśli przekażesz je dalej (np. przez komunikator), dzieje się to poza Serwisem.',

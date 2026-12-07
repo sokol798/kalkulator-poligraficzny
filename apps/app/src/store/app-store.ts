@@ -28,6 +28,12 @@ export interface Settings {
   wasteMinSheets: number;
   /** Domyślna cena za arkusz (0 = nie licz kosztu). */
   pricePerSheet: number;
+  /** Wycena: domyślny narzut i VAT (%). */
+  marginPercent: number;
+  vatPercent: number;
+  /** Dane firmy drukowane na karcie, specyfikacji i wycenie (opcjonalne, tylko na urządzeniu). */
+  companyName: string;
+  companyContact: string;
   autoSave: boolean;
   unit: Unit;
   /** Motyw: biały, czarny lub wg systemu. */
@@ -44,6 +50,10 @@ export const DEFAULT_SETTINGS: Settings = {
   wastePercent: 0,
   wasteMinSheets: 0,
   pricePerSheet: 0,
+  marginPercent: 0,
+  vatPercent: 23,
+  companyName: '',
+  companyContact: '',
   autoSave: false,
   unit: 'mm',
   theme: 'light',
@@ -71,8 +81,14 @@ export interface CalcInputs {
   marginTop: number | null;
   /** Naddatek w % dla tego obliczenia (używany, gdy włączony w ustawieniach). */
   wastePercent: number;
-  /** Cena za arkusz dla tego obliczenia (używana, gdy włączona w ustawieniach). */
+  /** Cena papieru za arkusz dla tego obliczenia. */
   pricePerSheet: number;
+  /** Wycena: druk za arkusz, przygotowanie, obróbka (zł), narzut i VAT (%). */
+  printPerSheet: number;
+  setupCost: number;
+  finishingCost: number;
+  marginPercent: number;
+  vatPercent: number;
 }
 
 export interface HistoryEntry {
@@ -131,6 +147,11 @@ function inputsFromSettings(s: Settings): CalcInputs {
     marginTop: null,
     wastePercent: s.wastePercent,
     pricePerSheet: s.pricePerSheet,
+    printPerSheet: 0,
+    setupCost: 0,
+    finishingCost: 0,
+    marginPercent: s.marginPercent,
+    vatPercent: s.vatPercent,
   };
 }
 
@@ -200,7 +221,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'printcalc-v3',
-      version: 7,
+      version: 8,
       migrate: (persisted, version) => {
         const st = persisted as Partial<AppState>;
         if (version < 4 && st.inputs) st.inputs = { ...st.inputs, marginTop: st.inputs.marginTop ?? null };
@@ -225,6 +246,12 @@ export const useAppStore = create<AppState>()(
           });
           if (st.inputs) st.inputs = norm(st.inputs);
           if (st.history) st.history = st.history.map((h) => ({ ...h, inputs: norm(h.inputs) }));
+        }
+        if (version < 8) {
+          const q = { printPerSheet: 0, setupCost: 0, finishingCost: 0, marginPercent: 0, vatPercent: 23 };
+          if (st.settings) st.settings = { ...DEFAULT_SETTINGS, ...st.settings };
+          if (st.inputs) st.inputs = { ...q, ...st.inputs };
+          if (st.history) st.history = st.history.map((h) => ({ ...h, inputs: { ...q, ...h.inputs } }));
         }
         return st as AppState;
       },

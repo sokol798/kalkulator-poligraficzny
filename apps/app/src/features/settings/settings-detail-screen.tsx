@@ -3,6 +3,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { NumberField } from '@/components/number-field';
+import { TextField } from '@/components/text-field';
 import { Card, Hairline, Label, Row, Screen, SectionLabel, StackHeader, Text, Toggle } from '@/components/ui';
 import { findItem, type ChoiceField, type SettingsField } from '@/features/settings/settings-items';
 import { useAppStore, type Settings } from '@/store/app-store';
@@ -31,6 +32,15 @@ export function SettingsDetailScreen() {
               <Row title={f.title} hint={f.hint} last>
                 <Toggle value={!!settings[f.key]} onChange={(v) => set(f.key, v)} accessibilityLabel={f.title} />
               </Row>
+            </Card>
+          );
+        }
+        if (f.kind === 'text') {
+          return (
+            <Card key={f.key} style={{ gap: spacing.xs }}>
+              <Text variant="bodySemibold">{f.title}</Text>
+              {f.hint ? <Label>{f.hint}</Label> : null}
+              <TextField value={String(settings[f.key] ?? '')} onChangeText={(v) => set(f.key, v.slice(0, 80))} placeholder={f.placeholder} accessibilityLabel={f.title} />
             </Card>
           );
         }

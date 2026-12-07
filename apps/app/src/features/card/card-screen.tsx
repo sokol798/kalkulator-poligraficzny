@@ -122,6 +122,9 @@ export function CardScreen() {
         <KV label={t.card.sheetsWeight(calc.grossSheets, fmtDec(calc.sheetWeightG, 1))} value={`${fmtDec(calc.totalWeightKg, 1)} kg`} />
         {calc.cost != null ? <KV label={`${t.card.cost} (${fmtInt(calc.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`} value={`${fmtDec(calc.cost, 2)} zł`} /> : null}
         {calc.costPerPiece != null ? <KV label={t.card.costPerPiece} value={`${fmtDec(calc.costPerPiece, calc.costPerPiece < 0.1 ? 4 : 2)} zł`} /> : null}
+        <KV label="Cięcia gilotyną (szac.)" value={`${calc.cuts} na arkusz`} />
+        {calc.quote ? <KV label="Cena netto / brutto" value={`${fmtDec(calc.quote.net, 2)} / ${fmtDec(calc.quote.gross, 2)} zł`} /> : null}
+        {calc.quote ? <KV label="Za sztukę netto / brutto" value={`${fmtDec(calc.quote.netPerPiece, 4)} / ${fmtDec(calc.quote.grossPerPiece, 4)} zł`} /> : null}
         <KV label={t.card.pieceWeight} value={`${fmtDec(calc.pieceWeightG, 1)} g / ${fmtDec(calc.runWeightKg, 1)} kg`} />
         <KV label={t.card.date} value={when ? fmtDate(when) : "—"} last />
       </Card>

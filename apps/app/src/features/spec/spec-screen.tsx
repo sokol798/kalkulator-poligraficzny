@@ -1,15 +1,16 @@
 /** Generator specyfikacji pliku do druku: produkt, format, spady, margines, kolor, rozdzielczość, checklista. */
 import { mmToPx } from '@printcalc/core';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icons';
 import { NumberField } from '@/components/number-field';
 import { Card, Chip, KV, Label, PillButton, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
 import { CATEGORY_SPEC, METHODS, PAPERS, baseChecklist, colorRules, type PaperKind, type PrintMethod } from '@/features/spec/spec-data';
 import { ToolHeader } from '@/features/tools/tool-header';
-import { copyText, printHtml } from '@/lib/export';
+import { SITE } from '@/config/site';
+import { companyHeader, companyHtml, copyText, printHtml } from '@/lib/export';
 import { fmtInt, fmtNum } from '@/lib/format';
 import { BUILTIN_FORMATS, type LibraryFormat } from '@/lib/library-data';
 import { PRODUCT_CATEGORIES, type ProductCategory } from '@/lib/product-formats';
@@ -33,6 +34,28 @@ export function SpecScreen() {
   const [paper, setPaper] = useState<PaperKind>('coated');
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [msg, setMsg] = useState('');
+
+  // Otwarcie linku do specyfikacji: ustawiamy produkt, format, spady, margines i druk z adresu.
+  const params = useLocalSearchParams<{ c?: string; w?: string; h?: string; b?: string; s?: string; m?: string; p?: string; f?: string }>();
+  useEffect(() => {
+    const c = params.c as ProductCategory | undefined;
+    if (!c || !PRODUCT_CATEGORIES.some((x) => x.key === c)) return;
+    const n = (v: string | undefined, min: number, max: number, def: number) => {
+      const x = Number(v);
+      return Number.isFinite(x) && x >= min && x <= max ? x : def;
+    };
+    setCategory(c);
+    setW(n(params.w, 1, 10000, 148));
+    setH(n(params.h, 1, 10000, 210));
+    setBleed(n(params.b, 0, 50, CATEGORY_SPEC[c].bleed));
+    setSafe(n(params.s, 0, 200, CATEGORY_SPEC[c].safe));
+    if (params.m === 'offset' || params.m === 'digital' || params.m === 'large') setMethod(params.m);
+    if (params.p === 'coated' || params.p === 'uncoated') setPaper(params.p);
+    const f = BUILTIN_FORMATS.find((x) => x.id === params.f && x.category === c);
+    setFormatId(f ? f.id : null);
+    router.setParams({ c: undefined, w: undefined, h: undefined, b: undefined, s: undefined, m: undefined, p: undefined, f: undefined } as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const selected = formats.find((f) => f.id === formatId);
   const productName = PRODUCT_CATEGORIES.find((c) => c.key === category)?.label ?? '';
@@ -88,6 +111,7 @@ export function SpecScreen() {
 
   const asText = () =>
     [
+      ...(companyHeader().name ? [[companyHeader().name, companyHeader().contact].filter(Boolean).join(' · ')] : []),
       `SPECYFIKACJA PLIKU DO DRUKU – ${productName.toUpperCase()}`,
       '',
       ...rows.map(([k, v]) => `${k}: ${v}`),
@@ -97,11 +121,12 @@ export function SpecScreen() {
       ...checklist.map((c) => `[${done[c] ? 'x' : ' '}] ${c}`),
       '',
       'Wartości typowe – potwierdź profil, spady i limit farby z drukarnią.',
+      `Link do specyfikacji: ${specLink()}`,
     ].join('\n');
 
   const asHtml = () => `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Specyfikacja – ${esc(productName)}</title>
 <style>body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}.sub{color:#5c6670;margin-bottom:18px}table{border-collapse:collapse;width:100%}td{padding:6px 0;border-bottom:1px solid #dbe0e5;vertical-align:top}td:first-child{color:#5c6670;width:38%;padding-right:12px}h2{font-size:14px;margin:20px 0 6px}li{margin:4px 0}.box{display:inline-block;width:11px;height:11px;border:1px solid #111;margin-right:6px;vertical-align:-1px}</style></head><body>
-<h1>Specyfikacja pliku do druku</h1><div class="sub">${esc(productName)} · ${esc(formatName)} · kalkulator poligraficzny</div>
+${companyHtml()}<h1>Specyfikacja pliku do druku</h1><div class="sub">${esc(productName)} · ${esc(formatName)} · kalkulator poligraficzny</div>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
 ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 <h2>Checklista przygotowania pliku</h2><div>${checklist.map((c) => `<div style="margin:5px 0"><span class="box">${done[c] ? '✓' : ''}</span>${esc(c)}</div>`).join('')}</div>
@@ -124,6 +149,27 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
       setMsg('Nie udało się otworzyć druku. Spróbuj w Safari lub Chrome.');
     }
   };
+  /** Link otwierający tę samą specyfikację (np. dla grafika). */
+  const specLink = () => {
+    const p = new URLSearchParams({ c: category, w: String(w), h: String(h), b: String(bleed), s: String(safe), m: method, p: paper });
+    if (formatId) p.set('f', formatId);
+    return `${SITE.url}specyfikacja?${p.toString()}`;
+  };
+  const copyLink = async () => {
+    setMsg('');
+    try {
+      const r = await copyText(specLink(), 'Link do specyfikacji');
+      if (r === 'copied') setMsg('Link skopiowany – otworzy tę samą specyfikację.');
+    } catch {
+      setMsg(specLink());
+    }
+  };
+  const mail = () => {
+    const body = [...rows.map(([k, v]) => `${k}: ${v}`), '', `Pełna specyfikacja z checklistą: ${specLink()}`].join('\n');
+    const url = `mailto:?subject=${encodeURIComponent(`Specyfikacja pliku do druku – ${productName} ${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm`)}&body=${encodeURIComponent(body)}`;
+    void Linking.openURL(url).catch(() => setMsg('Brak programu pocztowego – użyj „Kopiuj specyfikację”.'));
+  };
+
   const toCalculator = () => {
     const st = useAppStore.getState();
     st.loadInputs({ ...st.inputs, width: w, height: h, formatId: selected?.id ?? null, bleed });
@@ -242,6 +288,10 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
       <View style={styles.actions}>
         <PillButton kind="secondary" title="Kopiuj specyfikację" onPress={() => void copy()} style={{ flex: 1 }} />
         <PillButton kind="secondary" title="Drukuj / PDF" onPress={() => void print()} style={{ flex: 1 }} />
+      </View>
+      <View style={styles.actions}>
+        <PillButton kind="secondary" title="Kopiuj link" onPress={() => void copyLink()} style={{ flex: 1 }} />
+        <PillButton kind="secondary" title="Wyślij e-mailem" onPress={mail} style={{ flex: 1 }} />
       </View>
       <PillButton title="Policz arkusze dla tego formatu" onPress={toCalculator} />
       <Label style={{ textAlign: 'center' }}>Wartości typowe dla polskich drukarni – potwierdź profil ICC, spady i limit farby z wybraną drukarnią.</Label>

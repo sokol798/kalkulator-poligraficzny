@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { BookmarkIcon, ChevronDown, ChevronRight, DocumentIcon, GearIcon, RefreshIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
@@ -9,7 +9,7 @@ import { ValueTile } from '@/components/value-tile';
 import { Card, Chip, IconButton, Label, PillButton, Screen, TabHeader, Text } from '@/components/ui';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { summaryOf } from '@/features/calculator/use-auto-save';
-import { suggestSheet, useCalculation } from '@/hooks/use-calculation';
+import { computeCalculation, suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { parseCalcLink } from '@/lib/calc-link';
@@ -37,7 +37,10 @@ export function CalculatorScreen() {
   const skipReset = useRef(false);
   const params = useLocalSearchParams();
 
-  // Wynik pokazujemy dopiero po „Oblicz”; każda zmiana danych chowa go ponownie.
+  // Wynik pokazujemy dopiero po „Oblicz”; każda zmiana danych chowa go ponownie
+  // (poza kwotami wyceny i ceną – te tylko przeliczają widoczny wynik).
+  const { pricePerSheet: _p, printPerSheet: _d, setupCost: _s, finishingCost: _f, marginPercent: _m, vatPercent: _v, ...jobInputs } = inputs;
+  const jobKey = JSON.stringify(jobInputs);
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
@@ -48,7 +51,7 @@ export function CalculatorScreen() {
       return;
     }
     setComputed(false);
-  }, [inputs]);
+  }, [jobKey]);
 
   // Otwarcie „linku do obliczenia” (np. z forum): wstawiamy dane z adresu i od razu pokazujemy wynik.
   useEffect(() => {
@@ -77,15 +80,33 @@ export function CalculatorScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Na komputerze Enter = „Oblicz” (tylko gdy ten ekran jest na wierzchu).
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const tag = (e.target as HTMLElement | null)?.tagName ?? '';
+        if (/^(button|a|textarea)$/i.test(tag) || (e.target as HTMLElement | null)?.getAttribute?.('role') === 'button') return;
+        e.preventDefault();
+        computeRef.current();
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    }, []),
+  );
+
   const compute = () => {
     setComputed(true);
     if (settings.autoSave && !calc.issue) saveCurrent(summaryOf(calc, settings));
   };
 
+  const computeRef = useRef(compute);
+  computeRef.current = compute;
+
   const quickFormats = QUICK_FORMAT_IDS.map((id) => findFormat(id, myFormats)!).filter(Boolean);
   const selectedFormat = findFormat(inputs.formatId, myFormats);
   const showExtraFormat = selectedFormat && !QUICK_FORMAT_IDS.includes(selectedFormat.id);
-
 
   const customGrammage = !QUICK_GRAMMAGES.includes(inputs.grammage);
   const customBleed = !BLEED_OPTIONS.includes(inputs.bleed);
@@ -120,12 +141,20 @@ export function CalculatorScreen() {
         <ToolHeader
           active="calc"
           extra={[
-            { label: t.menu.card, icon: <DocumentIcon color={theme.ink} />, onPress: () => router.push('/card'), disabled: !!calc.issue },
-            { label: t.menu.newCalc, icon: <RefreshIcon color={theme.ink} />, onPress: () => useAppStore.getState().newCalculation() },
+            {
+              label: t.menu.card,
+              icon: <DocumentIcon color={theme.ink} />,
+              onPress: () => router.push('/card'),
+              disabled: !!calc.issue,
+            },
+            {
+              label: t.menu.newCalc,
+              icon: <RefreshIcon color={theme.ink} />,
+              onPress: () => useAppStore.getState().newCalculation(),
+            },
           ]}
         />
       }>
-
       {/* Format użytku */}
       <Card>
         <Label>{t.calc.format}</Label>
@@ -181,7 +210,15 @@ export function CalculatorScreen() {
             <Chip key={g} label={String(g)} on={inputs.grammage === g} onPress={() => setInput('grammage', g)} />
           ))}
           {customGrammage ? <Chip label={String(inputs.grammage)} on style={{ marginLeft: 'auto' }} /> : null}
-          {otherField({ value: inputs.grammage, isCustom: false, onChange: (v) => setInput('grammage', v), decimals: 0, max: 1000, label: t.calc.paper, width: 72 })}
+          {otherField({
+            value: inputs.grammage,
+            isCustom: false,
+            onChange: (v) => setInput('grammage', v),
+            decimals: 0,
+            max: 1000,
+            label: t.calc.paper,
+            width: 72,
+          })}
         </View>
       </Card>
 
@@ -193,7 +230,14 @@ export function CalculatorScreen() {
             {BLEED_OPTIONS.map((b) => (
               <Chip key={b} small label={unit.fmt(b)} on={inputs.bleed === b} onPress={() => setInput('bleed', b)} />
             ))}
-            {otherField({ value: unit.toDisplay(inputs.bleed), isCustom: customBleed, onChange: (v) => setInput('bleed', unit.fromDisplay(v)), decimals: unit.digits, max: unit.toDisplay(50), label: t.calc.bleed(unit.unit) })}
+            {otherField({
+              value: unit.toDisplay(inputs.bleed),
+              isCustom: customBleed,
+              onChange: (v) => setInput('bleed', unit.fromDisplay(v)),
+              decimals: unit.digits,
+              max: unit.toDisplay(50),
+              label: t.calc.bleed(unit.unit),
+            })}
           </View>
         </Card>
         <Card style={styles.col}>
@@ -202,7 +246,14 @@ export function CalculatorScreen() {
             {MARGIN_TOP_OPTIONS.map((m) => (
               <Chip key={m} small label={unit.fmt(m)} on={marginTop === m} onPress={() => setInput('marginTop', m)} />
             ))}
-            {otherField({ value: unit.toDisplay(marginTop), isCustom: customMargin, onChange: (v) => setInput('marginTop', unit.fromDisplay(v)), decimals: unit.digits, max: unit.toDisplay(100), label: t.calc.margins(unit.unit) })}
+            {otherField({
+              value: unit.toDisplay(marginTop),
+              isCustom: customMargin,
+              onChange: (v) => setInput('marginTop', unit.fromDisplay(v)),
+              decimals: unit.digits,
+              max: unit.toDisplay(100),
+              label: t.calc.margins(unit.unit),
+            })}
           </View>
           <Label style={{ fontSize: 12 }}>{t.calc.marginsSides(unit.fmtWithUnit(calc.sheet.marginSides))}</Label>
         </Card>
@@ -253,6 +304,36 @@ export function CalculatorScreen() {
         </Card>
       ) : null}
 
+      {computed && !calc.issue ? (
+        calc.quote ? (
+          <Pressable onPress={() => router.push('/edit-quote')} accessibilityRole="button" accessibilityLabel="Wycena – edytuj" style={({ pressed }) => pressed && { opacity: 0.8 }}>
+            <Card>
+              <View style={styles.between}>
+                <Label>Wycena</Label>
+                <Text variant="label" color="muted">
+                  edytuj ›
+                </Text>
+              </View>
+              <View style={styles.quoteRow}>
+                <View style={{ flex: 1 }}>
+                  <Label>Netto</Label>
+                  <Text variant="heroSmall" style={{ fontSize: 30, lineHeight: 36 }}>{`${fmtDec(calc.quote.net, 2)} zł`}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Label>{`Brutto (VAT ${inputs.vatPercent ?? 23} %)`}</Label>
+                  <Text variant="heroSmall" style={{ fontSize: 30, lineHeight: 36 }}>{`${fmtDec(calc.quote.gross, 2)} zł`}</Text>
+                </View>
+              </View>
+              <Label>{`za sztukę: ${fmtDec(calc.quote.netPerPiece, 4)} zł netto · ${fmtDec(calc.quote.grossPerPiece, 4)} zł brutto · koszt ${fmtDec(calc.quote.totalCost, 2)} zł`}</Label>
+            </Card>
+          </Pressable>
+        ) : (
+          <PillButton kind="dashed" title="+ Dodaj wycenę: druk, narzut, VAT" onPress={() => router.push('/edit-quote')} />
+        )
+      ) : null}
+
+      {computed && !calc.issue ? <QuantityTiers /> : null}
+
       <View style={styles.actions}>
         {computed ? (
           <>
@@ -284,13 +365,109 @@ export function layoutLabel(strategy: 'grid-portrait' | 'grid-landscape' | 'mixe
   return strategy === 'mixed' ? t.calc.layoutMixed : strategy === 'grid-portrait' ? t.calc.layoutPortrait : t.calc.layoutLandscape;
 }
 
+/** Porównanie nakładów: arkusze, cena (lub papier) i cena za sztukę dla kilku wielkości nakładu. */
+function QuantityTiers() {
+  const theme = useTheme();
+  const inputs = useAppStore((s) => s.inputs);
+  const settings = useAppStore((s) => s.settings);
+  const mySheets = useAppStore((s) => s.sheets);
+  const rows = useMemo(() => {
+    const STD = [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000];
+    const q = inputs.quantity;
+    const set = new Set<number>([q]);
+    for (const t of STD) if (t >= q / 4 && t <= q * 10 && t !== q) set.add(t);
+    const list = [...set].sort((a, b) => a - b);
+    const i = list.indexOf(q);
+    const pick = list.slice(Math.max(0, i - 2), Math.max(0, i - 2) + 5);
+    return pick.map((n) => ({
+      n,
+      c: computeCalculation({ ...inputs, quantity: n }, settings, mySheets, ''),
+    }));
+  }, [inputs, settings, mySheets]);
+  const withPrice = rows.some((r) => r.c.quote || r.c.cost != null);
+  return (
+    <Card style={{ gap: 0 }}>
+      <Label>Porównaj nakłady</Label>
+      <View style={[styles.tierRow, { borderBottomColor: theme.border }]}>
+        <Text variant="small" color="muted" style={styles.tierCell}>
+          Nakład
+        </Text>
+        <Text variant="small" color="muted" style={styles.tierCell}>
+          Arkusze
+        </Text>
+        <Text variant="small" color="muted" style={styles.tierCell}>
+          {withPrice ? 'Cena zł' : 'Papier kg'}
+        </Text>
+        <Text variant="small" color="muted" style={styles.tierCell}>
+          {withPrice ? 'Za szt. zł' : 'Za szt. g'}
+        </Text>
+      </View>
+      {rows.map(({ n, c }) => {
+        const price = c.quote ? c.quote.gross : c.cost;
+        const per = c.quote ? c.quote.grossPerPiece : c.costPerPiece;
+        const current = n === inputs.quantity;
+        return (
+          <View
+            key={n}
+            style={[
+              styles.tierRow,
+              {
+                borderBottomColor: theme.border,
+                backgroundColor: current ? theme.field : 'transparent',
+              },
+            ]}>
+            <Text variant={current ? 'bodySemibold' : 'body'} style={styles.tierCell}>
+              {fmtInt(n)}
+            </Text>
+            <Text variant="body" style={styles.tierCell}>
+              {fmtInt(c.grossSheets)}
+            </Text>
+            <Text variant="body" style={styles.tierCell}>
+              {withPrice ? (price != null ? fmtDec(price, 2) : '—') : fmtDec(c.totalWeightKg, 1)}
+            </Text>
+            <Text variant="body" style={styles.tierCell}>
+              {withPrice ? (per != null ? fmtDec(per, 3) : '—') : fmtDec(c.pieceWeightG, 1)}
+            </Text>
+          </View>
+        );
+      })}
+      <Text variant="small" color="muted" style={{ marginTop: spacing.sm }}>
+        {withPrice ? (rows.some((r) => r.c.quote) ? 'Cena brutto z wyceny.' : 'Koszt papieru.') : 'Dodaj cenę papieru lub wycenę, aby porównać ceny.'}
+      </Text>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
+  quoteRow: { flexDirection: 'row', gap: spacing.md },
+  tierRow: {
+    flexDirection: 'row',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderRadius: 6,
+  },
+  tierCell: { flex: 1, textAlign: 'right' },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
   sizeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   times: { width: 20, textAlign: 'center', marginTop: 13 },
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
+  between: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   twoCol: { flexDirection: 'row', gap: spacing.md },
   col: { flex: 1, minWidth: 0 },
-  resultRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  resultRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'flex-start',
+  },
   actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
 });

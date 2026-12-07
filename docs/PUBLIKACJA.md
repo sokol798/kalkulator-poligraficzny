@@ -29,16 +29,18 @@ Darmowy kalkulator poligraficzny w przeglądarce: ile użytków zmieści się na
 > - ile użytków zmieści się na arkuszu (sam wybiera najlepszy układ, także mieszany),
 > - ile arkuszy potrzeba na nakład, z naddatkiem i zaokrąglaniem,
 > - wagę i koszt papieru, także koszt na sztukę,
-> - podpowiada arkusz, na którym zużyjesz mniej papieru.
+> - podpowiada arkusz, na którym zużyjesz mniej papieru,
+> - robi szybką wycenę: druk, przygotowanie, obróbka, narzut i VAT – cena netto, brutto i za sztukę,
+> - porównuje nakłady (np. 500 / 1000 / 2500 szt.) i liczy cięcia na gilotynie.
 >
 > Ma bibliotekę ok. 200 formatów w folderach (ulotki, wizytówki, plakaty, książki, naklejki, kalendarze, banery…), kartę zlecenia z PDF i link do obliczenia, który można wkleić tutaj w wątku.
 >
 > Do tego trzy narzędzia (pod strzałką przy tytule):
 > - **Kalkulator klasyczny** – + − × ÷ i procenty, z kolejnością działań, działa też z klawiatury,
-> - **Przelicznik** – mm, cm, m, cale, punkty DTP i Didota oraz DPI ↔ piksele (np. ile pikseli ma A4 w 300 dpi i czy Twoje zdjęcie wystarczy),
-> - **Specyfikacja do druku** – dla wybranego produktu podaje format pliku ze spadami, margines bezpieczeństwa, profil ICC, limit farby, rozdzielczość i checklistę do odhaczenia; można ją skopiować albo zapisać jako PDF dla grafika.
+> - **Przelicznik** – mm, cm, m, cale, punkty DTP i Didota oraz DPI ↔ piksele (np. ile pikseli ma A4 w 300 dpi i czy Twoje zdjęcie wystarczy), a także papier: ile arkuszy w kilogramie, waga ryzy i grubość,
+> - **Specyfikacja do druku** – dla wybranego produktu podaje format pliku ze spadami, margines bezpieczeństwa, profil ICC, limit farby, rozdzielczość i checklistę do odhaczenia; można ją skopiować, wysłać e-mailem albo linkiem lub zapisać jako PDF dla grafika.
 >
-> Działa w przeglądarce na telefonie i komputerze, bez logowania. Nic nie zbiera – dane zostają na Twoim urządzeniu.
+> Działa w przeglądarce na telefonie i komputerze, bez logowania, także offline po pierwszym otwarciu. Nic nie zbiera – dane zostają na Twoim urządzeniu.
 >
 > Wyniki są orientacyjne, zawsze warto potwierdzić je z drukarnią. Chętnie przyjmę uwagi i propozycje: kontakt.kalkulator@gmail.com
 
@@ -52,7 +54,9 @@ Darmowy kalkulator poligraficzny w przeglądarce: ile użytków zmieści się na
 - **Czy to płatne / czy zbiera dane?** Nie. Nie ma kont, cookies ani analityki. Ustawienia i historia (jeśli włączysz zapis) są tylko w Twojej przeglądarce.
 - **Skąd te marginesy?** To typowe wartości chwytu maszyny (offset 8–15 mm, cyfra 5 mm). Można je zmienić przy każdym obliczeniu i w ustawieniach.
 - **Czemu B1 ma 700 × 1000, a nie 707 × 1000?** Arkusze drukowe w Polsce mają wymiary handlowe 700 × 1000. Formaty produktów serii B są w wymiarach ISO.
-- **Czy uwzględnia kierunek włókna / druk dwustronny / koszty druku?** Nie, liczy układ, arkusze i papier. Koszt to tylko papier według podanej ceny za arkusz.
+- **Czy uwzględnia kierunek włókna / druk dwustronny?** Nie, liczy układ, arkusze i papier.
+- **A koszty druku?** Tak, orientacyjnie: po „Oblicz” kliknij „+ Dodaj wycenę” i wpisz stawki (druk za arkusz, przygotowanie, obróbka, narzut, VAT). Dane firmy na wydrukach ustawisz w Ustawieniach.
+- **Działa bez internetu?** Tak – po pierwszym otwarciu strona zapamiętuje swoje pliki i liczy także offline.
 - **Jak podać komuś mój wynik?** Karta zlecenia › „Kopiuj link do obliczenia”.
 - **Dodać do ekranu telefonu?** Safari: Udostępnij › Do ekranu początkowego. Chrome: menu › Dodaj do ekranu głównego.
 

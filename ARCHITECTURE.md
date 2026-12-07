@@ -96,18 +96,19 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.5)
+## 6. Ekrany i narzędzia (wersja 1.6)
 
 Nawigacja: strzałka przy tytule otwiera menu narzędzi (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
 
 | Trasa | Ekran | Zawartość |
 |---|---|---|
-| `/` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”; karta zlecenia, zapis, „Zresetuj”. Link do obliczenia (`?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
+| `/` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
+| `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |
 | `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |
-| `/przelicznik` | Przelicznik | mm ↔ cm ↔ m ↔ cale ↔ punkty DTP ↔ punkty Didota; DPI ↔ piksele dla formatu ze spadem; „Czy zdjęcie wystarczy?”. Logika: `packages/core/src/units.ts`. |
-| `/specyfikacja` | Specyfikacja do druku | Produkt (17 folderów), format, spady, margines bezpieczeństwa, offset/cyfra/wielki format, papier → profil ICC, TAC, DPI, czerń, PDF/X, nazwa pliku; checklista; kopiuj / PDF / „Policz arkusze”. Reguły: `features/spec/spec-data.ts`. |
+| `/przelicznik` | Przelicznik | mm ↔ cm ↔ m ↔ cale ↔ punkty DTP ↔ punkty Didota; DPI ↔ piksele dla formatu ze spadem; „Czy zdjęcie wystarczy?”; papier arkusze ↔ kg, ryza, grubość i wysokość stosu. Logika: `packages/core/src/units.ts`, `production.ts`. |
+| `/specyfikacja` | Specyfikacja do druku | Produkt (17 folderów), format, spady, margines bezpieczeństwa, offset/cyfra/wielki format, papier → profil ICC, TAC, DPI, czerń, PDF/X, nazwa pliku; checklista; kopiuj / PDF / link (`?c=&w=&h=&b=&s=&m=&p=&f=`) / e-mail / „Policz arkusze”. Reguły: `features/spec/spec-data.ts`. |
 | `/pick-format`, `/pick-sheet` | Wybór formatu / arkusza | Foldery produktów z ikonami (`lib/product-formats.ts`, ~200 formatów) i kafelki; arkusze w seriach A, B, RA, SRA, handlowe, długie. |
-| `/card` | Karta zlecenia | Rozkład użytków, szczegóły, PDF, udostępnianie, kopiowanie linku. |
+| `/card` | Karta zlecenia | Rozkład użytków, szczegóły, szacunkowe cięcia gilotyną, wycena, dane firmy (z ustawień), PDF, udostępnianie, kopiowanie linku. |
 | `/library`, `/history` | Biblioteka, Historia | Własne i standardowe formaty/arkusze; zapisane obliczenia. |
 | `/settings`, `/settings/[item]` | Ustawienia | Kafelki Biblioteka/Historia, wartości domyślne, motyw, jednostki, dane, dokumenty. |
 | `/regulamin`, `/polityka-prywatnosci`, `/licencje`, `/help` | Dokumenty i pomoc | |
@@ -140,8 +141,10 @@ Buildy sklepowe: `cd apps/app && npx eas-cli build --profile production --platfo
 2. Zapisywane kalkulacje / historia i nazwane presety firmowe (np. „B1 Heidelberg, łapka 11”).
 3. Kierunek włókna (grain) jako ograniczenie orientacji i ostrzeżenie dla składek.
 4. Druk dwustronny z odwracaniem (work-and-turn / work-and-tumble) – liczba form.
-5. Kalkulacja kosztów: papier + arkusz drukowy + przygotowalnia + uszlachetnienia.
-6. Tryb offline już działa (brak backendu); ewentualna synchronizacja presetów przez konto.
+5. Rozbudowa wyceny o cenniki uszlachetnień (lakier, folia, big) per arkusz.
+6. Ewentualna synchronizacja presetów przez konto.
+
+Tryb offline (od 1.6): `public/app-sw.js` – strony „najpierw sieć”, pliki statyczne „najpierw pamięć”, cache `printcalc-offline-v1`; rejestracja w `src/lib/offline.ts` po usunięciu starego `sw.js` prototypu.
 
 
 ## 10. Publikacja web i zgodność (od wersji 1.1.0)

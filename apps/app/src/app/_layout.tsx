@@ -8,6 +8,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 
 import { useAppFonts } from '@/hooks/use-app-fonts';
 import { cleanupLegacyServiceWorker } from '@/lib/cleanup-legacy-sw';
+import { registerOffline } from '@/lib/offline';
 import { palette } from '@/theme/tokens';
 import { useAppColorScheme } from '@/theme/use-theme';
 
@@ -23,7 +24,8 @@ export default function RootLayout() {
   }, [fontsLoaded, fontError]);
 
   useEffect(() => {
-    void cleanupLegacyServiceWorker();
+    // Najpierw usuwamy stary service worker prototypu, potem włączamy tryb offline.
+    void cleanupLegacyServiceWorker().then(registerOffline);
   }, []);
 
   if (!fontsLoaded && !fontError && Platform.OS !== 'web') return null;
@@ -46,6 +48,7 @@ export default function RootLayout() {
         <Stack.Screen name="edit-quantity" options={sheet} />
         <Stack.Screen name="edit-price" options={sheet} />
         <Stack.Screen name="edit-waste" options={sheet} />
+        <Stack.Screen name="edit-quote" options={sheet} />
         <Stack.Screen name="card" />
         <Stack.Screen name="new-format" />
         <Stack.Screen name="new-sheet" />
