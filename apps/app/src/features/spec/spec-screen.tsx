@@ -130,7 +130,7 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
   };
 
   return (
-    <Screen footer header={<ToolHeader title={<Text variant="screenTitle">Specyfikacja do druku</Text>} active="spec" />}>
+    <Screen footer header={<ToolHeader active="spec" />}>
       {/* Produkt */}
       <Card>
         <SectionLabel>1. Produkt</SectionLabel>

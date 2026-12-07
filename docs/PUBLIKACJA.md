@@ -33,7 +33,8 @@ Darmowy kalkulator poligraficzny w przeglądarce: ile użytków zmieści się na
 >
 > Ma bibliotekę ok. 200 formatów w folderach (ulotki, wizytówki, plakaty, książki, naklejki, kalendarze, banery…), kartę zlecenia z PDF i link do obliczenia, który można wkleić tutaj w wątku.
 >
-> Do tego dwa narzędzia:
+> Do tego trzy narzędzia (pod strzałką przy tytule):
+> - **Kalkulator klasyczny** – + − × ÷ i procenty, z kolejnością działań, działa też z klawiatury,
 > - **Przelicznik** – mm, cm, m, cale, punkty DTP i Didota oraz DPI ↔ piksele (np. ile pikseli ma A4 w 300 dpi i czy Twoje zdjęcie wystarczy),
 > - **Specyfikacja do druku** – dla wybranego produktu podaje format pliku ze spadami, margines bezpieczeństwa, profil ICC, limit farby, rozdzielczość i checklistę do odhaczenia; można ją skopiować albo zapisać jako PDF dla grafika.
 >

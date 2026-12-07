@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { backspace, clear, clearLabel, equals, formatEntry, formatNumber, initialBasicState, inputDecimal, inputDigit, inputOp, percent, toggleSign, type BasicCalcState } from '../src';
+
+/** Wpisuje sekwencję klawiszy, np. '2+3*4='. */
+function press(keys: string, s: BasicCalcState = initialBasicState()): BasicCalcState {
+  for (const k of keys) {
+    if (/\d/.test(k)) s = inputDigit(s, k);
+    else if (k === '.') s = inputDecimal(s);
+    else if (k === '+') s = inputOp(s, '+');
+    else if (k === '-') s = inputOp(s, '−');
+    else if (k === '*') s = inputOp(s, '×');
+    else if (k === '/') s = inputOp(s, '÷');
+    else if (k === '=') s = equals(s);
+    else if (k === '%') s = percent(s);
+    else if (k === '~') s = toggleSign(s);
+    else if (k === '<') s = backspace(s);
+    else if (k === 'c') s = clear(s);
+  }
+  return s;
+}
+
+describe('kalkulator klasyczny', () => {
+  it('kolejność działań', () => {
+    expect(press('2+3*4=').entry).toBe('14');
+    expect(press('10-6/2=').entry).toBe('7');
+  });
+  it('bez błędów zmiennoprzecinkowych', () => {
+    expect(press('.1+.2=').entry).toBe('0.3');
+    expect(press('1.1*3=').entry).toBe('3.3');
+  });
+  it('dzielenie', () => {
+    expect(press('10/4=').entry).toBe('2.5');
+    const e = press('5/0=');
+    expect(e.error).toBeTruthy();
+    expect(press('7', e).entry).toBe('7');
+  });
+  it('procent', () => {
+    expect(press('50%').entry).toBe('0.5');
+    expect(press('200+10%=').entry).toBe('220');
+    expect(press('200-25%=').entry).toBe('150');
+    expect(press('80*25%=').entry).toBe('20');
+  });
+  it('zmiana znaku i cofanie', () => {
+    expect(press('12~').entry).toBe('-12');
+    expect(press('123<').entry).toBe('12');
+    expect(press('5+3<').entry).toBe('');
+  });
+  it('wynik jako początek kolejnego działania, nowa cyfra zaczyna od nowa', () => {
+    expect(press('2+3=*4=').entry).toBe('20');
+    expect(press('2+3=7').entry).toBe('7');
+  });
+  it('zmiana operatora', () => {
+    expect(press('6+*2=').entry).toBe('12');
+  });
+  it('C i AC', () => {
+    const s = press('5+12');
+    expect(clearLabel(s)).toBe('C');
+    expect(clear(s).entry).toBe('');
+    expect(press('3=*4=').entry).toBe('12');
+    expect(clear(press('5+12c')).tokens).toEqual([]);
+  });
+  it('formatowanie po polsku', () => {
+    expect(formatNumber(1234567.5)).toBe('1 234 567,5');
+    expect(formatNumber(-0.25)).toBe('−0,25');
+    expect(formatEntry('1000.50')).toBe('1 000,50');
+  });
+});

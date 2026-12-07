@@ -1,8 +1,8 @@
-/** Tytuł „Kalkulator” ze strzałką i rozwijane menu funkcji. */
+/** Tytuł narzędzia ze strzałką i rozwijane menu wszystkich narzędzi. */
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CalculatorIcon, ChevronDown, ChevronRight, GearIcon, HistoryIcon, LibraryIcon } from '@/components/icons';
+import { CalculatorIcon, ChecklistIcon, ChevronDown, ChevronRight, GearIcon, HistoryIcon, LibraryIcon, RulerIcon } from '@/components/icons';
 import { Card, Hairline, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
 import { radius, spacing } from '@/theme/tokens';
@@ -26,47 +26,107 @@ export function MenuTitle({ title, open, onToggle }: { title: string; open: bool
   );
 }
 
-interface MenuProps {
-  onClose: () => void;
-  onNewCalculation: () => void;
-  cardDisabled?: boolean;
+export type ToolKey = 'calc' | 'basic' | 'convert' | 'spec';
+
+export const TOOLS: { key: ToolKey; label: string; hint: string; route: '/' | '/kalkulator' | '/przelicznik' | '/specyfikacja' }[] = [
+  { key: 'calc', label: 'Kalkulator poligraficzny', hint: 'użytki, arkusze, papier', route: '/' },
+  { key: 'basic', label: 'Kalkulator klasyczny', hint: '+ − × ÷ %', route: '/kalkulator' },
+  { key: 'convert', label: 'Przelicznik', hint: 'mm, cm, cale, punkty, DPI', route: '/przelicznik' },
+  { key: 'spec', label: 'Specyfikacja do druku', hint: 'spady, CMYK, checklista', route: '/specyfikacja' },
+];
+
+export interface MenuItem {
+  label: string;
+  icon: React.ReactNode;
+  onPress: () => void;
+  disabled?: boolean;
 }
 
-export function FunctionsMenu({ onClose, onNewCalculation, cardDisabled }: MenuProps) {
+interface MenuProps {
+  active: ToolKey;
+  onClose: () => void;
+  /** Dodatkowe funkcje bieżącego narzędzia (np. karta zlecenia w kalkulatorze). */
+  extra?: MenuItem[];
+}
+
+/** Menu pod strzałką: wszystkie narzędzia + funkcje bieżącego narzędzia + biblioteka, historia, ustawienia. */
+export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
   const theme = useTheme();
   const go = (fn: () => void) => () => {
     onClose();
     fn();
   };
-  const items: { label: string; icon: React.ReactNode; onPress: () => void; disabled?: boolean }[] = [
-    { label: t.menu.card, icon: <CalculatorIcon color={theme.ink} />, onPress: go(() => router.push('/card')), disabled: cardDisabled },
-    { label: t.menu.newCalc, icon: <CalculatorIcon color={theme.ink} />, onPress: go(onNewCalculation) },
-    { label: 'Przelicznik jednostek', icon: <CalculatorIcon color={theme.ink} />, onPress: go(() => router.replace('/przelicznik')) },
-    { label: 'Specyfikacja do druku', icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.replace('/specyfikacja')) },
+  const common: MenuItem[] = [
     { label: t.menu.library, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.navigate('/library')) },
     { label: t.menu.history, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.navigate('/history')) },
     { label: t.menu.settings, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },
   ];
+  const sections: { title: string; items: MenuItem[] }[] = [
+    {
+      title: 'Narzędzia',
+      items: TOOLS.map((tool) => ({
+        label: tool.label,
+        icon: <ToolIcon tool={tool.key} color={tool.key === active ? theme.onInk : theme.ink} />,
+        onPress: go(() => {
+          if (tool.key !== active) router.replace(tool.route);
+        }),
+      })),
+    },
+    ...(extra.length ? [{ title: TOOLS.find((x) => x.key === active)!.label, items: extra.map((e) => ({ ...e, onPress: go(e.onPress) })) }] : []),
+    { title: 'Więcej', items: common },
+  ];
   return (
-    <Card style={{ paddingVertical: 4, gap: 0 }} accessibilityRole="menu">
-      {items.map((it, i) => (
-        <View key={it.label}>
-          <Pressable
-            onPress={it.onPress}
-            disabled={it.disabled}
-            accessibilityRole="menuitem"
-            style={({ pressed }) => [styles.item, { opacity: it.disabled ? 0.4 : pressed ? 0.6 : 1 }]}>
-            {it.icon}
-            <Text variant="body" style={{ flex: 1 }}>
-              {it.label}
-            </Text>
-            <ChevronRight color={theme.muted} />
-          </Pressable>
-          {i < items.length - 1 ? <Hairline /> : null}
+    <Card style={{ paddingVertical: 6, gap: 0 }} accessibilityRole="menu">
+      {sections.map((sec, si) => (
+        <View key={sec.title} style={si ? { marginTop: spacing.sm } : undefined}>
+          <Text variant="section" color="muted" style={{ marginTop: spacing.xs, marginBottom: 2 }}>
+            {sec.title}
+          </Text>
+          {sec.items.map((it, i) => {
+            const tool = si === 0 ? TOOLS[i] : undefined;
+            const isActive = tool?.key === active;
+            return (
+              <View key={it.label}>
+                <Pressable
+                  onPress={it.onPress}
+                  disabled={it.disabled}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ selected: isActive, disabled: !!it.disabled }}
+                  style={({ pressed }) => [styles.item, isActive && { backgroundColor: theme.ink, borderRadius: radius.md, paddingHorizontal: spacing.sm, marginHorizontal: -spacing.sm }, { opacity: it.disabled ? 0.4 : pressed ? 0.6 : 1 }]}>
+                  {it.icon}
+                  <View style={{ flex: 1 }}>
+                    <Text variant="body" color={isActive ? 'onInk' : 'ink'}>
+                      {it.label}
+                    </Text>
+                    {tool ? (
+                      <Text variant="small" color={isActive ? 'onInk' : 'muted'}>
+                        {tool.hint}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {isActive ? null : <ChevronRight color={theme.muted} />}
+                </Pressable>
+                {i < sec.items.length - 1 && !isActive && TOOLS[i + 1]?.key !== active ? <Hairline /> : null}
+              </View>
+            );
+          })}
         </View>
       ))}
     </Card>
   );
+}
+
+function ToolIcon({ tool, color }: { tool: ToolKey; color: string }) {
+  switch (tool) {
+    case 'calc':
+      return <LibraryIcon color={color} />;
+    case 'basic':
+      return <CalculatorIcon color={color} />;
+    case 'convert':
+      return <RulerIcon color={color} />;
+    default:
+      return <ChecklistIcon color={color} />;
+  }
 }
 
 const styles = StyleSheet.create({

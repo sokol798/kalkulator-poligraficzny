@@ -4,3 +4,4 @@ export * from './units';
 export * from './imposition';
 export * from './sheets';
 export * from './compare';
+export * from './basic-calculator';

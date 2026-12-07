@@ -98,3 +98,14 @@ export const LinkIcon = ({ size = 16, color }: P) => (
     <Path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 0 1-4-4L5 7.5" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
   </Svg>
 );
+export const RulerIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Rect x={1.5} y={5.5} width={15} height={7} rx={1.2} fill="none" stroke={color} strokeWidth={1.5} />
+    <Path d="M4.5 5.5v2.5M7.5 5.5v3.5M10.5 5.5v2.5M13.5 5.5v3.5" stroke={color} strokeWidth={1.3} />
+  </Svg>
+);
+export const ChecklistIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M2.5 4.5l1.5 1.5 2.5-2.5M2.5 9.5l1.5 1.5 2.5-2.5M2.5 14.5l1.5 1.5 2.5-2.5M9 5h7M9 10h7M9 15h5" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);

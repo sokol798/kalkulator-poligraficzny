@@ -7,8 +7,7 @@ import { NumberField } from '@/components/number-field';
 import { SheetPreview } from '@/components/sheet-preview';
 import { ValueTile } from '@/components/value-tile';
 import { Card, Chip, IconButton, Label, PillButton, Screen, TabHeader, Text } from '@/components/ui';
-import { FunctionsMenu, MenuTitle } from '@/features/calculator/functions-menu';
-import { ToolSwitcher } from '@/features/tools/tool-switcher';
+import { ToolHeader } from '@/features/tools/tool-header';
 import { summaryOf } from '@/features/calculator/use-auto-save';
 import { suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
@@ -31,7 +30,6 @@ export function CalculatorScreen() {
   const starred = useAppStore((s) => (s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId)?.starred : false)) ?? false;
   const calc = useCalculation();
   const allSheets = useAllSheets();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [computed, setComputed] = useState(false);
   const firstRender = useRef(true);
   const suggestion = useMemo(() => (computed ? suggestSheet(inputs, settings, allSheets, calc) : null), [computed, inputs, settings, allSheets, calc]);
@@ -113,19 +111,14 @@ export function CalculatorScreen() {
     <Screen
       footer
       header={
-        <View style={{ gap: spacing.md }}>
-          <TabHeader
-            title={<MenuTitle title={t.calc.title} open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} />}
-            right={
-              <IconButton accessibilityLabel={t.settings.title} onPress={() => router.push('/settings')}>
-                <GearIcon color={theme.ink} />
-              </IconButton>
-            }
-          />
-          <ToolSwitcher active="calc" />
-        </View>
+        <ToolHeader
+          active="calc"
+          extra={[
+            { label: t.menu.card, icon: <ChevronRight color={theme.ink} />, onPress: () => router.push('/card'), disabled: !!calc.issue },
+            { label: t.menu.newCalc, icon: <ChevronRight color={theme.ink} />, onPress: () => useAppStore.getState().newCalculation() },
+          ]}
+        />
       }>
-      {menuOpen ? <FunctionsMenu onClose={() => setMenuOpen(false)} onNewCalculation={() => useAppStore.getState().newCalculation()} cardDisabled={!calc.ups} /> : null}
 
       {/* Format użytku */}
       <Card>

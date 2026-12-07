@@ -49,7 +49,7 @@ export function ConverterScreen() {
   const bestFit = Math.max(fitDpi, fitDpiRot);
 
   return (
-    <Screen footer header={<ToolHeader title={<Text variant="screenTitle">Przelicznik</Text>} active="convert" />}>
+    <Screen footer header={<ToolHeader active="convert" />}>
       {/* Długość */}
       <Card>
         <SectionLabel>Jednostki długości</SectionLabel>
