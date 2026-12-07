@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { BookmarkIcon, ChevronDown, ChevronRight, DocumentIcon, GearIcon, RefreshIcon } from '@/components/icons';
+import { BookmarkIcon, ChevronDown, ChevronRight } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { SheetPreview } from '@/components/sheet-preview';
 import { ValueTile } from '@/components/value-tile';
@@ -137,24 +137,7 @@ export function CalculatorScreen() {
   return (
     <Screen
       footer
-      header={
-        <ToolHeader
-          active="calc"
-          extra={[
-            {
-              label: t.menu.card,
-              icon: <DocumentIcon color={theme.ink} />,
-              onPress: () => router.push('/card'),
-              disabled: !!calc.issue,
-            },
-            {
-              label: t.menu.newCalc,
-              icon: <RefreshIcon color={theme.ink} />,
-              onPress: () => useAppStore.getState().newCalculation(),
-            },
-          ]}
-        />
-      }>
+      header={<ToolHeader active="calc" />}>
       {/* Format użytku */}
       <Card>
         <Label>{t.calc.format}</Label>

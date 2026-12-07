@@ -114,6 +114,7 @@ await page.getByRole('button', { name: /pokaż funkcje/i }).click();
 await page.waitForTimeout(300);
 const menu = await page.innerText('body');
 check(['Kalkulator klasyczny', 'Przelicznik', 'Specyfikacja do druku'].every((x) => menu.includes(x)), 'menu pod strzałką: wszystkie narzędzia');
+check(!menu.includes('Nowe obliczenie'), 'menu pod strzałką: bez kafelków „Karta zlecenia” i „Nowe obliczenie”');
 await page.getByRole('menuitem', { name: /Kalkulator klasyczny/ }).click();
 await page.waitForTimeout(500);
 for (const k of ['2', 'Dodawanie', '3', 'Mnożenie', '4', 'Równa się']) await page.getByRole('button', { name: k, exact: true }).click();

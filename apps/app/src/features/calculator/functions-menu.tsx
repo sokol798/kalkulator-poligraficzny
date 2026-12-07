@@ -31,7 +31,7 @@ export type ToolKey = 'calc' | 'basic' | 'convert' | 'spec';
 export const TOOLS: { key: ToolKey; label: string; hint: string; route: '/' | '/kalkulator' | '/przelicznik' | '/specyfikacja' }[] = [
   { key: 'calc', label: 'Kalkulator poligraficzny', hint: 'użytki, arkusze, papier', route: '/' },
   { key: 'basic', label: 'Kalkulator klasyczny', hint: '+ − × ÷ %', route: '/kalkulator' },
-  { key: 'convert', label: 'Przelicznik', hint: 'mm, cm, cale, punkty, DPI', route: '/przelicznik' },
+  { key: 'convert', label: 'Przelicznik', hint: 'jednostki, DPI, papier, grzbiet, m²', route: '/przelicznik' },
   { key: 'spec', label: 'Specyfikacja do druku', hint: 'spady, CMYK, checklista', route: '/specyfikacja' },
 ];
 
