@@ -20,13 +20,14 @@ const PRESETS = ['f-a4', 'f-a5', 'f-a6', 'f-dl'];
 export function NewFormatScreen() {
   const theme = useTheme();
   const unit = useUnit();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, round: roundParam } = useLocalSearchParams<{ id?: string; round?: string }>();
   const myFormats = useAppStore((s) => s.formats);
   const mySheets = useAppStore((s) => s.sheets);
   const settings = useAppStore((s) => s.settings);
   const inputs = useAppStore((s) => s.inputs);
   const { upsertFormat, applyFormat } = useAppStore();
   const editing = id ? findFormat(id, myFormats) : undefined;
+  const round = roundParam === '1' || !!editing?.round;
 
   const [width, setWidth] = useState(editing?.width ?? 150);
   const [height, setHeight] = useState(editing?.height ?? 150);
@@ -44,10 +45,11 @@ export function NewFormatScreen() {
 
   const build = (): LibraryFormat => ({
     id: editing?.id ?? newId('f'),
-    name: name.trim() || `${unit.fmt(width)} × ${unit.fmt(height)}`,
+    name: name.trim() || (round ? `Ø${unit.fmt(width)}` : `${unit.fmt(width)} × ${unit.fmt(height)}`),
     width,
-    height,
+    height: round ? width : height,
     bleed,
+    ...(round ? { round: true } : {}),
   });
   const save = (use: boolean) => {
     const f = build();
@@ -73,16 +75,22 @@ export function NewFormatScreen() {
       }>
       <Card>
         <View style={styles.between}>
-          <Text variant="bodySemibold">{t.newFormat.net}</Text>
+          <Text variant="bodySemibold">{round ? t.newFormat.diameter : t.newFormat.net}</Text>
           <Label>{unit.unit}</Label>
         </View>
+        {round ? (
+          <NumberField min={unit.toDisplay(1)} max={unit.toDisplay(10000)} value={unit.toDisplay(width)} onChange={(v) => { setWidth(unit.fromDisplay(v)); setHeight(unit.fromDisplay(v)); }} decimals={unit.digits} accessibilityLabel={t.newFormat.diameter} />
+        ) : (
         <View style={styles.sizeRow}>
           <NumberField min={unit.toDisplay(1)} max={unit.toDisplay(10000)} value={unit.toDisplay(width)} onChange={(v) => setWidth(unit.fromDisplay(v))} decimals={unit.digits} accessibilityLabel={t.calc.width} />
           <Text variant="value" color="muted">
             ×
           </Text>
           <NumberField min={unit.toDisplay(1)} max={unit.toDisplay(10000)} value={unit.toDisplay(height)} onChange={(v) => setHeight(unit.fromDisplay(v))} decimals={unit.digits} accessibilityLabel={t.calc.height} />
+          <Chip small label="⇄" accessibilityLabel={t.newFormat.rotate} onPress={() => { setWidth(height); setHeight(width); }} />
         </View>
+        )}
+        {round ? null : (
         <View style={styles.chips}>
           {PRESETS.map((pid) => {
             const f = BUILTIN_FORMATS.find((x) => x.id === pid)!;
@@ -100,6 +108,7 @@ export function NewFormatScreen() {
           })}
           <Chip label={t.newFormat.custom} on={!presetId} />
         </View>
+        )}
       </Card>
 
       <Card>

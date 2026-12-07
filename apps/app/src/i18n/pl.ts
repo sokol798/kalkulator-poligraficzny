@@ -121,6 +121,13 @@ export const t = {
     share: 'Udostępnij',
     newCalc: 'Nowe obliczenie',
   },
+  formats: {
+    folded: 'po złożeniu',
+    allFolders: 'Wszystkie foldery',
+    formatsIn: (_n: number) => 'Formaty',
+    customDiameter: 'Własna średnica',
+    foldersHint: 'Wybierz rodzaj produktu albo wpisz wymiar w wyszukiwarce.',
+  },
   library: {
     title: 'Biblioteka',
     formats: 'Formaty',
@@ -143,6 +150,8 @@ export const t = {
     title: 'Nowy format',
     editTitle: 'Edytuj format',
     net: 'Wymiar netto',
+    diameter: 'Średnica',
+    rotate: 'Obróć: zamień szerokość z wysokością',
     mm: 'mm',
     custom: 'Własny',
     name: 'Nazwa',

@@ -2,13 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 
-import { PlusIcon, SearchIcon, TrashIcon } from '@/components/icons';
-import { TextField } from '@/components/text-field';
+import { PlusIcon, TrashIcon } from '@/components/icons';
 import { SeriesFilter, SizeGrid } from '@/components/size-grid';
 import { Chip, Empty, FormatThumb, IconButton, Label, ListItem, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
+import { FormatBrowser } from '@/features/pickers/format-browser';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
-import { FORMAT_SERIES, SHEET_SERIES, type LibraryFormat, type LibrarySheet } from '@/lib/library-data';
+import { SHEET_SERIES, type LibraryFormat, type LibrarySheet } from '@/lib/library-data';
 import { useAllFormats, useAllSheets, useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -54,12 +54,7 @@ function FormatsList() {
   const formats = useAllFormats();
   const settingsBleed = useAppStore((s) => s.settings.bleed);
   const { applyFormat, removeFormat } = useAppStore();
-  const [q, setQ] = useState('');
-  const query = q.trim().toLowerCase();
-  const match = (f: LibraryFormat) => !query || f.name.toLowerCase().includes(query) || `${f.width}`.includes(query) || `${f.height}`.includes(query);
-  const mine = formats.filter((f) => !f.builtin && match(f));
-  const standard = formats.filter((f) => f.builtin && match(f));
-  const [series, setSeries] = useState('all');
+  const mine = formats.filter((f) => !f.builtin);
 
   const use = (f: LibraryFormat) => {
     applyFormat(f);
@@ -68,7 +63,6 @@ function FormatsList() {
 
   return (
     <>
-      <TextField value={q} onChangeText={setQ} placeholder={t.library.search} surface pill icon={<SearchIcon color={theme.muted} />} accessibilityLabel={t.library.search} />
       <SectionLabel>{t.library.mine}</SectionLabel>
       {mine.length === 0 ? <Empty>{t.library.empty}</Empty> : null}
       {mine.map((f) => (
@@ -84,20 +78,8 @@ function FormatsList() {
           <Chip small label={t.library.use} onPress={() => use(f)} />
         </ListItem>
       ))}
-      <SeriesFilter options={[{ key: 'all', label: t.pickFormat.all }, ...FORMAT_SERIES.map((x) => ({ key: x.key, label: x.label.replace('Seria ', '').replace(' (koperty)', '') }))]} value={series} onChange={setSeries} />
-      <SizeGrid
-        accessibilityPrefix={t.library.use}
-        sections={FORMAT_SERIES.filter((x) => series === 'all' || x.key === series).map((x) => ({
-          key: x.key,
-          title: x.label,
-          items: standard.filter((f) => f.series === x.key).map((f) => ({ id: f.id, title: f.name, size: unit.fmtSize(f.width, f.height), width: f.width, height: f.height, extra: f.bleed != null ? `${t.library.bleed} ${unit.fmtWithUnit(f.bleed)}` : undefined })),
-        }))}
-        onPress={(id) => {
-          const f = standard.find((x) => x.id === id);
-          if (f) use(f);
-        }}
-      />
-      <Label style={{ marginHorizontal: spacing.xs }}>{t.library.tapToUse}</Label>
+      <SectionLabel>{t.library.standard}</SectionLabel>
+      <FormatBrowser withRecentAndMine={false} onPick={use} surfaceSearch />
     </>
   );
 }
