@@ -1,5 +1,6 @@
 /** Siatka folderów (kategorii) w dwóch kolumnach – ikona + nazwa + liczba formatów. */
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icons';
 import { ChevronRight } from '@/components/icons';
@@ -9,13 +10,22 @@ import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export interface FolderItem {
-  key: ProductCategory | 'mine' | 'recent';
+  key: string;
   label: string;
-  count: number;
+  count?: number;
+  /** Podpis pod nazwą zamiast liczby formatów. */
+  sub?: string;
+  /** Własna ikona (domyślnie ikona kategorii produktu). */
+  icon?: ReactNode;
 }
 
 export function CategoryGrid({ folders, onOpen }: { folders: FolderItem[]; onOpen: (key: FolderItem['key']) => void }) {
   const theme = useTheme();
+  // Na bardzo wąskich telefonach (np. iPhone SE 1. gen.) jedna kolumna – nazwy nie łamią się w pół słowa.
+  // Szerokość znamy dopiero po starcie (gotowy HTML jest budowany bez ekranu).
+  const width = useWindowDimensions().width;
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => setNarrow(width > 0 && width < 360), [width]);
   return (
     <View style={[styles.box, { backgroundColor: theme.surface }]}>
       {folders.map((f) => (
@@ -23,15 +33,15 @@ export function CategoryGrid({ folders, onOpen }: { folders: FolderItem[]; onOpe
           key={f.key}
           onPress={() => onOpen(f.key)}
           accessibilityRole="button"
-          accessibilityLabel={`${f.label}, ${f.count || 'własny wymiar'}`}
-          style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
-          <CategoryIcon category={f.key} color={theme.muted} />
+          accessibilityLabel={`${f.label}, ${f.sub ?? (f.count || 'własny wymiar')}`}
+          style={({ pressed }) => [styles.item, narrow && { width: '100%' }, { opacity: pressed ? 0.6 : 1 }]}>
+          {f.icon ?? <CategoryIcon category={f.key as ProductCategory | 'mine' | 'recent'} color={theme.muted} />}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text variant="bodySemibold" numberOfLines={2}>
               {f.label}
             </Text>
             <Text variant="small" color="muted">
-              {f.count ? `${f.count}` : 'własny wymiar'}
+              {f.sub ?? (f.count ? `${f.count}` : 'własny wymiar')}
             </Text>
           </View>
           <ChevronRight color={theme.border} size={12} />

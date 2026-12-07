@@ -96,7 +96,7 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.6)
+## 6. Ekrany i narzędzia (wersja 1.7)
 
 Nawigacja: strzałka przy tytule otwiera menu narzędzi (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
 
@@ -105,7 +105,7 @@ Nawigacja: strzałka przy tytule otwiera menu narzędzi (`features/calculator/fu
 | `/` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
 | `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |
 | `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |
-| `/przelicznik` | Przelicznik | mm ↔ cm ↔ m ↔ cale ↔ punkty DTP ↔ punkty Didota; DPI ↔ piksele dla formatu ze spadem; „Czy zdjęcie wystarczy?”; papier arkusze ↔ kg, ryza, grubość i wysokość stosu. Logika: `packages/core/src/units.ts`, `production.ts`. |
+| `/przelicznik` | Przelicznik | Foldery z ikonami (`?k=` w adresie): jednostki długości, piksele i DPI, zdjęcie do druku, waga papieru (kg ↔ arkusze, ryza), grubość arkusza i stosu, grzbiet książki, powierzchnia m² (koszt, obwód, oczka), skalowanie. Logika: `packages/core/src/units.ts`, `production.ts`; ikony: `features/converter/converter-icons.tsx`. |
 | `/specyfikacja` | Specyfikacja do druku | Produkt (17 folderów), format, spady, margines bezpieczeństwa, offset/cyfra/wielki format, papier → profil ICC, TAC, DPI, czerń, PDF/X, nazwa pliku; checklista; kopiuj / PDF / link (`?c=&w=&h=&b=&s=&m=&p=&f=`) / e-mail / „Policz arkusze”. Reguły: `features/spec/spec-data.ts`. |
 | `/pick-format`, `/pick-sheet` | Wybór formatu / arkusza | Foldery produktów z ikonami (`lib/product-formats.ts`, ~200 formatów) i kafelki; arkusze w seriach A, B, RA, SRA, handlowe, długie. |
 | `/card` | Karta zlecenia | Rozkład użytków, szczegóły, szacunkowe cięcia gilotyną, wycena, dane firmy (z ustawień), PDF, udostępnianie, kopiowanie linku. |
