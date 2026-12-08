@@ -96,21 +96,22 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.9)
+## 6. Ekrany i narzędzia (wersja 1.10)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
-Nawigacja: strzałka przy tytule otwiera menu narzędzi – kafelki 2 × 2 i „Ekran główny” (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
+Nawigacja: strzałka przy tytule otwiera menu narzędzi – kafelki (2 w wierszu, piąty na całą szerokość) i „Ekran główny” (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
 
 | Trasa | Ekran | Zawartość |
 |---|---|---|
-| `/` | Ekran powitalny | „Co dziś liczymy?”, lista 4 narzędzi; „+” = 4 narzędzia (Przelicznik rozwija listę przeliczników); „⋯” = O kalkulatorze, Regulamin, Kontakt, przełącznik trybu ciemnego. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
+| `/` | Ekran powitalny | „Co dziś liczymy?”, lista 5 narzędzi; „+” = 5 narzędzi (Przelicznik rozwija listę przeliczników); „⋯” = O kalkulatorze, Regulamin, Kontakt, przełącznik trybu ciemnego. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
 | `/o-kalkulatorze` | O kalkulatorze | Opis serwisu i narzędzi, wersja, kontakt. `features/about/about-screen.tsx`. |
 | `/poligraficzny` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
 | `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |
 | `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |
 | `/przelicznik` | Przelicznik | Foldery z ikonami (`?k=` w adresie): jednostki długości, piksele i DPI, zdjęcie do druku, waga papieru (kg ↔ arkusze, ryza), grubość arkusza i stosu, grzbiet książki, powierzchnia m² (koszt, obwód, oczka), skalowanie. Logika: `packages/core/src/units.ts`, `production.ts`; ikony: `features/converter/converter-icons.tsx`. |
 | `/specyfikacja` | Specyfikacja do druku | Produkt (17 folderów), format, spady, margines bezpieczeństwa, offset/cyfra/wielki format, papier → profil ICC, TAC, DPI, czerń, PDF/X, nazwa pliku, uwagi do produktu; kopiuj / PDF / link (`?c=&w=&h=&b=&s=&m=&p=&f=`) / e-mail / „Policz arkusze”. Reguły: `features/spec/spec-data.ts`. |
+| `/drukarnie` | Baza drukarni | Wbudowana lista drukarni z Polski (nazwa, miasto, rodzaj druku, telefon, e-mail, strona) z wyszukiwarką oraz filtrem rodzaju druku i województwa. Dane: `features/printers/printers-data.ts` (zebrane z oficjalnych stron firm, data w `PRINTERS_UPDATED`); ekran: `features/printers/printers-screen.tsx`. Odnośniki to zwykłe linki `tel:` / `mailto:` / strona w nowej karcie – serwis sam z niczym się nie łączy. |
 | `/pick-format`, `/pick-sheet` | Wybór formatu / arkusza | Foldery produktów z ikonami (`lib/product-formats.ts`, ~200 formatów) i kafelki; arkusze w seriach A, B, RA, SRA, handlowe, długie. |
 | `/card` | Karta zlecenia | Rozkład użytków, szczegóły, szacunkowe cięcia gilotyną, wycena, dane firmy (z ustawień), PDF, udostępnianie, kopiowanie linku. |
 | `/library`, `/history` | Biblioteka, Historia | Własne i standardowe formaty/arkusze; zapisane obliczenia. |

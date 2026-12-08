@@ -24,6 +24,7 @@ const HINTS: Record<ToolKey, string> = {
   basic: 'szybkie działania i procenty',
   convert: 'jednostki, DPI, waga papieru, grzbiet, m²',
   spec: 'spady, CMYK i profil ICC dla grafika',
+  printers: 'drukarnie z całej Polski z telefonem i e-mailem',
 };
 
 export function WelcomeScreen() {

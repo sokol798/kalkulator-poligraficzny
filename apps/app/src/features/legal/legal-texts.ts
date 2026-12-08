@@ -23,8 +23,9 @@ export function termsSections(): LegalSection[] {
     {
       title: '§ 2. Rodzaj i zakres usług',
       paragraphs: [
-        'Serwis udostępnia bezpłatnie narzędzia do orientacyjnych obliczeń poligraficznych: kalkulator poligraficzny (liczba użytków na arkuszu, liczba arkuszy na nakład, naddatek, waga i koszt papieru, karta zlecenia z eksportem do PDF i CSV, link do obliczenia, orientacyjna wycena zlecenia z narzutem i VAT, porównanie nakładów, szacunkowa liczba cięć), kalkulator klasyczny, przelicznik (jednostki długości, DPI ↔ piksele, arkusze ↔ kilogramy papieru, grubość papieru i grzbietu, powierzchnia, skalowanie) oraz generator specyfikacji pliku do druku.',
+        'Serwis udostępnia bezpłatnie narzędzia do orientacyjnych obliczeń poligraficznych: kalkulator poligraficzny (liczba użytków na arkuszu, liczba arkuszy na nakład, naddatek, waga i koszt papieru, karta zlecenia z eksportem do PDF i CSV, link do obliczenia, orientacyjna wycena zlecenia z narzutem i VAT, porównanie nakładów, szacunkowa liczba cięć), kalkulator klasyczny, przelicznik (jednostki długości, DPI ↔ piksele, arkusze ↔ kilogramy papieru, grubość papieru i grzbietu, powierzchnia, skalowanie), generator specyfikacji pliku do druku oraz bazę drukarni.',
         'Specyfikacja do druku zawiera typowe wymagania drukarni (spady, profile ICC, limity farby, rozdzielczość). Konkretna drukarnia może mieć inne wymagania – należy je potwierdzić przed przygotowaniem pliku.',
+        'Baza drukarni to informacyjna lista firm poligraficznych z danymi kontaktowymi zebranymi z ich publicznych stron internetowych. Nie jest reklamą, ofertą ani rekomendacją, a Usługodawca nie pośredniczy w zleceniach i nie odpowiada za usługi tych firm. Dane mogły się zmienić – należy je potwierdzić u źródła. Drukarnia może w każdej chwili zgłosić poprawkę albo usunięcie wpisu, pisząc na adres kontaktowy Serwisu.',
         'Korzystanie z Serwisu nie wymaga rejestracji, zakładania konta ani podawania danych osobowych.',
       ],
     },

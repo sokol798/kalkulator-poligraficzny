@@ -43,6 +43,7 @@ export default function RootLayout() {
         <Stack.Screen name="kalkulator" options={{ animation: 'none' }} />
         <Stack.Screen name="przelicznik" options={{ animation: 'none' }} />
         <Stack.Screen name="specyfikacja" options={{ animation: 'none' }} />
+        <Stack.Screen name="drukarnie" options={{ animation: 'none' }} />
         <Stack.Screen name="library" />
         <Stack.Screen name="history" />
         <Stack.Screen name="pick-format" options={sheet} />

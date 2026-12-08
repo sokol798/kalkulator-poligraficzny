@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CalculatorIcon, ChevronDown, DocumentIcon, HomeIcon, RulerIcon, SheetIcon } from '@/components/icons';
+import { CalculatorIcon, ChevronDown, DocumentIcon, HomeIcon, PrinterIcon, RulerIcon, SheetIcon } from '@/components/icons';
 import { Card, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
 import { radius, spacing } from '@/theme/tokens';
@@ -26,13 +26,14 @@ export function MenuTitle({ title, open, onToggle }: { title: string; open: bool
   );
 }
 
-export type ToolKey = 'calc' | 'basic' | 'convert' | 'spec';
+export type ToolKey = 'calc' | 'basic' | 'convert' | 'spec' | 'printers';
 
-export const TOOLS: { key: ToolKey; label: string; hint: string; route: '/poligraficzny' | '/kalkulator' | '/przelicznik' | '/specyfikacja' }[] = [
+export const TOOLS: { key: ToolKey; label: string; hint: string; route: '/poligraficzny' | '/kalkulator' | '/przelicznik' | '/specyfikacja' | '/drukarnie' }[] = [
   { key: 'calc', label: 'Kalkulator poligraficzny', hint: 'użytki, arkusze, papier', route: '/poligraficzny' },
   { key: 'basic', label: 'Kalkulator klasyczny', hint: '+ − × ÷ %', route: '/kalkulator' },
   { key: 'convert', label: 'Przelicznik', hint: 'jednostki, DPI, papier, grzbiet, m²', route: '/przelicznik' },
   { key: 'spec', label: 'Specyfikacja do druku', hint: 'spady, CMYK, profil ICC', route: '/specyfikacja' },
+  { key: 'printers', label: 'Baza drukarni', hint: 'telefon, e-mail, strona', route: '/drukarnie' },
 ];
 
 export interface MenuItem {
@@ -60,8 +61,10 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
   return (
     <Card style={{ gap: spacing.sm }} accessibilityRole="menu">
       <View style={styles.tiles}>
-        {TOOLS.map((tool) => {
+        {TOOLS.map((tool, i) => {
           const isActive = tool.key === active;
+          // Przy nieparzystej liczbie narzędzi ostatni kafelek zajmuje cały wiersz – wtedy jest niski, z ikoną obok nazwy.
+          const wide = i === TOOLS.length - 1 && TOOLS.length % 2 === 1;
           return (
             <Pressable
               key={tool.key}
@@ -71,7 +74,7 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
               accessibilityRole="menuitem"
               accessibilityLabel={`${tool.label}: ${tool.hint}`}
               aria-current={isActive ? 'page' : undefined}
-              style={({ pressed }) => [styles.tile, { backgroundColor: isActive ? theme.ink : theme.field, opacity: pressed ? 0.7 : 1 }]}>
+              style={({ pressed }) => [styles.tile, wide && styles.wide, { backgroundColor: isActive ? theme.ink : theme.field, opacity: pressed ? 0.7 : 1 }]}>
               <ToolIcon tool={tool.key} color={isActive ? theme.onInk : theme.ink} size={24} />
               <View style={{ gap: 2 }}>
                 <Text variant="bodySemibold" color={isActive ? 'onInk' : 'ink'} style={styles.tileLabel}>
@@ -119,6 +122,8 @@ export function ToolIcon({ tool, color, size }: { tool: ToolKey; color: string; 
       return <CalculatorIcon color={color} size={size} />;
     case 'convert':
       return <RulerIcon color={color} size={size} />;
+    case 'printers':
+      return <PrinterIcon color={color} size={size} />;
     default:
       return <DocumentIcon color={color} size={size} />;
   }
@@ -129,6 +134,7 @@ const styles = StyleSheet.create({
   arrow: { width: 24, height: 24, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: { width: '47%', flexGrow: 1, minHeight: 124, borderRadius: radius.lg, padding: 12, gap: spacing.md, justifyContent: 'space-between' },
+  wide: { width: '100%', minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
   tileLabel: { fontSize: 14, lineHeight: 18 },
   home: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.md, borderWidth: 1 },
   actions: { flexDirection: 'row', gap: spacing.sm },

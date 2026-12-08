@@ -98,6 +98,24 @@ export const StarIcon = ({ size = 14, color, filled }: P & { filled?: boolean })
     <Path d="M8 1.5l2 4.3 4.7.5-3.5 3.2 1 4.6L8 11.7l-4.2 2.4 1-4.6L1.3 6.3 6 5.8z" fill={filled ? color : 'none'} stroke={color} strokeWidth={1.3} strokeLinejoin="round" />
   </Svg>
 );
+export const PrinterIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18" fill="none">
+    <Path d="M5 6.5V2.2h8v4.3" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+    <Path d="M5 13H3.2a1.2 1.2 0 0 1-1.2-1.2V7.7a1.2 1.2 0 0 1 1.2-1.2h11.6A1.2 1.2 0 0 1 16 7.7v4.1a1.2 1.2 0 0 1-1.2 1.2H13" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+    <Path d="M5 10.5h8v5.3H5z" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+  </Svg>
+);
+export const PhoneIcon = ({ size = 16, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+    <Path d="M3.2 2.2h2.3l1.1 2.9-1.5 1a7 7 0 0 0 3.8 3.8l1-1.5 2.9 1.1v2.3a1.2 1.2 0 0 1-1.3 1.2A10.6 10.6 0 0 1 2 3.5a1.2 1.2 0 0 1 1.2-1.3z" stroke={color} strokeWidth={1.4} strokeLinejoin="round" />
+  </Svg>
+);
+export const GlobeIcon = ({ size = 16, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+    <Circle cx={8} cy={8} r={6.2} stroke={color} strokeWidth={1.4} />
+    <Path d="M1.8 8h12.4M8 1.8c-2.2 2-2.2 10.400 0 12.400M8 1.8c2.2 2 2.2 10.400 0 12.400" stroke={color} strokeWidth={1.3} />
+  </Svg>
+);
 export const LinkIcon = ({ size = 16, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 16 16">
     <Path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 0 1-4-4L5 7.5" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" />

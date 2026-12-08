@@ -14,6 +14,7 @@ const WHAT: Record<string, string> = {
   basic: 'Zwykły kalkulator z kolejnością działań i procentami. Działa też z klawiatury.',
   convert: 'Jednostki długości, piksele i DPI, waga i grubość papieru, grzbiet książki, powierzchnia m² i skalowanie formatu.',
   spec: 'Dla wybranego produktu podaje format pliku ze spadami, margines bezpieczeństwa, profil ICC, limit farby i rozdzielczość – gotowe do wysłania grafikowi.',
+  printers: 'Lista drukarni z całej Polski z telefonem, e-mailem i stroną – z wyszukiwarką oraz filtrem województwa i rodzaju druku.',
 };
 
 export function AboutScreen() {
