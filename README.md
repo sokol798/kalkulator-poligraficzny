@@ -1,5 +1,10 @@
 # DrukStudio
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo/drukstudio-logo-ciemne.png">
+  <img src="docs/logo/drukstudio-logo.png" alt="DrukStudio – Poligrafia w jednym miejscu." width="380">
+</picture>
+
 **Poligrafia w jednym miejscu.**
 
 DrukStudio (dawniej „Kalkulator poligraficzny”) to darmowe narzędzia dla drukarni i grafików: **kalkulator poligraficzny** (użytki na arkuszu, arkusze na nakład, naddatek, waga i koszt papieru, wycena z narzutem i VAT, porównanie nakładów, karta zlecenia PDF), **kalkulator klasyczny**, **przelicznik** w folderach (jednostki, DPI ↔ piksele, waga i grubość papieru, grzbiet książki, m², skalowanie), **generator specyfikacji pliku do druku** i **baza drukarni** z kontaktem. Działa w przeglądarce, bez logowania, także offline; dane zostają na urządzeniu użytkownika.
@@ -37,3 +42,7 @@ docs/                   zrzuty ekranów i makiety
 ```
 
 Opis architektury: [ARCHITECTURE.md](./ARCHITECTURE.md). Licencja: [LICENSE](./LICENSE) (wszelkie prawa zastrzeżone), komponenty zewnętrzne: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+
+## Logo
+
+Pliki logo są w [`docs/logo`](docs/logo): znak (SVG/PNG, wersja jasna, ciemna i jednobarwna) oraz logo z nazwą (PNG, jasne i ciemne). Znak to arkusz z zagiętym rogiem, litera „D” i pasek kontrolny CMYK.

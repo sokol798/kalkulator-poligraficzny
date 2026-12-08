@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CategoryGrid } from '@/components/category-grid';
+import { LogoMark } from '@/components/logo-mark';
 import { ChevronDown, ChevronRight, CloseIcon, DocumentIcon, InfoIcon, MailIcon, MoonIcon, MoreIcon, PlusIcon } from '@/components/icons';
 import { Card, Hairline, IconButton, Screen, TabHeader, Text } from '@/components/ui';
 import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
@@ -58,13 +59,16 @@ export function WelcomeScreen() {
         <View style={{ gap: spacing.md }}>
           <TabHeader
             title={
-              <View style={{ flexShrink: 1 }}>
-                <Text variant="screenTitle" accessibilityRole="header">
-                  {SITE.name}
-                </Text>
-                <Text variant="small" color="muted" numberOfLines={1}>
-                  {SITE.tagline}
-                </Text>
+              <View style={styles.brand}>
+                <LogoMark size={44} />
+                <View style={{ flexShrink: 1 }}>
+                  <Text variant="screenTitle" accessibilityRole="header">
+                    {SITE.name}
+                  </Text>
+                  <Text variant="small" color="muted" numberOfLines={1}>
+                    {SITE.tagline}
+                  </Text>
+                </View>
               </View>
             }
             right={
@@ -173,6 +177,7 @@ export function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   headerBtns: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
   hero: { alignItems: 'center', marginTop: 40, marginBottom: spacing.xl },
   h1: { fontSize: 30, lineHeight: 36, letterSpacing: -0.6, textAlign: 'center' },
   list: { gap: 2, paddingHorizontal: spacing.sm },

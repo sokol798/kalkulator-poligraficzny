@@ -2,13 +2,13 @@
   "expo": {
     "name": "DrukStudio",
     "slug": "kalkulator-poligraficzny",
-    "version": "1.14.0",
+    "version": "1.15.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "printcalc",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "pl.printcalc.app",
       "supportsTablet": true
     },
