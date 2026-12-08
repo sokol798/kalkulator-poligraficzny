@@ -11,23 +11,13 @@ import { CategoryGrid } from '@/components/category-grid';
 import { BackIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { Card, Chip, KV, Label, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
-import { ConverterIcon, type ConverterKey } from '@/features/converter/converter-icons';
+import { CONVERTER_FOLDERS } from '@/features/converter/converter-folders';
+import { ConverterIcon } from '@/features/converter/converter-icons';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { fmtInt, fmtNum } from '@/lib/format';
 import { BUILTIN_FORMATS, BUILTIN_SHEETS } from '@/lib/library-data';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
-
-const FOLDERS: { key: ConverterKey; label: string; sub: string; hint: string }[] = [
-  { key: 'length', label: 'Jednostki', sub: 'mm, cm, cale, punkty', hint: 'Wpisz wartość i wybierz jej jednostkę – reszta przelicza się od razu.' },
-  { key: 'pixels', label: 'Piksele i DPI', sub: 'format → px', hint: 'Ile pikseli potrzeba na dany format w wybranej rozdzielczości.' },
-  { key: 'photo', label: 'Zdjęcie do druku', sub: 'czy wystarczy?', hint: 'Wpisz rozmiar zdjęcia w pikselach i format, na którym ma być wydrukowane.' },
-  { key: 'paper', label: 'Waga papieru', sub: 'kg ↔ arkusze, ryza', hint: 'Ile waży nakład arkuszy i ile arkuszy jest w kilogramach papieru.' },
-  { key: 'stack', label: 'Grubość', sub: 'arkusz, stos', hint: 'Szacunkowa grubość arkusza z gramatury i rodzaju papieru.' },
-  { key: 'spine', label: 'Grzbiet', sub: 'książki, katalogu', hint: 'Grubość grzbietu z liczby stron i papieru środka – do projektu okładki.' },
-  { key: 'area', label: 'Powierzchnia', sub: 'm², banery, oczka', hint: 'Metry kwadratowe, koszt przy cenie za m² i oczka w banerze.' },
-  { key: 'scale', label: 'Skalowanie', sub: 'proporcje, %', hint: 'Nowy rozmiar z zachowaniem proporcji i skala w procentach.' },
-];
 
 const UNITS: { value: LengthUnit; label: string; long: string; digits: number }[] = [
   { value: 'mm', label: 'mm', long: 'milimetry', digits: 2 },
@@ -60,22 +50,23 @@ const num = (n: number, d = 2) => fmtNum(n, d);
 
 export function ConverterScreen() {
   const theme = useTheme();
-  const params = useLocalSearchParams<{ k?: string }>();
+  const params = useLocalSearchParams<{ k?: string; from?: string }>();
   // Gotowy HTML strony ma listę folderów; folder z adresu włączamy dopiero po starcie (bez błędu hydratacji).
   const [k, setK] = useState<string | undefined>(undefined);
   useEffect(() => setK(params.k), [params.k]);
-  const open = FOLDERS.find((f) => f.key === k);
+  const open = CONVERTER_FOLDERS.find((f) => f.key === k);
 
   if (!open) {
     return (
       <Screen footer header={<ToolHeader active="convert" />}>
         <Label>Wybierz, co chcesz przeliczyć.</Label>
-        <CategoryGrid folders={FOLDERS.map((f) => ({ key: f.key, label: f.label, sub: f.sub, icon: <ConverterIcon k={f.key} color={theme.muted} /> }))} onOpen={(k) => router.push({ pathname: '/przelicznik', params: { k } })} />
+        <CategoryGrid folders={CONVERTER_FOLDERS.map((f) => ({ key: f.key, label: f.label, sub: f.sub, icon: <ConverterIcon k={f.key} color={theme.muted} /> }))} onOpen={(k) => router.push({ pathname: '/przelicznik', params: { k } })} />
       </Screen>
     );
   }
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/przelicznik'));
+  // Wejście prosto z ekranu powitalnego („+”): „Wszystkie przeliczniki” pokazuje foldery, a nie wraca na powitanie.
+  const back = () => (params.from !== 'home' && router.canGoBack() ? router.back() : router.replace('/przelicznik'));
   return (
     <Screen footer header={<ToolHeader active="convert" />}>
       <Pressable onPress={back} accessibilityRole="button" style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>

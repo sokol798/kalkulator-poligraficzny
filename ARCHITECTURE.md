@@ -102,7 +102,7 @@ Nawigacja: strzałka przy tytule otwiera menu narzędzi (`features/calculator/fu
 
 | Trasa | Ekran | Zawartość |
 |---|---|---|
-| `/` | Ekran powitalny | „Co dziś liczymy?”, lista 4 narzędzi, szybki start (format → kalkulator z wynikiem), menu „⋯”. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
+| `/` | Ekran powitalny | „Co dziś liczymy?”, przycisk „+” (wybór konkretnego obliczenia: arkusze, specyfikacja, kalkulator i każdy przelicznik osobno), lista 4 narzędzi, menu „⋯”. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
 | `/poligraficzny` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
 | `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |
 | `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |
