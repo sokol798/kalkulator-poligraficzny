@@ -57,6 +57,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/[item]" />
         <Stack.Screen name="help" />
+        <Stack.Screen name="o-kalkulatorze" />
         <Stack.Screen name="regulamin" />
         <Stack.Screen name="polityka-prywatnosci" />
         <Stack.Screen name="licencje" />

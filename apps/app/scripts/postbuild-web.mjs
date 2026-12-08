@@ -73,6 +73,7 @@ const PAGE_TITLES = {
   regulamin: 'Regulamin – Kalkulator poligraficzny',
   'polityka-prywatnosci': 'Polityka prywatności – Kalkulator poligraficzny',
   licencje: 'Licencje – Kalkulator poligraficzny',
+  'o-kalkulatorze': 'O kalkulatorze – darmowe narzędzia dla drukarni i grafików – Kalkulator poligraficzny',
   help: 'Jak liczymy użytki i arkusze – Kalkulator poligraficzny',
   poligraficzny: 'Kalkulator użytków i arkuszy drukarskich – Kalkulator poligraficzny',
   kalkulator: 'Kalkulator klasyczny online – Kalkulator poligraficzny',
@@ -142,7 +143,7 @@ const notFound = path.join(dist, '+not-found.html');
 fs.copyFileSync(fs.existsSync(notFound) ? notFound : path.join(dist, 'index.html'), path.join(dist, '404.html'));
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`);
-const pages = ['', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'help', 'regulamin', 'polityka-prywatnosci', 'licencje'];
+const pages = ['', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'o-kalkulatorze', 'help', 'regulamin', 'polityka-prywatnosci', 'licencje'];
 fs.writeFileSync(
   path.join(dist, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')}\n</urlset>\n`,

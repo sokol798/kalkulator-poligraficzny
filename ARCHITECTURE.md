@@ -96,13 +96,16 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.8)
+## 6. Ekrany i narzędzia (wersja 1.9)
+
+Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
 Nawigacja: strzałka przy tytule otwiera menu narzędzi (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
 
 | Trasa | Ekran | Zawartość |
 |---|---|---|
-| `/` | Ekran powitalny | „Co dziś liczymy?”, przycisk „+” (wybór konkretnego obliczenia: arkusze, specyfikacja, kalkulator i każdy przelicznik osobno), lista 4 narzędzi, menu „⋯”. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
+| `/` | Ekran powitalny | „Co dziś liczymy?”, lista 4 narzędzi; „+” = 4 narzędzia (Przelicznik rozwija listę przeliczników); „⋯” = O kalkulatorze, Regulamin, Kontakt, przełącznik trybu ciemnego. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
+| `/o-kalkulatorze` | O kalkulatorze | Opis serwisu i narzędzi, wersja, kontakt. `features/about/about-screen.tsx`. |
 | `/poligraficzny` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
 | `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |
 | `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |

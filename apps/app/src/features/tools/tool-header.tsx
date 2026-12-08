@@ -30,47 +30,58 @@ export function ToolHeader({ active, extra }: { active: ToolKey; extra?: MenuIte
         }
       />
       {open === 'tools' ? <ToolsMenu active={active} extra={extra} onClose={close} /> : null}
-      {open === 'more' ? <MoreMenu onClose={close} home /> : null}
+      {open === 'more' ? <MoreMenu onClose={close} /> : null}
     </View>
   );
 }
 
-/** Menu „⋯”: ekran główny, historia, biblioteka, ustawienia, pomoc i kontakt. */
-export function MoreMenu({ onClose, home }: { onClose: () => void; home?: boolean }) {
+/** Otwiera program pocztowy; gdy go nie ma, pokazuje adres do skopiowania. */
+export function openContact(): void {
+  void Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => {
+    if (Platform.OS === 'web') globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`);
+    else Alert.alert('Kontakt', SITE.contactEmail);
+  });
+}
+
+/** Karta z pozycjami menu (ikona · nazwa · strzałka albo własny element po prawej). */
+export function MenuCard({ items }: { items: (MenuItem & { right?: React.ReactNode; accessibilityLabel?: string })[] }) {
+  const theme = useTheme();
+  return (
+    <Card style={{ paddingVertical: 4, gap: 0 }} accessibilityRole="menu">
+      {items.map((it, i) => (
+        <View key={it.label}>
+          <Pressable onPress={it.onPress} accessibilityRole="menuitem" accessibilityLabel={it.accessibilityLabel} style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
+            {it.icon}
+            <Text variant="body" style={{ flex: 1 }}>
+              {it.label}
+            </Text>
+            {it.right ?? <ChevronRight color={theme.muted} />}
+          </Pressable>
+          {i < items.length - 1 ? <Hairline /> : null}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+/** Menu „⋯” narzędzi: ekran główny, historia, biblioteka, ustawienia, pomoc i kontakt. */
+export function MoreMenu({ onClose }: { onClose: () => void }) {
   const theme = useTheme();
   const go = (fn: () => void) => () => {
     onClose();
     fn();
   };
-  const more: MenuItem[] = [
-    ...(home ? [{ label: 'Ekran główny', icon: <HomeIcon color={theme.ink} />, onPress: go(() => router.navigate('/')) }] : []),
-    { label: t.history.title, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.push('/history')) },
-    { label: t.library.title, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.push('/library')) },
-    { label: t.settings.title, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },
-    { label: t.settings.howWeCount, icon: <HelpIcon color={theme.ink} />, onPress: go(() => router.push('/help')) },
-    { label: t.settings.contact, icon: <MailIcon color={theme.ink} />, onPress: go(() =>
-        Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => {
-          // Brak programu pocztowego – pokazujemy adres do skopiowania.
-          if (Platform.OS === 'web') globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`);
-          else Alert.alert('Kontakt', SITE.contactEmail);
-        }),
-      ) },
-  ];
   return (
-    <Card style={{ paddingVertical: 4, gap: 0 }} accessibilityRole="menu">
-      {more.map((it, i) => (
-        <View key={it.label}>
-          <Pressable onPress={it.onPress} accessibilityRole="menuitem" style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
-            {it.icon}
-            <Text variant="body" style={{ flex: 1 }}>
-              {it.label}
-            </Text>
-            <ChevronRight color={theme.muted} />
-          </Pressable>
-          {i < more.length - 1 ? <Hairline /> : null}
-        </View>
-      ))}
-    </Card>
+    <MenuCard
+      items={[
+        { label: 'Ekran główny', icon: <HomeIcon color={theme.ink} />, onPress: go(() => router.navigate('/')) },
+        { label: t.history.title, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.push('/history')) },
+        { label: t.library.title, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.push('/library')) },
+        { label: t.settings.title, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },
+        { label: t.settings.howWeCount, icon: <HelpIcon color={theme.ink} />, onPress: go(() => router.push('/help')) },
+        { label: t.settings.contact, icon: <MailIcon color={theme.ink} />, onPress: go(openContact) },
+      ]}
+    />
   );
 }
 

@@ -135,9 +135,7 @@ export function CalculatorScreen() {
   );
 
   return (
-    <Screen
-      footer
-      header={<ToolHeader active="calc" />}>
+    <Screen footer="note" header={<ToolHeader active="calc" />}>
       {/* Format użytku */}
       <Card>
         <Label>{t.calc.format}</Label>

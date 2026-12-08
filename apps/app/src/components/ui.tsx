@@ -20,7 +20,7 @@ export function Text({ variant = 'body', color = 'ink', style, ...rest }: TextPr
 }
 
 /** Ekran z przewijaniem; `bottomInset` zostawia miejsce na pływający pasek zakładek. */
-export function Screen({ children, header, bottomInset = 0, scroll = true, style, footer }: PropsWithChildren<{ header?: ReactNode; bottomInset?: number; scroll?: boolean; style?: StyleProp<ViewStyle>; footer?: boolean }>) {
+export function Screen({ children, header, bottomInset = 0, scroll = true, style, footer }: PropsWithChildren<{ header?: ReactNode; bottomInset?: number; scroll?: boolean; style?: StyleProp<ViewStyle>; /** true = linki do dokumentów; 'note' = dodatkowo uwaga, że wyniki są orientacyjne. */ footer?: boolean | 'note' }>) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const body = (
@@ -29,7 +29,7 @@ export function Screen({ children, header, bottomInset = 0, scroll = true, style
       <View role="main" style={styles.main}>
         {children}
       </View>
-      {footer ? <Footer /> : null}
+      {footer ? <Footer note={footer === 'note'} /> : null}
     </View>
   );
   return (
@@ -272,7 +272,7 @@ export function Hairline() {
 }
 
 /** Stopka z informacją o prawach autorskich. */
-export function Footer() {
+export function Footer({ note }: { note?: boolean }) {
   const link = (label: string, href: '/regulamin' | '/polityka-prywatnosci' | '/licencje') => (
     <Pressable onPress={() => router.push(href)} accessibilityRole="link" hitSlop={6}>
       <Text variant="small" color="muted" style={{ textDecorationLine: 'underline' }}>
@@ -289,9 +289,11 @@ export function Footer() {
         <Text variant="small" color="muted">·</Text>
         {link(t.footer.licenses, '/licencje')}
       </View>
-      <Text variant="small" color="muted" style={{ textAlign: 'center', fontSize: 12 }}>
-        {t.footer.note}
-      </Text>
+      {note ? (
+        <Text variant="small" color="muted" style={{ textAlign: 'center', fontSize: 12 }}>
+          {t.footer.note}
+        </Text>
+      ) : null}
     </View>
   );
 }

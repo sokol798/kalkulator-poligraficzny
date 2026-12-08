@@ -19,7 +19,7 @@ export interface FolderItem {
   icon?: ReactNode;
 }
 
-export function CategoryGrid({ folders, onOpen }: { folders: FolderItem[]; onOpen: (key: FolderItem['key']) => void }) {
+export function CategoryGrid({ folders, onOpen, flat }: { folders: FolderItem[]; onOpen: (key: FolderItem['key']) => void; /** Bez własnego tła i marginesów – do osadzenia w innej karcie. */ flat?: boolean }) {
   const theme = useTheme();
   // Na bardzo wąskich telefonach (np. iPhone SE 1. gen.) jedna kolumna – nazwy nie łamią się w pół słowa.
   // Szerokość znamy dopiero po starcie (gotowy HTML jest budowany bez ekranu).
@@ -27,7 +27,7 @@ export function CategoryGrid({ folders, onOpen }: { folders: FolderItem[]; onOpe
   const [narrow, setNarrow] = useState(false);
   useEffect(() => setNarrow(width > 0 && width < 360), [width]);
   return (
-    <View style={[styles.box, { backgroundColor: theme.surface }]}>
+    <View style={[styles.box, flat ? { paddingHorizontal: 0, paddingVertical: 0 } : { backgroundColor: theme.surface }]}>
       {folders.map((f) => (
         <Pressable
           key={f.key}
