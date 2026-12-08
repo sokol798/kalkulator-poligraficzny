@@ -57,6 +57,11 @@ export const CloseIcon = ({ size = 14, color }: P) => (
     <Path d="M2 2l10 10M12 2L2 12" stroke={color} strokeWidth={1.6} />
   </Svg>
 );
+export const CheckIcon = ({ size = 12, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 12 12" fill="none">
+    <Path d="M2.5 6.4l2.3 2.3 4.7-5.2" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
 export const PlusIcon = ({ size = 16, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 16 16">
     <Path d="M8 2v12M2 8h12" stroke={color} strokeWidth={1.8} />

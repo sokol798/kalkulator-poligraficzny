@@ -1,5 +1,5 @@
 /** Łączy stan wejściowy z silnikiem @printcalc/core. */
-import { calculateImposition, calculatePaper, calculateQuote, calculateSheets, guillotineCuts, round, upsOnSheet, type QuoteResult, type ImpositionInput, type ImpositionResult, type Size } from '@printcalc/core';
+import { calculateImposition, calculatePaper, calculateQuote, calculateSheets, guillotineCuts, round, type QuoteResult, type ImpositionInput, type ImpositionResult, type Layout, type Size } from '@printcalc/core';
 import { useMemo } from 'react';
 
 import type { LibrarySheet } from '@/lib/library-data';
@@ -145,11 +145,19 @@ export function computeCalculation(inputs: CalcInputs, settings: Settings, myShe
 
 /** Liczba użytków i arkuszy do zakupu (z naddatkiem i zaokrągleniem) dla dowolnego arkusza – do listy wyboru. */
 export function quickUps(inputs: CalcInputs, sheet: ResolvedSheet, settings: Settings): { ups: number; sheets: number } {
-  const ups = inputs.width > 0 && inputs.height > 0 ? upsOnSheet(buildImpositionInput(inputs, sheet)) : 0;
-  if (!ups || inputs.quantity <= 0) return { ups, sheets: 0 };
+  const { ups, sheets } = quickSheet(inputs, sheet, settings, 0);
+  return { ups, sheets };
+}
+
+/** Jak `quickUps`, ale z układem użytków (do miniatury; powyżej `previewLimit` użytków bez geometrii) i wykorzystaniem arkusza w %. */
+export function quickSheet(inputs: CalcInputs, sheet: ResolvedSheet, settings: Settings, previewLimit: number): { ups: number; sheets: number; utilization: number; layout: Layout | null } {
+  const layout = inputs.width > 0 && inputs.height > 0 ? calculateImposition(buildImpositionInput(inputs, sheet), previewLimit).best : null;
+  const ups = layout?.ups ?? 0;
+  const utilization = Math.round((layout?.utilization ?? 0) * 100);
+  if (!ups || inputs.quantity <= 0) return { ups, sheets: 0, utilization, layout };
   const net = Math.ceil(inputs.quantity / ups);
   const waste = inputs.wastePercent > 0 ? Math.max(Math.ceil((net * inputs.wastePercent) / 100), Math.max(0, settings.wasteMinSheets)) : 0;
-  return { ups, sheets: roundSheets(net + waste, settings.rounding) };
+  return { ups, sheets: roundSheets(net + waste, settings.rounding), utilization, layout };
 }
 
 export function useCalculation(): Calculation {
