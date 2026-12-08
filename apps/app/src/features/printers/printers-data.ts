@@ -26,6 +26,8 @@ export const PRINTERS: Printer[] = [
   { name: 'Lagraf', city: 'Miłoszyce', voivodeship: 'dolnośląskie', address: 'ul. Dziuplińska 2, 55-220 Miłoszyce', phone: '+48 728 739 000', email: 'kontakt@lagraf.com.pl', website: 'https://lagraf.com.pl', types: ['digital', 'labels'], description: 'Zadruk etykiet, druk cyfrowy, kalki termotransferowe TTR, wszywki i metki' },
   // https://drukarniawik.pl/
   { name: 'Drukarnia WiK', city: 'Oleśnica', voivodeship: 'dolnośląskie', address: 'Ligota Wielka 16 A, 56-400 Oleśnica', phone: '+48 71 398 86 00', email: null, website: 'https://drukarniawik.pl', types: ['books'], description: 'Druk i oprawa książek, ulotki, kubki reklamowe' },
+  // https://lerodruk.pl/
+  { name: 'Lerodruk', city: 'Oleśnica', voivodeship: 'dolnośląskie', address: 'ul. Wiejska 50, 56-400 Oleśnica', phone: '+48 71 398 37 14', email: 'kontakt@lerodruk.pl', website: 'https://lerodruk.pl', types: ['offset', 'digital', 'large', 'online'], description: 'Drukarnia internetowa: wizytówki, ulotki, plakaty, pieczątki' },
   // https://urdruk.pl/
   { name: 'Urdruk', city: 'Oleśnica', voivodeship: 'dolnośląskie', address: 'ul. Stolarska 5e, 56-400 Oleśnica', phone: '+48 71 798 91 99', email: 'online@urdruk.pl', website: 'https://urdruk.pl', types: ['offset', 'digital', 'labels'], description: 'Druk cyfrowy i offsetowy: katalogi, czasopisma, ulotki, teczki, etykiety na rolce' },
   // https://abdrukolawa.pl/
@@ -38,6 +40,8 @@ export const PRINTERS: Printer[] = [
   { name: 'Stolgraf', city: 'Stanowice', voivodeship: 'dolnośląskie', address: 'ul. Świebodzka 41, 58-141 Stanowice', phone: '+48 502 313 397', email: null, website: 'https://stolgraf.pl', types: ['offset', 'digital', 'large', 'books', 'labels'], description: 'Druk offsetowy i cyfrowy, druki, introligatornia, artykuły papiernicze i biurowe' },
   // https://www.artibau.pl/
   { name: 'Artibau CDE', city: 'Wrocław', voivodeship: 'dolnośląskie', address: 'ul. Łubinowa 1/1, 52-210 Wrocław', phone: '+48 71 782 26 78', email: 'cde@artibaucde.pl', website: 'https://www.artibau.pl', types: ['digital', 'labels'], description: 'Cyfrowy druk etykiet samoprzylepnych na roli: foliowe, papierowe, peel-off' },
+  // https://dobradrukarnia.com.pl/
+  { name: 'Dobra Drukarnia', city: 'Wrocław', voivodeship: 'dolnośląskie', address: 'ul. Wejherowska 47, 54-239 Wrocław', phone: null, email: 'sklep@dobradrukarnia.com.pl', website: 'https://dobradrukarnia.com.pl', types: ['large', 'labels', 'online'], description: 'Drukarnia internetowa: wizytówki, ulotki, naklejki, etykiety, banery, roll-upy' },
   // https://drukexpress.pl/
   { name: 'DrukExpress', city: 'Wrocław', voivodeship: 'dolnośląskie', address: 'ul. Kwidzyńska 6e, 51-416 Wrocław', phone: '+48 721 191 313', email: 'biuro@drukexpress.pl', website: 'https://drukexpress.pl', types: ['digital', 'large', 'online'], description: 'Druk cyfrowy HP Indigo online: naklejki, ulotki, wizytówki, katalogi, teczki' },
   // https://aqrat.pl/kontakt/
@@ -74,12 +78,68 @@ export const PRINTERS: Printer[] = [
   { name: 'Wrodruk', city: 'Wrocław', voivodeship: 'dolnośląskie', address: 'ul. Zachodnia 20/1P, 53-644 Wrocław', phone: '+48 71 355 24 48', email: 'wrodruk@wrodruk.pl', website: 'https://wrodruk.pl', types: ['digital', 'large'], description: 'Druk cyfrowy, wielkoformatowy i małoformatowy, ksero' },
   // https://pikgroup.pl/
   { name: 'Drukarnia Pikgroup', city: 'Świdnica', voivodeship: 'dolnośląskie', address: 'ul. Westerplatte 53H, 58-100 Świdnica', phone: '+48 74 857 40 17', email: 'pikgroup@pikgroup.pl', website: 'https://pikgroup.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy i cyfrowy, reklama wielkoformatowa, systemy wystawiennicze' },
+  // https://atlanta-poligrafia.pl/
+  { name: 'Atlanta Poligrafia', city: 'Brodnica', voivodeship: 'kujawsko-pomorskie', address: 'ul. Matejki 14c, 87-300 Brodnica', phone: '+48 56 697 04 27', email: 'atlanta.poligrafia@gmail.com', website: 'https://atlanta-poligrafia.pl', types: ['digital', 'large'], description: 'Druk laserowy i wielkoformatowy, wizytówki, ulotki, pieczątki, oprawy prac' },
   // https://abedik.pl/kontakt/
   { name: 'Drukarnia Abedik', city: 'Bydgoszcz', voivodeship: 'kujawsko-pomorskie', address: 'ul. Glinki 84, 85-861 Bydgoszcz', phone: '+48 52 370 07 10', email: 'info@abedik.pl', website: 'https://abedik.pl', types: ['offset', 'books', 'packaging', 'labels'], description: 'Druk offsetowy: albumy, książki, katalogi, etykiety, opakowania, kalendarze' },
+  // https://drukarniabydgoszcz.pl/
+  { name: 'Drukarnia Bydgoszcz', city: 'Bydgoszcz', voivodeship: 'kujawsko-pomorskie', address: 'ul. Gen. Józefa Dowbor-Muśnickiego 2/24, 85-793 Bydgoszcz', phone: '+48 668 883 434', email: 'info@drukarniabydgoszcz.pl', website: 'https://drukarniabydgoszcz.pl', types: ['digital', 'large'], description: 'Ulotki, wizytówki, plakaty, naklejki, katalogi, notesy i banery' },
+  // https://franczak.com.pl/
+  { name: 'Drukarnia Franczak', city: 'Bydgoszcz', voivodeship: 'kujawsko-pomorskie', address: 'ul. Glinki 144, 85-861 Bydgoszcz', phone: '+48 52 365 37 40', email: 'druk@franczak.com.pl', website: 'https://franczak.com.pl', types: ['offset', 'digital', 'labels'], description: 'Druk fleksograficzny, cyfrowy i offsetowy etykiet, uszlachetnianie' },
+  // https://megakop.pl/
+  { name: 'Megakop Drukarnia', city: 'Bydgoszcz', voivodeship: 'kujawsko-pomorskie', address: 'ul. 3 Maja 6, 85-016 Bydgoszcz', phone: '+48 500 800 014', email: 'megakop@megakop.pl', website: 'https://megakop.pl', types: ['digital', 'large'], description: 'Druk cyfrowy: wizytówki, ulotki, plakaty, naklejki, nadruki na koszulkach i kubkach' },
+  // https://www.polishdruk.pl/
+  { name: 'PolishDruk', city: 'Bydgoszcz', voivodeship: 'kujawsko-pomorskie', address: 'ul. Przemysłowa 34, 85-758 Bydgoszcz', phone: '+48 52 348 93 11', email: null, website: 'https://www.polishdruk.pl', types: ['offset', 'digital', 'large', 'books', 'packaging', 'labels', 'online'], description: 'Kalendarze, karty do gry, książki, broszury, ulotki, teczki, pudełka; druk cyfrowy' },
+  // https://www.polraster.pl/
+  { name: 'Polraster', city: 'Bydgoszcz', voivodeship: 'kujawsko-pomorskie', address: 'ul. Orawska 19, 85-353 Bydgoszcz', phone: '+48 604 493 377', email: 'biuro@polraster.pl', website: 'https://www.polraster.pl', types: ['books'], description: 'Druk książek, katalogów, ulotek, map, kalendarzy, teczek i notesów' },
+  // https://unigraf-bydgoszcz.pl/
+  { name: 'Unigraf', city: 'Bydgoszcz', voivodeship: 'kujawsko-pomorskie', address: 'ul. Głębinowa 5, 85-001 Bydgoszcz', phone: '+48 605 488 594', email: 'info@unigraf.bydgoszcz.pl', website: 'https://unigraf-bydgoszcz.pl', types: ['offset', 'digital', 'large', 'books'], description: 'Kalendarze, albumy, foldery, broszury, plakaty, segregatory; skład do druku' },
+  // https://xb.com.pl/
+  { name: 'XB', city: 'Bydgoszcz', voivodeship: 'kujawsko-pomorskie', address: 'ul. Wczasowa 35, 85-155 Bydgoszcz', phone: '+48 697 008 149', email: 'xb@xb.com.pl', website: 'https://xb.com.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy, nadruki na odzieży, grawerowanie laserowe, gadżety reklamowe' },
+  // https://raster24.pl/
+  { name: 'Raster24', city: 'Dąbrowa Chełmińska', voivodeship: 'kujawsko-pomorskie', address: 'ul. Chełmińska 24, 86-070 Dąbrowa Chełmińska', phone: '+48 507 180 407', email: 'biuro@raster24.pl', website: 'https://raster24.pl', types: ['offset', 'digital', 'large', 'books', 'packaging', 'labels'], description: 'Ulotki, gazetki, katalogi, książki, naklejki, kalendarze, kartony i opakowania' },
+  // https://lama-reklama.pl/
+  { name: 'Lama', city: 'Grudziądz', voivodeship: 'kujawsko-pomorskie', address: 'ul. Droga Pomorska 16, 86-300 Grudziądz', phone: null, email: 'lama@lama-reklama.pl', website: 'https://lama-reklama.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy i cyfrowy: wizytówki, ulotki, szyldy, naklejki, oklejanie pojazdów' },
+  // https://armara.pl/
+  { name: 'Armara', city: 'Inowrocław', voivodeship: 'kujawsko-pomorskie', address: 'ul. Konwaliowa 7, 88-100 Inowrocław', phone: '+48 52 357 34 09', email: 'biuro@armara.pl', website: 'https://armara.pl', types: ['offset', 'digital', 'large'], description: 'Druk materiałów reklamowych, reklamy zewnętrzne, nadruki na odzieży' },
+  // https://cmyk-teznia.pl/
+  { name: 'CMYK-Tężnia', city: 'Inowrocław', voivodeship: 'kujawsko-pomorskie', address: null, phone: null, email: 'tyronx1@int.pl', website: 'https://cmyk-teznia.pl', types: ['offset', 'digital', 'large'], description: 'Druk reklamowy i wielkoformatowy, gadżety reklamowe' },
   // https://www.pozkal.pl/kontakt.html
   { name: 'Drukarnia Pozkal', city: 'Inowrocław', voivodeship: 'kujawsko-pomorskie', address: 'ul. Cegielna 10/12, 88-100 Inowrocław', phone: '+48 52 354 27 00', email: 'sekretariat@pozkal.pl', website: 'https://www.pozkal.pl', types: ['offset', 'digital', 'books'], description: 'Drukarnia dziełowa: druk offsetowy i cyfrowy książek, oprawa twarda i miękka' },
   // https://totem.com.pl/kontakt/
   { name: 'Drukarnia Totem', city: 'Inowrocław', voivodeship: 'kujawsko-pomorskie', address: 'ul. Jacewska 89, 88-100 Inowrocław', phone: '+48 52 354 00 40', email: 'kontakt@totem.com.pl', website: 'https://totem.com.pl', types: ['digital', 'books'], description: 'Cyfrowa drukarnia książek: oprawa twarda, miękka, spiralowa i zintegrowana' },
+  // https://plotino.pl/
+  { name: 'Plotino', city: 'Inowrocław', voivodeship: 'kujawsko-pomorskie', address: 'ul. Św. Ducha 112, 88-100 Inowrocław', phone: '+48 600 266 333', email: 'biuro@plotino.pl', website: 'https://plotino.pl', types: ['offset', 'digital', 'large'], description: 'Druk ulotek, wizytówek, plakatów, kalendarzy i banerów, szyldy, oklejanie pojazdów' },
+  // https://argrafit.pl/
+  { name: 'Plotino & Grafit', city: 'Inowrocław', voivodeship: 'kujawsko-pomorskie', address: 'ul. Toruńska 181, 88-100 Inowrocław', phone: '+48 501 649 800', email: 'biuro@argrafit.pl', website: 'https://argrafit.pl', types: ['large'], description: 'Druk wielkoformatowy, kasetony, litery przestrzenne, pylony, oklejanie pojazdów' },
+  // https://vitex-cgd.pl/
+  { name: 'Vitex', city: 'Lisewo', voivodeship: 'kujawsko-pomorskie', address: 'Lisewo 52, 87-400 Golub-Dobrzyń', phone: null, email: 'kontakt@vitex-cgd.pl', website: 'https://vitex-cgd.pl', types: ['large'], description: 'Druk i reklama zewnętrzna, oklejanie pojazdów, znakowanie odzieży, gadżety' },
+  // https://www.emix.net.pl/
+  { name: 'Drukarnia EMIX', city: 'Odolion', voivodeship: 'kujawsko-pomorskie', address: 'ul. Piaskowa 10, 87-700 Odolion', phone: '+48 601 656 119', email: null, website: 'https://www.emix.net.pl', types: ['offset', 'digital', 'books', 'packaging', 'labels'], description: 'Druk offsetowy i cyfrowy, sitodruk, tampondruk: ulotki, książki, etykiety, opakowania' },
+  // https://www.pergamus.pl/
+  { name: 'Pergamus', city: 'Osielsko', voivodeship: 'kujawsko-pomorskie', address: 'ul. Blacharska 13, 86-031 Osielsko', phone: '+48 606 282 131', email: 'biuro@pergamus.pl', website: 'https://www.pergamus.pl', types: ['offset', 'digital', 'books', 'packaging'], description: 'Druk cyfrowy i offsetowy, introligatornia: kalendarze, katalogi, książki, opakowania' },
+  // https://www.pikselrypin.pl/
+  { name: 'Piksel Pracownia Reklamy', city: 'Rypin', voivodeship: 'kujawsko-pomorskie', address: 'ul. Piłsudskiego 71B, 87-500 Rypin', phone: '+48 54 421 91 52', email: 'pracownia@pikselrypin.pl', website: 'https://www.pikselrypin.pl', types: ['large'], description: 'Druk wielkoformatowy, szyldy, kasetony, oklejanie samochodów, frezowanie CNC' },
+  // https://www.drukarniadaniel.pl/
+  { name: 'Drukarnia Daniel', city: 'Sępólno Krajeńskie', voivodeship: 'kujawsko-pomorskie', address: 'ul. Wiatrakowa, 89-400 Sępólno Krajeńskie', phone: '+48 52 388 38 56', email: 'daniel@drukarniadaniel.pl', website: 'https://www.drukarniadaniel.pl', types: ['digital', 'large'], description: 'Druk od jednej sztuki, wydruki wielkoformatowe: banery, folie, roll-upy' },
+  // https://ed.torun.pl/
+  { name: 'Drukarnia ED', city: 'Toruń', voivodeship: 'kujawsko-pomorskie', address: 'ul. Świerkowa 2, 87-100 Toruń', phone: null, email: 'ed@mga.com.pl', website: 'https://ed.torun.pl', types: ['digital', 'large'], description: 'Druk reklamowy: ulotki, plakaty, katalogi, druk wielkoformatowy, projektowanie' },
+  // https://www.firmakikus.pl/
+  { name: 'Kikuś', city: 'Toruń', voivodeship: 'kujawsko-pomorskie', address: 'ul. Prosta 22, 87-100 Toruń', phone: '+48 56 652 22 99', email: 'firmakikus@gmail.com', website: 'https://www.firmakikus.pl', types: ['digital', 'large'], description: 'Pieczątki, wizytówki, ulotki, naklejki, plakaty, banery i roll-upy' },
+  // https://platformadruku.eu/
+  { name: 'Platforma Druku', city: 'Toruń', voivodeship: 'kujawsko-pomorskie', address: 'ul. Broniewskiego 6 lok. 79, 87-100 Toruń', phone: '+48 606 401 777', email: 'bok.torun@turon.eu', website: 'https://platformadruku.eu', types: ['offset', 'large', 'online'], description: 'Drukarnia internetowa: materiały reklamowe i druk wielkoformatowy' },
+  // https://drukarniascanner.pl/
+  { name: 'Scanner G&M', city: 'Toruń', voivodeship: 'kujawsko-pomorskie', address: 'ul. Mazowiecka 70A, 87-100 Toruń', phone: '+48 504 256 852', email: 'scanner@torun.home.pl', website: 'https://drukarniascanner.pl', types: ['offset', 'digital', 'packaging', 'labels'], description: 'Druk cyfrowy i offsetowy: akcydensy, broszury, ulotki, etykiety, kartony z nadrukiem' },
+  // https://xerbiol.com/
+  { name: 'Xerbiol', city: 'Toruń', voivodeship: 'kujawsko-pomorskie', address: 'ul. Grudziądzka 132, 87-100 Toruń', phone: '+48 56 655 58 96', email: 'xerbiol@wp.pl', website: 'https://xerbiol.com', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, ksero, plakaty, wizytówki, pieczątki, oklejanie aut' },
+  // https://czarnyeskimos.pl/
+  { name: 'Czarny Eskimos', city: 'Wieniec-Zalesie', voivodeship: 'kujawsko-pomorskie', address: 'ul. Zdrojowa 30, 87-880 Wieniec-Zalesie', phone: null, email: 'czarnyeskimos@gmail.com', website: 'https://czarnyeskimos.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy: wizytówki, ulotki, katalogi, kalendarze, banery' },
+  // https://wzgdruk.pl/
+  { name: 'Wąbrzeskie Zakłady Graficzne', city: 'Wąbrzeźno', voivodeship: 'kujawsko-pomorskie', address: 'ul. Mickiewicza 15, 87-200 Wąbrzeźno', phone: null, email: 'wzg@wzg.com.pl', website: 'https://wzgdruk.pl', types: ['offset', 'digital', 'books'], description: 'Druk offsetowy i cyfrowy: książki, katalogi, materiały reklamowe' },
+  // https://exdruk.com/
+  { name: 'Exdruk', city: 'Włocławek', voivodeship: 'kujawsko-pomorskie', address: 'ul. Rysia 6, 87-800 Włocławek', phone: '+48 501 335 617', email: 'biuroexdruk@gmail.com', website: 'https://exdruk.com', types: ['digital', 'books'], description: 'Druk cyfrowy książek i albumów w niskich i średnich nakładach' },
+  // https://polinal.eu/
+  { name: 'Polinal', city: 'Żnin', voivodeship: 'kujawsko-pomorskie', address: 'ul. Orzeszkowej 9, 88-400 Żnin', phone: '+48 52 552 45 96', email: 'hello@polinal.eu', website: 'https://polinal.eu', types: ['labels'], description: 'Produkcja naklejek, etykiet samoprzylepnych, emblematów 3D i tabliczek z logo' },
   // https://drukarniabp.pl/
   { name: 'DrukarniaBP', city: 'Biała Podlaska', voivodeship: 'lubelskie', address: 'ul. Witoroska 47, 21-500 Biała Podlaska', phone: '+48 888 357 367', email: 'info@drukarniabp.pl', website: 'https://drukarniabp.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy: wizytówki, ulotki, banery, plakaty, roll-upy, kasetony LED' },
   // https://margrafbp.pl/
@@ -116,6 +176,8 @@ export const PRINTERS: Printer[] = [
   { name: 'Drukarnia Sonar', city: 'Gorzów Wielkopolski', voivodeship: 'lubuskie', address: 'ul. Kostrzyńska 89, 66-400 Gorzów Wielkopolski', phone: '+48 95 725 04 70', email: 'biuro@sonar.pl', website: 'https://sonar.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy, cyfrowy, wielkoformatowy i UV, nadruki na koszulkach' },
   // https://rolpex.pl/
   { name: 'Rol-Pex', city: 'Nowa Sól', voivodeship: 'lubuskie', address: 'ul. Wilcza 13, 67-100 Nowa Sól', phone: '+48 68 458 15 77', email: 'drukarnia@rolpex.pl', website: 'https://rolpex.pl', types: ['offset', 'digital', 'large', 'packaging'], description: 'Druk offsetowy i cyfrowy, opakowania na zamówienie, hurtownia papiernicza' },
+  // https://wydrukujemy.to/
+  { name: 'Wydrukujemy.to', city: 'Sulechów', voivodeship: 'lubuskie', address: 'ul. Czereśniowa 4, 66-100 Sulechów', phone: '+48 68 451 13 67', email: 'sklep@wydrukujemy.to', website: 'https://wydrukujemy.to', types: ['offset', 'digital', 'large', 'books', 'labels', 'online'], description: 'Drukarnia internetowa: naklejki, wizytówki, ulotki, katalogi, kalendarze, roll-upy' },
   // https://druckort.pl/
   { name: 'Druckort', city: 'Słubice', voivodeship: 'lubuskie', address: 'ul. Wrocławska 5E, 69-100 Słubice', phone: '+48 95 758 62 46', email: 'biuro@signumexpress.pl', website: 'https://druckort.pl', types: ['large'], description: 'Druk wielkoformatowy, ulotki, wizytówki, banery, naklejki, tablice, znakowanie odzieży' },
   // https://druklanet.pl/
@@ -134,16 +196,30 @@ export const PRINTERS: Printer[] = [
   { name: 'Graw-Graf', city: 'Ciechanów', voivodeship: 'mazowieckie', address: 'ul. Wiklinowa 1, 06-400 Ciechanów', phone: '+48 507 988 962', email: 'kontakt@graw-graf.pl', website: 'https://graw-graf.pl', types: ['offset', 'digital', 'large'], description: 'Banery, tablice PCV, naklejki, druk na folii, nadruki na odzieży, pieczątki' },
   // https://www.etykat.pl/
   { name: 'Etykat', city: 'Dąbrówka', voivodeship: 'mazowieckie', address: 'Trojany 42E, 05-252 Dąbrówka', phone: '+48 501 027 007', email: 'biuro@etykat.pl', website: 'https://www.etykat.pl', types: ['digital', 'labels'], description: 'Cyfrowy druk etykiet samoprzylepnych na arkuszach i rolkach, naklejki, wlepki' },
+  // https://cyfrodrukarnia.pl/
+  { name: 'Cyfrodrukarnia', city: 'Gołków', voivodeship: 'mazowieckie', address: 'ul. Zielona 20A, 05-502 Gołków', phone: '+48 793 993 003', email: null, website: 'https://cyfrodrukarnia.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, wycinanie grafik i liter, reklama na pojazdach' },
   // https://www.drukarniasieradzki.pl/
   { name: 'Drukarnia Sieradzki', city: 'Grodzisk Mazowiecki', voivodeship: 'mazowieckie', address: 'ul. gen. G. Orlicz-Dreszera 98, Kozerki, 05-825 Grodzisk Mazowiecki', phone: '+48 22 755 61 74', email: 'zamowienia@drukarniasieradzki.pl', website: 'https://www.drukarniasieradzki.pl', types: ['offset', 'digital', 'online'], description: 'Drukarnia offsetowa i cyfrowa ze sklepem online' },
   // https://wizytowki.tv/
   { name: 'Drukmix', city: 'Grodzisk Mazowiecki', voivodeship: 'mazowieckie', address: null, phone: '+48 602 662 262', email: 'biuro@drukmix.pl', website: 'https://wizytowki.tv', types: ['large'], description: 'Wizytówki, banery, roll-upy, ulotki, kalendarze, ksero A4–A0, projekty graficzne' },
   // https://www.mat-graf.pl/
   { name: 'Mat-Graf', city: 'Grodzisk Mazowiecki', voivodeship: 'mazowieckie', address: 'ul. Nadarzyńska 21, 05-825 Grodzisk Mazowiecki', phone: '+48 697 001 150', email: 'biuro@mat-graf.pl', website: 'https://www.mat-graf.pl', types: ['digital', 'large'], description: 'Wydruki wielkoformatowe, druk cyfrowy, poligrafia, systemy wystawiennicze' },
+  // https://inferior.pl/
+  { name: 'Inferior', city: 'Grójec', voivodeship: 'mazowieckie', address: 'Al. Niepodległości 7, 05-600 Grójec', phone: '+48 48 664 57 31', email: 'drukarnia@inferior.pl', website: 'https://inferior.pl', types: ['offset', 'large'], description: 'Drukarnia offsetowa, druk wielkoformatowy' },
+  // https://mddruk.com.pl/
+  { name: 'MDDRUK', city: 'Góra Kalwaria', voivodeship: 'mazowieckie', address: 'ul. Adama Asnyka 8, 05-530 Góra Kalwaria', phone: null, email: 'biuro@mddruk.com.pl', website: 'https://mddruk.com.pl', types: ['large', 'labels'], description: 'Pieczątki, druk UV, znakowanie odzieży, szyldy, banery, naklejki' },
+  // https://econext.pl/
+  { name: 'Econext', city: 'Jatne', voivodeship: 'mazowieckie', address: 'ul. Jana Wilanda 41, 05-430 Jatne', phone: '+48 600 938 038', email: 'biuro@econext.pl', website: 'https://econext.pl', types: ['digital', 'packaging', 'labels'], description: 'Naklejki, materiały reklamowe, opakowania i torby z nadrukiem dla firm' },
+  // https://www.agpoligrafia.com.pl/
+  { name: 'AG Poligrafia', city: 'Józefów', voivodeship: 'mazowieckie', address: 'ul. Matejki 28A, 05-420 Józefów', phone: '+48 22 789 26 09', email: 'fabrykadruku@agpoligrafia.com.pl', website: 'https://www.agpoligrafia.com.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, usługi poligraficzne od 1 sztuki' },
+  // https://artdruk.com/
+  { name: 'ArtDruk', city: 'Kobyłka', voivodeship: 'mazowieckie', address: 'ul. Napoleona 2, 05-230 Kobyłka', phone: '+48 22 786 08 30', email: 'sekretariat@artdruk.com', website: 'https://artdruk.com', types: ['offset', 'books', 'packaging'], description: 'Druk offsetowy, książki i opakowania' },
   // https://kingpromotion.pl/
   { name: 'King Promotion', city: 'Kąty Węgierskie', voivodeship: 'mazowieckie', address: 'ul. Strużańska 110C, 05-126 Kąty Węgierskie', phone: '+48 600 395 695', email: 'biuro@kingpromotion.pl', website: 'https://kingpromotion.pl', types: ['digital', 'large'], description: 'Druk małego i dużego formatu, banery, roll-upy, oklejanie pojazdów, gadżety' },
   // https://drukarniatecza.pl/
   { name: 'Drukarnia Tęcza', city: 'Legionowo', voivodeship: 'mazowieckie', address: null, phone: '+48 22 784 29 18', email: 'biuro@drukarniatecza.pl', website: 'https://drukarniatecza.pl', types: ['packaging', 'labels'], description: 'Papiery firmowe, wizytówki, etykiety samoprzylepne, ulotki, foldery, opakowania, standy' },
+  // https://rajgraf.pl/
+  { name: 'Rajgraf', city: 'Legionowo', voivodeship: 'mazowieckie', address: 'ul. Mazowiecka 50B, 05-120 Legionowo', phone: null, email: 'druk@rajgraf.pl', website: 'https://rajgraf.pl', types: ['offset', 'digital'], description: 'Druk offsetowy i cyfrowy, usługi poligraficzne' },
   // https://www.tampon-druk.com.pl/
   { name: 'Tampon-Druk', city: 'Legionowo', voivodeship: 'mazowieckie', address: 'ul. Daliowa 44, 05-120 Legionowo', phone: '+48 22 784 91 10', email: 'biuro@tampon-druk.com.pl', website: 'https://www.tampon-druk.com.pl', types: ['offset', 'digital', 'large', 'books', 'packaging'], description: 'Druk offsetowy, cyfrowy, wielkoformatowy, UV, tampodruk, sitodruk; książki, ulotki' },
   // https://drukarniaoffsetowa.com/
@@ -162,12 +238,18 @@ export const PRINTERS: Printer[] = [
   { name: 'Mararts', city: 'Ostrołęka', voivodeship: 'mazowieckie', address: 'ul. Generała Stanisława Sochaczewskiego 6/6, 07-410 Ostrołęka', phone: '+48 532 061 151', email: 'biuro@mararts.pl', website: 'https://smartmararts.iwareprint.pl', types: ['digital', 'large', 'books', 'labels', 'online'], description: 'Drukarnia internetowa: wizytówki, ulotki, druk cyfrowy i wielkoformatowy' },
   // https://pixelpracowniareklamy.pl/
   { name: 'Pixel Pracownia Reklamy', city: 'Ostrołęka', voivodeship: 'mazowieckie', address: 'ul. Słowackiego 34, 07-417 Ostrołęka', phone: '+48 570 531 637', email: null, website: 'https://pixelpracowniareklamy.pl', types: ['large'], description: 'Reklama wielkoformatowa: banery, wizytówki, litery 3D, kasetony, oklejanie samochodów' },
+  // https://www.coliberspoligrafia.com/
+  { name: 'Colibers', city: 'Ożarów Mazowiecki', voivodeship: 'mazowieckie', address: 'ul. Poznańska 258, 05-850 Ożarów Mazowiecki', phone: '+48 22 721 15 60', email: 'biuro@colibers.pl', website: 'https://www.coliberspoligrafia.com', types: ['large'], description: 'Ulotki, plakaty, wizytówki, pieczątki, banery i szyldy, ksero do A0' },
   // https://drukarniafortuny.pl/kontakt
   { name: 'Drukarnia Fortuny', city: 'Ożarów Mazowiecki', voivodeship: 'mazowieckie', address: 'ul. Robotnicza 12, 05-850 Ożarów Mazowiecki', phone: '+48 22 468 02 62', email: 'kontakt@drukarniafortuny.pl', website: 'https://drukarniafortuny.pl', types: ['offset', 'digital', 'large', 'online'], description: 'Drukarnia internetowa: kalendarze, naklejki, wizytówki, plakaty, reklama zewnętrzna' },
+  // https://fokusdrukarnia.pl/
+  { name: 'Drukarnia FOKUS', city: 'Piaseczno', voivodeship: 'mazowieckie', address: 'ul. Chyliczkowska 75A, 05-500 Piaseczno', phone: null, email: 'drukarniafokus@op.pl', website: 'https://fokusdrukarnia.pl', types: ['offset'], description: 'Wizytówki, koperty, bloczki samokopiujące, plakaty, kalendarze, ulotki' },
   // https://galia.net.pl/
   { name: 'Drukarnia Galia', city: 'Piaseczno', voivodeship: 'mazowieckie', address: 'ul. Zaleśna 1H, 05-500 Piaseczno', phone: '+48 501 073 502', email: 'biuro@galia.net.pl', website: 'https://galia.net.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy, cyfrowy i wielkoformatowy, naświetlanie CTP, proofy, personalizacja' },
   // https://drukarnia-matrix.pl/
   { name: 'Drukarnia Matrix', city: 'Piaseczno', voivodeship: 'mazowieckie', address: 'ul. Czajewicza 19, 05-500 Piaseczno', phone: '+48 501 227 520', email: 'biuro@matrixdruk.pl', website: 'https://drukarnia-matrix.pl', types: ['offset', 'digital', 'books'], description: 'Druk offsetowy i cyfrowy, oprawa, introligatornia, prepress' },
+  // https://drukpiaseczno.pl/
+  { name: 'Drukarnia Piaseczno', city: 'Piaseczno', voivodeship: 'mazowieckie', address: null, phone: '+48 668 166 467', email: 'biuro@drukpiaseczno.pl', website: 'https://drukpiaseczno.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, projektowanie graficzne' },
   // https://sowadruk.pl/
   { name: 'Drukarnia Sowa', city: 'Piaseczno', voivodeship: 'mazowieckie', address: 'ul. Raszyńska 13, 05-500 Piaseczno', phone: '+48 22 431 81 40', email: 'sekretariat@sowadruk.pl', website: 'https://sowadruk.pl', types: ['digital', 'books', 'online'], description: 'Cyfrowy druk książek, czasopism i instrukcji obsługi od 1 do 1000 egzemplarzy' },
   // https://www.graffprint.pl/
@@ -186,6 +268,18 @@ export const PRINTERS: Printer[] = [
   { name: 'ZEVA', city: 'Radom', voivodeship: 'mazowieckie', address: 'ul. 25 Czerwca 65, 26-600 Radom', phone: '+48 690 880 011', email: 'biuro@zeva.pl', website: 'https://zeva.pl', types: ['offset', 'digital', 'large'], description: 'Druk wielkoformatowy, cyfrowy i offsetowy, banery, szyldy, litery 3D, oklejanie aut' },
   // https://www.avatar.pl/
   { name: 'Drukarnia Avatar', city: 'Raszyn', voivodeship: 'mazowieckie', address: 'ul. Olszowa 2a, 05-090 Raszyn', phone: '+48 604 772 078', email: 'avatar@avatar.pl', website: 'https://www.avatar.pl', types: ['digital', 'large', 'labels'], description: 'Druk cyfrowy i wielkoformatowy: banery, roll-upy, plakaty, naklejki, etykiety' },
+  // https://colorador.pl/
+  { name: 'Colorador', city: 'Sochaczew', voivodeship: 'mazowieckie', address: 'ul. Okrzei 17, 96-500 Sochaczew', phone: null, email: 'biuro@colorador.pl', website: 'https://colorador.pl', types: ['digital', 'large'], description: 'Wizytówki, ulotki, kalendarze, katalogi, banery, litery przestrzenne' },
+  // https://asprint.pl/
+  { name: 'Drukarnia Asprint', city: 'Sochaczew', voivodeship: 'mazowieckie', address: 'Chrzczany 36, 96-500 Sochaczew', phone: '+48 46 861 94 45', email: 'kontakt@asprint.pl', website: 'https://asprint.pl', types: ['offset', 'digital'], description: 'Druk offsetowy i cyfrowy od 1 szt., introligatornia, studio DTP' },
+  // https://printandbrand.pl/
+  { name: 'Print&Brand', city: 'Sochaczew', voivodeship: 'mazowieckie', address: 'ul. Dolna 7, 96-500 Sochaczew', phone: '+48 732 795 906', email: 'biuro@printandbrand.pl', website: 'https://printandbrand.pl', types: ['large'], description: 'Druk materiałów reklamowych, szybkie wydruki, oklejanie witryn, projekty graficzne' },
+  // https://copio.pl/
+  { name: 'Copio', city: 'Sulejówek', voivodeship: 'mazowieckie', address: 'ul. Długa 19, 05-071 Sulejówek', phone: '+48 22 760 04 05', email: null, website: 'https://copio.pl', types: ['digital', 'large', 'labels', 'online'], description: 'Druk cyfrowy, kalkomania, naklejki i etykiety, obróbka laserem, pieczątki' },
+  // https://www.eurograph.pl/
+  { name: 'Drukarnia Eurograph', city: 'Sulejówek', voivodeship: 'mazowieckie', address: 'ul. Trakt Brzeski 2A, 05-070 Sulejówek', phone: '+48 504 128 424', email: 'biuro@eurograph.pl', website: 'https://www.eurograph.pl', types: ['offset', 'packaging'], description: 'Drukarnia offsetowa: produkty poligraficzne i pudełka' },
+  // https://studio-matprint.pl/
+  { name: 'Matprint', city: 'Sulejówek', voivodeship: 'mazowieckie', address: null, phone: '+48 507 114 174', email: 'studio.matprint@gmail.com', website: 'https://studio-matprint.pl', types: ['large'], description: 'Projekty graficzne, ulotki, banery, nadruki reklamowe, punkt ksero' },
   // https://graftek.pl/
   { name: 'Graftek', city: 'Słupno', voivodeship: 'mazowieckie', address: 'ul. Żwirowa 2, 09-472 Słupno', phone: null, email: 'biuro@graftek.pl', website: 'https://graftek.pl', types: ['large'], description: 'Druk wielkoformatowy, kasetony LED, frezowanie CNC, identyfikacja wizualna' },
   // https://adboss.pl/
@@ -224,12 +318,20 @@ export const PRINTERS: Printer[] = [
   { name: 'Drukarnia Wakans', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Lisowska 49, 01-820 Warszawa', phone: '+48 22 864 08 40', email: 'wakans@post.pl', website: 'https://wakans.com', types: ['digital', 'labels'], description: 'Sitodruk i druk cyfrowy: etykiety samoprzylepne, torby reklamowe, materiały POS' },
   // https://drukarniawawer.pl/
   { name: 'Drukarnia Wawer', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Poezji 19, 04-994 Warszawa', phone: '+48 502 223 534', email: 'wyceny@drukarniawawer.pl', website: 'https://drukarniawawer.pl', types: ['offset', 'digital', 'packaging'], description: 'Druk cyfrowy, offsetowy i UV: katalogi, kalendarze, plakaty, pudełka i opakowania' },
+  // https://drukujzsensem.pl/
+  { name: 'Drukuj z Sensem', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Wróbla 20b, 02-736 Warszawa', phone: '+48 530 779 937', email: 'kontakt@drukujzsensem.pl', website: 'https://drukujzsensem.pl', types: ['digital', 'large', 'labels'], description: 'Druk cyfrowy od 1 szt.: wizytówki, ulotki, katalogi, plakaty, roll-upy, naklejki' },
   // https://www.ekspresowa-drukarnia.pl/
   { name: 'Ekspresowa Drukarnia', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Lwowska 12, 00-658 Warszawa', phone: '+48 22 666 15 14', email: 'drukarnia@ekspresowa-drukarnia.pl', website: 'https://www.ekspresowa-drukarnia.pl', types: ['offset', 'digital', 'large', 'books', 'labels'], description: 'Druk cyfrowy i wielkoformatowy: prace dyplomowe, książki, katalogi, etykiety, banery' },
+  // https://europrintmedia.com.pl/
+  { name: 'EuroPrintMedia', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Felińskiego 24, 01-569 Warszawa', phone: '+48 22 732 24 78', email: 'euro@europrintmedia.com.pl', website: 'https://europrintmedia.com.pl', types: ['offset', 'digital', 'packaging', 'labels'], description: 'Poligrafia, pudełka, etykiety, nadruk na płyty CD/DVD, tłoczenie płyt' },
   // https://drukarniaflow.eu/
   { name: 'FLOW Drukarnia', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Mokotowska 52A/10, 00-543 Warszawa', phone: '+48 664 903 495', email: 'sklep@drukarniaflow.eu', website: 'https://drukarniaflow.eu', types: ['digital', 'large', 'books', 'labels', 'online'], description: 'Drukarnia cyfrowa online: wizytówki, ulotki, etykiety, plakaty, katalogi, banery' },
   // https://fabryka-kopii.online/
   { name: 'Fabryka Kopii', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Roentgena 16/U1, 02-781 Warszawa', phone: null, email: 'drukarnia@fabryka-kopii.online', website: 'https://fabryka-kopii.online', types: ['digital', 'large', 'books', 'online'], description: 'Internetowa drukarnia cyfrowa: druk kolorowy i czarno-biały, skrypty, wielki format' },
+  // https://gmdruk.com/
+  { name: 'GM Druk', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Zasobna 32, 04-862 Warszawa', phone: '+48 22 615 76 89', email: 'gm@gmdruk.com', website: 'https://gmdruk.com', types: ['offset', 'digital'], description: 'Druk offsetowy i cyfrowy, pieczątki, grawerowanie laserowe' },
+  // https://www.grasp24.pl/
+  { name: 'Grasp24', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Łączyny 4, 02-820 Warszawa', phone: '+48 501 705 756', email: 'drukarnia@grasp24.pl', website: 'https://www.grasp24.pl', types: ['large', 'online'], description: 'Drukarnia online: ulotki, broszury, wizytówki, plakaty, teczki ofertowe' },
   // https://ibbideco.pl/
   { name: 'Ibbideco', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Wyszogrodzka 5/91, 03-337 Warszawa', phone: '+48 535 020 222', email: 'kontakt@ibbideco.pl', website: 'https://ibbideco.pl', types: ['offset', 'digital', 'large', 'packaging', 'online'], description: 'Druk cyfrowy i wielkoformatowy: plakaty, naklejki, ulotki, katalogi, opakowania' },
   // https://www.jkbprint.pl/
@@ -238,8 +340,12 @@ export const PRINTERS: Printer[] = [
   { name: 'Lotos Poligrafia', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Wał Miedzeszyński 98, 04-987 Warszawa', phone: '+48 22 872 22 66', email: 'info@lotos-poligrafia.pl', website: 'https://lotos-poligrafia.com', types: ['offset', 'books'], description: 'Druk offsetowy: książki, czasopisma, katalogi, broszury, foldery, kalendarze' },
   // https://magiccopy.pl/
   { name: 'Magic Copy', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Przy Agorze 13, 01-960 Warszawa', phone: '+48 22 403 98 89', email: 'biuro@magiccopy.pl', website: 'https://magiccopy.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy i offsetowy, wydruki CAD, banery, ulotki, wizytówki, ksero, pieczątki' },
+  // https://mokodruk.waw.pl/
+  { name: 'Mokodruk', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Odyńca 71/69, 02-644 Warszawa', phone: '+48 507 133 366', email: 'mokodruk@gmail.com', website: 'https://mokodruk.waw.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy' },
   // https://www.multiprint.pl/
   { name: 'MultiPrint', city: 'Warszawa', voivodeship: 'mazowieckie', address: null, phone: '+48 22 464 87 63', email: 'drukarnia@multiprint.pl', website: 'https://www.multiprint.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy i offsetowy, ksero, skanowanie, oprawa prac dyplomowych' },
+  // https://pm-art-druk.pl/
+  { name: 'PM-Art', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Dwernickiego 9, 05-075 Warszawa', phone: '+48 602 268 587', email: 'pm-art@pm-art-druk.pl', website: 'https://pm-art-druk.pl', types: ['large'], description: 'Druk na papierze, PCV i płótnie, plakaty, szyldy, nadruki DTF na odzieży i torbach' },
   // https://packmedia.pl/
   { name: 'Packmedia', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Klukowska 44, 03-892 Warszawa', phone: '+48 507 152 065', email: 'packmedia@packmedia.pl', website: 'https://packmedia.pl', types: ['digital', 'labels'], description: 'Druk etykiet samoprzylepnych na roli, etykiety cyfrowe, naklejki reklamowe' },
   // https://panton.pl/
@@ -256,8 +362,18 @@ export const PRINTERS: Printer[] = [
   { name: 'WawaDruk', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Przasnyska 11 lok. U1B, 01-756 Warszawa', phone: '+48 22 639 30 42', email: 'sklep@wawadruk.pl', website: 'https://www.wawadruk.pl', types: ['offset', 'digital', 'online'], description: 'Zakład poligraficzny i drukarnia online: ulotki, wizytówki, plakaty, zaproszenia, dyplomy' },
   // https://xerografia.pl/
   { name: 'Xerografia', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Młoda 13, 04-975 Warszawa', phone: '+48 22 470 39 95', email: 'xerografia@xerografia.pl', website: 'https://xerografia.pl', types: ['offset', 'digital', 'large', 'books', 'labels', 'online'], description: 'Druk cyfrowy, offsetowy i wielkoformatowy: wizytówki, ulotki, banery, plakaty, naklejki' },
+  // https://izebra.pl/
+  { name: 'iZebra', city: 'Warszawa', voivodeship: 'mazowieckie', address: 'ul. Działdowska 3, 01-184 Warszawa', phone: '+48 663 244 441', email: 'projekty@i-zebra.pl', website: 'https://izebra.pl', types: ['digital', 'large', 'online'], description: 'Drukarnia online: wizytówki, ulotki, druk wielkoformatowy' },
+  // https://vilpol.pl/
+  { name: 'Vilpol', city: 'Wilków Polski', voivodeship: 'mazowieckie', address: 'Wilków Polski 74, 05-155 Leoncin', phone: '+48 600 297 297', email: 'vilpol@vilpol.pl', website: 'https://vilpol.pl', types: ['books', 'packaging'], description: 'Opakowania premium typu rigid box, akcydensy, systemy POS, druk dla wydawnictw' },
+  // https://arway.waw.pl/
+  { name: 'Arway', city: 'Wołomin', voivodeship: 'mazowieckie', address: 'ul. Kmicica 42, 05-200 Wołomin', phone: '+48 602 576 109', email: 'arway@arway.waw.pl', website: 'https://arway.waw.pl', types: ['offset', 'large', 'books'], description: 'Druk ulotek, plakatów, wizytówek, książek i banerów, tablice reklamowe' },
+  // https://casparus.pl/
+  { name: 'Casparus', city: 'Ząbki', voivodeship: 'mazowieckie', address: 'ul. Orla 8/74, 05-091 Ząbki', phone: '+48 22 119 98 00', email: 'biuro@casparus.pl', website: 'https://casparus.pl', types: ['digital', 'large'], description: 'Druk cyfrowy, ksero, wizytówki, ulotki, pieczątki, wydruki solwentowe' },
   // https://siemieniak.pl/
   { name: 'Drukarnia Siemieniak', city: 'Ząbki', voivodeship: 'mazowieckie', address: null, phone: '+48 22 781 51 02', email: 'biuro@siemieniak.pl', website: 'https://siemieniak.pl', types: ['offset', 'digital', 'books', 'packaging', 'labels'], description: 'Druk offsetowy i cyfrowy: książki, druki reklamowe, ulotki, foldery' },
+  // https://pudmax.pl/
+  { name: 'Pudmax', city: 'Łazy', voivodeship: 'mazowieckie', address: 'al. Krakowska 184C, 05-552 Łazy', phone: '+48 727 777 724', email: 'kontakt@pudmax.pl', website: 'https://pudmax.pl', types: ['packaging', 'labels'], description: 'Produkcja opakowań kartonowych i tekturowych oraz etykiet' },
   // https://www.drukarnia-suchecki.pl/
   { name: 'Drukarnia Suchecki', city: 'Łomianki', voivodeship: 'mazowieckie', address: 'ul. Tadeusza Kościuszki 5, 05-092 Łomianki', phone: '+48 22 751 10 46', email: 'info@drukarnia-suchecki.pl', website: 'https://www.drukarnia-suchecki.pl', types: ['offset', 'digital', 'packaging', 'labels', 'online'], description: 'Druk offsetowy i cyfrowy: ulotki, wizytówki, kalendarze, katalogi, opakowania, hologramy' },
   // https://www.drukarnia-banerow.pl/
@@ -282,6 +398,8 @@ export const PRINTERS: Printer[] = [
   { name: 'Copy Druk', city: 'Kraków', voivodeship: 'małopolskie', address: 'ul. św. Filipa 8/1, 31-150 Kraków', phone: '+48 602 135 726', email: 'biuro@poligrafia.krakow.pl', website: 'https://poligrafia.krakow.pl', types: ['offset', 'digital', 'large', 'books'], description: 'Druk offsetowy, cyfrowy i wielkoformatowy, niskonakładowy druk książek, pieczątki' },
   // https://www.copyshop.krakow.pl/
   { name: 'Copyshop', city: 'Kraków', voivodeship: 'małopolskie', address: 'ul. Przemysłowa 12, 30-701 Kraków', phone: '+48 12 257 68 77', email: 'biuro@copyshop.krakow.pl', website: 'https://www.copyshop.krakow.pl', types: ['offset', 'digital', 'large', 'labels', 'online'], description: 'Druk cyfrowy arkuszowy i wielkoformatowy, etykiety, naklejki; małe i duże nakłady' },
+  // https://www.studiodobryprojekt.pl/
+  { name: 'Dobry Projekt', city: 'Kraków', voivodeship: 'małopolskie', address: 'ul. Aleksandry 20, 30-837 Kraków', phone: '+48 692 908 027', email: 'biuro@druk-projekt.pl', website: 'https://www.studiodobryprojekt.pl', types: ['large', 'labels', 'online'], description: 'Projekty graficzne i druk reklamowy online: wizytówki, ulotki, banery' },
   // https://anczyca.pl/
   { name: 'Drukarnia Anczyca', city: 'Kraków', voivodeship: 'małopolskie', address: 'ul. Nad Drwiną 10, 30-741 Kraków', phone: '+48 517 052 934', email: 'dw@drukarnia-anczyca.com.pl', website: 'https://anczyca.pl', types: ['offset', 'digital', 'books'], description: 'Druk offsetowy i cyfrowy: książki i akcydensy' },
   // https://drukarniabeltrani.pl/
@@ -324,6 +442,8 @@ export const PRINTERS: Printer[] = [
   { name: 'PSP Studio', city: 'Kraków', voivodeship: 'małopolskie', address: 'ul. Fiołkowa 7, 31-457 Kraków', phone: '+48 725 552 577', email: 'pspstudioreklamy@gmail.com', website: 'https://pspstudio.pl', types: ['offset', 'digital', 'large'], description: 'Poligrafia i reklama: druk cyfrowy i wielkoformatowy, banery, tablice, naklejki' },
   // https://ptprint.pl/
   { name: 'Ptprint', city: 'Kraków', voivodeship: 'małopolskie', address: 'ul. Karmelicka 21, 31-131 Kraków', phone: '+48 513 170 370', email: 'druk@ptprint.pl', website: 'https://ptprint.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, ksero, skanowanie, druk i oprawa prac' },
+  // https://ulotki.pl/
+  { name: 'Ulotki.pl', city: 'Kraków', voivodeship: 'małopolskie', address: 'ul. Biskupińska 21, 30-732 Kraków', phone: '+48 12 415 15 16', email: 'bok@ulotki.pl', website: 'https://ulotki.pl', types: ['online'], description: 'Drukarnia internetowa: ulotki i druki reklamowe, druk ekspresowy w 24h' },
   // https://efmedia.pl/
   { name: 'eFmedia', city: 'Kęty', voivodeship: 'małopolskie', address: 'ul. Krakowska 96a, 32-650 Kęty', phone: '+48 510 815 291', email: 'biuro@efmedia.pl', website: 'https://efmedia.pl', types: ['large'], description: 'Wizytówki, ulotki, plakaty, teczki, banery, katalogi, kalendarze' },
   // https://www.dkh.com.pl/kontakt
@@ -348,6 +468,8 @@ export const PRINTERS: Printer[] = [
   { name: 'Express Media', city: 'Oświęcim', voivodeship: 'małopolskie', address: 'ul. Generała Jarosława Dąbrowskiego 11a/1, 32-600 Oświęcim', phone: '+48 608 454 071', email: 'biuro@express.org.pl', website: 'https://express.org.pl', types: ['offset', 'large', 'online'], description: 'Ulotki, wizytówki, banery, szyldy, gadżety i odzież z logo; sklep internetowy' },
   // https://m8drukarnia.pl/
   { name: 'Drukarnia M8', city: 'Podłęże', voivodeship: 'małopolskie', address: 'Podłęże 83, 32-003 Podłęże', phone: '+48 12 421 03 35', email: 'biuro@m8drukarnia.pl', website: 'https://m8drukarnia.pl', types: ['offset', 'books', 'packaging'], description: 'Druk offsetowy, m.in. opakowania i książki' },
+  // https://opax.pl/
+  { name: 'OPAX', city: 'Przytkowice', voivodeship: 'małopolskie', address: 'Przytkowice 648, 34-141 Przytkowice', phone: null, email: 'opax@opax.pl', website: 'https://opax.pl', types: ['offset', 'packaging'], description: 'Produkcja opakowań z tektury litej i falistej, poligrafia reklamowa' },
   // https://graffitiart.pl/
   { name: 'Graffiti Art', city: 'Tarnowiec', voivodeship: 'małopolskie', address: 'Zawada 128c, 33-112 Tarnowiec', phone: '+48 792 198 118', email: 'kontakt@graffitiart.pl', website: 'https://graffitiart.pl', types: ['digital', 'large', 'online'], description: 'Drukarnia online: ulotki, wizytówki, plakaty, banery reklamowe, druk cyfrowy' },
   // https://redruk.pl/
@@ -362,8 +484,24 @@ export const PRINTERS: Printer[] = [
   { name: 'Centrum Druku GRAF', city: 'Węgrzce', voivodeship: 'małopolskie', address: 'ul. Zapole 4, 32-086 Węgrzce', phone: '+48 12 285 74 99', email: 'biuro@cdgraf.pl', website: 'https://cdgraf.pl', types: ['offset', 'books'], description: 'Druk offsetowy: książki, albumy, czasopisma, katalogi, broszury, kalendarze' },
   // https://euroart.pl/
   { name: 'Euro-Art', city: 'Węgrzce', voivodeship: 'małopolskie', address: 'ul. Warszawska 7a, 32-086 Węgrzce', phone: '+48 600 981 905', email: 'biuro@euroart.pl', website: 'https://euroart.pl', types: ['large'], description: 'Druk wielkoformatowy, oznakowanie firm, reklama na samochodach, montaż reklam' },
+  // https://gaba.net.pl/
+  { name: 'GABA Reklama', city: 'Brzeg', voivodeship: 'opolskie', address: 'ul. Jana Pawła II 2, 49-300 Brzeg', phone: '+48 509 629 611', email: 'gaba.reklama@gmail.com', website: 'https://gaba.net.pl', types: ['digital', 'large'], description: 'Wydruki cyfrowe i wielkoformatowe, gadżety i odzież reklamowa' },
+  // https://archiq.com.pl/
+  { name: 'Archiq', city: 'Kluczbork', voivodeship: 'opolskie', address: 'ul. Piłsudskiego 4a, 46-200 Kluczbork', phone: '+48 606 437 913', email: 'kontakt@archiq.com.pl', website: 'https://archiq.com.pl', types: ['large'], description: 'Druk fotograficzny i wielkoformatowy, banery, projektowanie graficzne' },
+  // https://e-fotodruk.pl/
+  { name: 'Drukarnia Fotodruk', city: 'Krapkowice', voivodeship: 'opolskie', address: 'ul. Opolska 79A, 47-300 Krapkowice', phone: '+48 77 446 76 60', email: 'drukarnia@e-fotodruk.pl', website: 'https://e-fotodruk.pl', types: ['offset', 'large', 'online'], description: 'Druk wielkoformatowy: banery, szyldy, fototapety, oklejanie samochodów' },
+  // https://sady.net.pl/
+  { name: 'Drukarnia Sady', city: 'Krapkowice', voivodeship: 'opolskie', address: 'os. Sady 2, 47-303 Krapkowice', phone: '+48 77 466 70 24', email: 'drukarnia@sady.net.pl', website: 'https://sady.net.pl', types: ['large'], description: 'Usługi poligraficzne, oklejanie samochodów firmowych' },
   // https://www.grafdruk.pl/
   { name: 'GrafDruk', city: 'Kędzierzyn-Koźle', voivodeship: 'opolskie', address: 'ul. Tuwima 23, 47-225 Kędzierzyn-Koźle', phone: '+48 77 488 67 52', email: 'info@grafdruk.pl', website: 'https://www.grafdruk.pl', types: ['offset', 'digital'], description: 'Druk offsetowy, sitowy, UV i cyfrowy, grafika reklamowa' },
+  // https://mirlo.pl/
+  { name: 'MIRLO', city: 'Namysłów', voivodeship: 'opolskie', address: 'Rychnów 47 C, 46-100 Namysłów', phone: '+48 600 680 082', email: 'mirlo@mirlo.pl', website: 'https://mirlo.pl', types: ['large'], description: 'Druk wielkoformatowy, nadruki na koszulkach, grawer laserowy, haft, naklejki' },
+  // https://sol-druk.pl/
+  { name: 'Sol-Druk', city: 'Namysłów', voivodeship: 'opolskie', address: 'ul. 1 Maja 12, 46-112 Namysłów', phone: '+48 509 296 915', email: null, website: 'https://sol-druk.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy i cyfrowy: ulotki, plakaty, wizytówki, banery' },
+  // https://awa.nysa.pl/
+  { name: 'AWA', city: 'Nysa', voivodeship: 'opolskie', address: 'ul. Wrocławska 15, 48-300 Nysa', phone: '+48 77 433 68 11', email: 'awanysa@onet.pl', website: 'https://awa.nysa.pl', types: ['large'], description: 'Druk wielkoformatowy, wizytówki, pieczątki, banery, plakaty, ulotki, szyldy' },
+  // https://apak.com.pl/
+  { name: 'APAK', city: 'Opole', voivodeship: 'opolskie', address: 'ul. Niemodlińska 81, 45-864 Opole', phone: null, email: 'firma@apak.com.pl', website: 'https://apak.com.pl', types: ['labels'], description: 'Etykiety samoprzylepne i rolki kasowe z nadrukiem, folie termotransferowe' },
   // https://eurocent.opole.pl/
   { name: 'Eurocent', city: 'Opole', voivodeship: 'opolskie', address: 'ul. Luboszycka 34, 45-215 Opole', phone: '+48 77 441 07 77', email: 'biuro@eurocent.opole.pl', website: 'https://eurocent.opole.pl', types: ['offset', 'digital', 'large'], description: 'Drukarnia i agencja reklamowa: materiały reklamowe, druk wielkoformatowy' },
   // https://lrps.pl/
@@ -374,6 +512,8 @@ export const PRINTERS: Printer[] = [
   { name: 'WidePrint', city: 'Opole', voivodeship: 'opolskie', address: 'ul. Borysławska 2, 45-316 Opole', phone: '+48 77 541 84 45', email: 'biuro@wideprint.pl', website: 'https://www.wideprint.pl', types: ['offset', 'digital', 'large'], description: 'Druk wielkoformatowy, offsetowy i cyfrowy: banery, siatki, folie, ulotki, katalogi' },
   // https://drukprudnik.pl/
   { name: 'drukprudnik.pl', city: 'Prudnik', voivodeship: 'opolskie', address: 'ul. Słowicza 2a, 48-200 Prudnik', phone: '+48 77 543 25 55', email: 'zamowienia@drukprudnik.pl', website: 'https://drukprudnik.pl', types: ['offset', 'digital', 'large', 'packaging', 'labels'], description: 'Etykiety, materiały reklamowe i wydruki wielkoformatowe dla firm' },
+  // https://drukarnia29.pl/
+  { name: 'Drukarnia29', city: 'Strzelce Opolskie', voivodeship: 'opolskie', address: null, phone: '+48 720 029 029', email: 'biuro@drukarnia29.pl', website: 'https://drukarnia29.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy' },
   // https://www.drukarnia-triada.pl/
   { name: 'Drukarnia Triada', city: 'Boguchwała', voivodeship: 'podkarpackie', address: 'ul. Kolejowa 15, 36-040 Boguchwała', phone: '+48 604 469 611', email: null, website: 'https://www.drukarnia-triada.pl', types: ['offset', 'digital', 'labels'], description: 'Druk offsetowy i cyfrowy: etykiety, katalogi, gazetki, kalendarze, wizytówki, ulotki' },
   // https://drukarnia.geokart.com.pl/kontakt/
@@ -410,6 +550,8 @@ export const PRINTERS: Printer[] = [
   { name: 'Białostockie Zakłady Graficzne (BZGraf)', city: 'Białystok', voivodeship: 'podlaskie', address: 'Aleja 1000-lecia Państwa Polskiego 2, 15-111 Białystok', phone: '+48 85 675 29 06', email: 'dyrekcja@bzgraf.pl', website: 'https://www.bzgraf.pl', types: ['offset', 'books'], description: 'Druk offsetowy i oprawa książek: oprawa twarda, miękka i zintegrowana' },
   // https://interdruk.pl/kontakt
   { name: 'Inter Druk', city: 'Białystok', voivodeship: 'podlaskie', address: 'ul. Dolistowska 5, 15-197 Białystok', phone: '+48 85 676 99 40', email: null, website: 'https://interdruk.pl', types: ['offset', 'digital', 'large', 'packaging'], description: 'Druk offsetowy opakowań: kosmetyczne, spożywcze, farmaceutyczne; displaye i standy' },
+  // https://reklama.grajewo.net.pl/sklep/
+  { name: 'KK Design', city: 'Grajewo', voivodeship: 'podlaskie', address: 'ul. Kilińskiego 12, 19-200 Grajewo', phone: '+48 723 971 312', email: null, website: 'https://reklama.grajewo.net.pl', types: ['large', 'online'], description: 'Banery, plakaty, roll-upy, naklejki, nadruki DTF i haft na odzieży, ksero A0' },
   // https://twoj-druk.pl/
   { name: 'Twój Druk', city: 'Kleosin', voivodeship: 'podlaskie', address: 'ul. Tuwima 11, 16-001 Kleosin', phone: null, email: 'biuro@twoj-druk.pl', website: 'https://twoj-druk.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy, offsetowy i wielkoformatowy, kalendarze, koszulki, oklejanie aut' },
   // https://rdcs.pl/
@@ -462,6 +604,12 @@ export const PRINTERS: Printer[] = [
   { name: 'Trójwizja', city: 'Gdynia', voivodeship: 'pomorskie', address: 'ul. Cyprysowa 1A, 81-521 Gdynia', phone: '+48 533 338 007', email: 'biuro@trojwizja.pl', website: 'https://trojwizja.pl', types: ['large', 'labels', 'online'], description: 'Drukarnia online i studio graficzne: banery, foldery, broszury, naklejki, gadżety' },
   // https://www.xpoint.com.pl/
   { name: 'XPoint', city: 'Gdynia', voivodeship: 'pomorskie', address: 'ul. Żwirki i Wigury 8b/1, 81-393 Gdynia', phone: '+48 58 661 15 22', email: 'drukarnia@xpoint.com.pl', website: 'https://www.xpoint.com.pl', types: ['digital', 'large'], description: 'Druk cyfrowy, wydruki wielkoformatowe, kopiowanie, skanowanie i oprawa dokumentów' },
+  // https://www.multi-druk.pl/
+  { name: 'Multi-Druk', city: 'Kartoszyno', voivodeship: 'pomorskie', address: 'ul. Przemysłowa 7, Kartoszyno, 84-110 Krokowa', phone: '+48 58 774 10 92', email: 'info@multi-druk.pl', website: 'https://www.multi-druk.pl', types: ['offset', 'packaging'], description: 'Produkcja opakowań kartonowych z nadrukiem, kalendarze, ulotki, materiały poligraficzne' },
+  // https://www.bernardinum.com.pl/
+  { name: 'Bernardinum', city: 'Pelplin', voivodeship: 'pomorskie', address: 'ul. Bpa Dominika 11, 83-130 Pelplin', phone: '+48 58 536 17 57', email: 'drukarnia@bernardinum.com.pl', website: 'https://www.bernardinum.com.pl', types: ['books'], description: 'Wydawnictwo z drukarnią: druk książek i czasopism' },
+  // https://gamar-kartony.pl/
+  { name: 'Gamar', city: 'Pelplin', voivodeship: 'pomorskie', address: 'ul. Świerkowa 13, 83-130 Pelplin', phone: '+48 58 536 15 89', email: 'biuro@gamar-kartony.pl', website: 'https://gamar-kartony.pl', types: ['packaging'], description: 'Produkcja kartonów i opakowań tekturowych, także z nadrukiem' },
   // https://sunny.gda.pl/
   { name: 'Sunny', city: 'Pogórze', voivodeship: 'pomorskie', address: 'ul. Wiejska 23, 81-198 Pogórze', phone: '+48 504 966 345', email: 'biuro@sunny.gda.pl', website: 'https://sunny.gda.pl', types: ['digital', 'large'], description: 'Wydruki wielkoformatowe, banery, reklama zewnętrzna, projekty graficzne' },
   // https://b3project.com/
@@ -488,22 +636,38 @@ export const PRINTERS: Printer[] = [
   { name: 'Romipres', city: 'Słupsk', voivodeship: 'pomorskie', address: 'ul. Koszalińska 5i, 76-200 Słupsk', phone: '+48 59 845 69 33', email: 'biuro@romipres.pl', website: 'https://romipres.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy, cyfrowy i wielkoformatowy, pieczątki, projekty' },
   // https://szeroko.pl/
   { name: 'Szeroko.pl', city: 'Wejherowo', voivodeship: 'pomorskie', address: 'ul. Przemysłowa 17C, 84-200 Wejherowo', phone: '+48 668 407 640', email: 'info@szeroko.pl', website: 'https://szeroko.pl', types: ['large', 'packaging'], description: 'Agencja reklamowa z drukarnią: druk wielkoformatowy, kalendarze, reklama zewnętrzna' },
+  // https://gloprint.pl/
+  { name: 'GloPrint', city: 'Bielice', voivodeship: 'warmińsko-mazurskie', address: 'Bielice 21, 13-330 Krotoszyny', phone: '+48 691 688 894', email: 'kontakt@gloprint.pl', website: 'https://gloprint.pl', types: ['digital', 'large'], description: 'Druk ulotek, zaproszeń, dyplomów, kartek świątecznych, papieru firmowego i plakatów' },
+  // https://drukarnia.elk.pl/
+  { name: 'Goodidea Print', city: 'Ełk', voivodeship: 'warmińsko-mazurskie', address: 'ul. Wojska Polskiego 70/U3, 19-300 Ełk', phone: '+48 507 327 607', email: 'biuro@goodidea.im', website: 'https://drukarnia.elk.pl', types: ['large', 'labels', 'online'], description: 'Druk reklamowy: wizytówki, ulotki, plakaty, banery, roll-upy, naklejki' },
   // https://eristo.pl/
   { name: 'Eristo', city: 'Gronowo Górne', voivodeship: 'warmińsko-mazurskie', address: 'ul. Agatowa 5, 82-310 Gronowo Górne', phone: '+48 55 237 90 00', email: 'biuro@eristo.pl', website: 'https://eristo.pl', types: ['large'], description: 'Pracownia reklam: druk wielkoformatowy, szyldy, neony, oklejanie pojazdów' },
+  // https://www.bib.olsztyn.pl/
+  { name: 'BiB', city: 'Olsztyn', voivodeship: 'warmińsko-mazurskie', address: 'ul. Zakole 17, 10-699 Olsztyn', phone: '+48 696 653 007', email: 'biuro@bib.com.pl', website: 'https://www.bib.olsztyn.pl', types: ['large'], description: 'Wizytówki, pieczątki, banery i reklamy' },
   // https://drukarniacyfrowa.olsztyn.pl/
   { name: 'Drukarnia Cyfrowa Olsztyn', city: 'Olsztyn', voivodeship: 'warmińsko-mazurskie', address: 'ul. Warszawska 105, 10-701 Olsztyn', phone: '+48 89 535 43 54', email: 'druk@drukarniacyfrowa.olsztyn.pl', website: 'https://drukarniacyfrowa.olsztyn.pl', types: ['digital'], description: 'Drukarnia cyfrowa, usługi poligraficzne' },
   // https://gutgraf.pl/kontakt/
   { name: 'Drukarnia Gutgraf', city: 'Olsztyn', voivodeship: 'warmińsko-mazurskie', address: 'ul. Bałtycka 131, 10-176 Olsztyn', phone: '+48 89 523 81 01', email: 'gutgraf@gutgraf.pl', website: 'https://gutgraf.pl', types: ['offset', 'digital', 'books'], description: 'Druk offsetowy i cyfrowy, druk i oprawa książek, foldery, katalogi, ulotki' },
   // https://drukarniajn.pl/
   { name: 'Drukarnia Niestępscy', city: 'Olsztyn', voivodeship: 'warmińsko-mazurskie', address: 'ul. Poprzeczna 13B, 10-282 Olsztyn', phone: '+48 606 259 260', email: 'drukarniajn@drukarniajn.pl', website: 'https://drukarniajn.pl', types: ['offset', 'digital', 'large'], description: 'Usługi poligraficzne: druk offsetowy i cyfrowy, wizytówki, ulotki' },
+  // https://www.drukowanieulotek.pl/
+  { name: 'DrukowanieUlotek.pl', city: 'Olsztyn', voivodeship: 'warmińsko-mazurskie', address: 'ul. Sokola 6c, 11-041 Olsztyn', phone: '+48 733 854 180', email: 'info@drukowanieulotek.pl', website: 'https://www.drukowanieulotek.pl', types: ['offset', 'digital', 'large', 'packaging', 'online'], description: 'Drukarnia internetowa: katalogi, ulotki, plakaty, wizytówki, opakowania' },
   // https://druk.olsztyn.pl/
   { name: 'Introdruk', city: 'Olsztyn', voivodeship: 'warmińsko-mazurskie', address: 'ul. Żniwna 53, 10-810 Olsztyn', phone: '+48 89 527 17 29', email: 'intro@druk.olsztyn.pl', website: 'https://druk.olsztyn.pl', types: ['offset', 'digital', 'labels'], description: 'Druk offsetowy i cyfrowy, introligatornia: wizytówki, ulotki, teczki, druki, etykiety' },
+  // https://drukarniamastergraf.pl/
+  { name: 'Mastergraf', city: 'Olsztyn', voivodeship: 'warmińsko-mazurskie', address: 'ul. Edwarda Mroza 13 lok. G, 10-692 Olsztyn', phone: '+48 89 541 21 59', email: 'mastergraf.olsztyn@wp.pl', website: 'https://drukarniamastergraf.pl', types: ['digital', 'large'], description: 'Druk cyfrowy, ksero, wizytówki, ulotki, plakaty, banery, oprawa prac' },
   // https://www.ozgraf.com.pl/kontakt/
   { name: 'OZGraf Olsztyńskie Zakłady Graficzne', city: 'Olsztyn', voivodeship: 'warmińsko-mazurskie', address: 'ul. Towarowa 2, 10-417 Olsztyn', phone: '+48 89 533 43 80', email: 'ozgraf@ozgraf.com.pl', website: 'https://www.ozgraf.com.pl', types: ['offset', 'books'], description: 'Druk offsetowy i oprawa książek: twarda, zintegrowana, miękka i zeszytowa' },
+  // https://drukarniaostroda.pl/
+  { name: 'Drukarnia Ostróda', city: 'Ostróda', voivodeship: 'warmińsko-mazurskie', address: 'ul. Piastowska 4/85, 14-100 Ostróda', phone: '+48 730 061 813', email: 'kontakt@drukarniaostroda.pl', website: 'https://drukarniaostroda.pl', types: ['large', 'labels', 'online'], description: 'Naklejki, etykiety, banery, plakaty, wizytówki, ulotki, druk wielkoformatowy' },
   // https://sprecograf.pl/kontakt/
   { name: 'Drukarnia Spręcograf', city: 'Spręcowo', voivodeship: 'warmińsko-mazurskie', address: 'Spręcowo 17 A, 11-001 Dywity', phone: '+48 89 512 00 92', email: 'druk@sprecograf.pl', website: 'https://sprecograf.pl', types: ['offset', 'digital', 'books', 'packaging'], description: 'Druk offsetowy i cyfrowy: książki, kalendarze, opakowania, ulotki, katalogi' },
+  // https://www.drukarniaonline.pl/
+  { name: 'DrukarniaOnline.pl', city: 'Węgorzewo', voivodeship: 'warmińsko-mazurskie', address: 'ul. Krzywa 2, 11-600 Węgorzewo', phone: '+48 87 427 00 33', email: 'bok@drukarniaonline.pl', website: 'https://www.drukarniaonline.pl', types: ['offset', 'digital', 'large', 'online'], description: 'Drukarnia internetowa: wizytówki, ulotki, kalendarze, foldery, plakaty, banery' },
   // https://www.maag24.pl/
   { name: 'MAAG24.pl', city: 'Biskupice', voivodeship: 'wielkopolskie', address: 'ul. Pyłkowa 2, 62-007 Biskupice', phone: '+48 789 100 009', email: 'drukarnia@maag24.pl', website: 'https://www.maag24.pl', types: ['large', 'labels', 'online'], description: 'Drukarnia internetowa: naklejki, etykiety, wizytówki, plakaty, druk wielkoformatowy' },
+  // https://netbox.group/
+  { name: 'Netbox', city: 'Czachorowo', voivodeship: 'wielkopolskie', address: 'Czachorowo 54, 63-800 Gostyń', phone: '+48 65 575 81 00', email: 'kontakt@netbox.com.pl', website: 'https://netbox.group', types: ['offset', 'packaging'], description: 'Produkcja opakowań z tektury litej i kaszerowanej z nadrukiem offsetowym' },
   // https://drukujsam.pl/
   { name: 'DrukujSam', city: 'Czarnków', voivodeship: 'wielkopolskie', address: 'Grzępy 50, 64-700 Czarnków', phone: '+48 61 610 30 31', email: null, website: 'https://drukujsam.pl', types: ['offset', 'digital', 'large', 'books', 'packaging', 'online'], description: 'Drukarnia internetowa: druk offsetowy, cyfrowy i reklamowy' },
   // https://www.copypoint.pl/
@@ -586,12 +750,16 @@ export const PRINTERS: Printer[] = [
   { name: 'Grupa Galeris', city: 'Śrem', voivodeship: 'wielkopolskie', address: 'ul. Wojska Polskiego 5/1, 63-100 Śrem', phone: '+48 515 419 615', email: 'biuro@galeris.pl', website: 'https://galeris.pl', types: ['large', 'labels'], description: 'Wydruki wielkoformatowe, banery, ulotki, wizytówki, pieczątki, gadżety reklamowe' },
   // https://poligrafia24.com.pl/
   { name: 'S&S Poligrafia', city: 'Śrem', voivodeship: 'wielkopolskie', address: 'ul. Sikorskiego 39, 63-100 Śrem', phone: '+48 506 034 529', email: 'biuro@poligrafia24.com.pl', website: 'https://poligrafia24.com.pl', types: ['offset', 'digital'], description: 'Drukarnia i introligatornia: druk offsetowy i cyfrowy, usługi introligatorskie' },
+  // https://abedik.com.pl/
+  { name: 'Abedik', city: 'Żerniki', voivodeship: 'wielkopolskie', address: 'ul. Gutenberga 5, 62-023 Żerniki', phone: '+48 61 624 61 00', email: 'zapytania@abedik.com.pl', website: 'https://abedik.com.pl', types: ['offset', 'digital', 'books'], description: 'Druk offsetowy i cyfrowy książek w oprawie miękkiej i twardej' },
   // https://drukarniabsprint.pl/
   { name: 'B&S Print', city: 'Goleniów', voivodeship: 'zachodniopomorskie', address: 'Żdżary 16A, 72-100 Goleniów', phone: '+48 91 407 31 65', email: 'biuro@drukarniabsprint.pl', website: 'https://drukarniabsprint.pl', types: ['offset', 'digital', 'large', 'labels'], description: 'Druk cyfrowy i offsetowy: wizytówki, ulotki, katalogi, teczki, notesy, etykiety' },
   // https://praxisprint.eu/
   { name: 'PraxisPrint', city: 'Goleniów', voivodeship: 'zachodniopomorskie', address: 'ul. Prosta 31, Łozienica, 72-100 Goleniów', phone: null, email: 'biuro@praxisprint.eu', website: 'https://praxisprint.eu', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy, cyfrowy i wielkoformatowy, różne techniki nadruku' },
   // https://drukarnia-koszalin.pl/
   { name: 'Drukarnia A-Plus', city: 'Koszalin', voivodeship: 'zachodniopomorskie', address: 'ul. Barlickiego 23B, 75-077 Koszalin', phone: '+48 94 716 44 56', email: 'biuro@drukarnia-koszalin.pl', website: 'https://drukarnia-koszalin.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy, offsetowy i wielkoformatowy, reklama zewnętrzna, systemy wystawiennicze' },
+  // https://drukarnia-opakowania.pl/
+  { name: 'Minipak', city: 'Stargard', voivodeship: 'zachodniopomorskie', address: 'ul. Różana 2A, 73-110 Stargard', phone: '+48 698 920 920', email: 'biuro@drukarnia-opakowania.pl', website: 'https://drukarnia-opakowania.pl', types: ['packaging'], description: 'Opakowania kartonowe z nadrukiem dla farmacji, suplementów i kosmetyków' },
   // https://booksfactory.pl/kontakt
   { name: 'Books Factory', city: 'Szczecin', voivodeship: 'zachodniopomorskie', address: 'ul. Cukrowa 22, 71-004 Szczecin', phone: '+48 91 886 22 60', email: 'info@booksfactory.pl', website: 'https://booksfactory.pl', types: ['digital', 'books', 'online'], description: 'Drukarnia cyfrowa online: druk książek' },
   // https://www.cooldesigner.pl/
@@ -628,14 +796,20 @@ export const PRINTERS: Printer[] = [
   { name: 'Color Copy', city: 'Świnoujście', voivodeship: 'zachodniopomorskie', address: 'ul. Jana Matejki 34, 72-610 Świnoujście', phone: '+48 784 912 032', email: 'colorcopy@colorcopy.pl', website: 'https://colorcopy.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, ksero, wydruki CAD, usługi biurowe' },
   // https://maagdruk.com.pl/
   { name: 'Drukarnia Maagdruk', city: 'Świnoujście', voivodeship: 'zachodniopomorskie', address: 'ul. Bohaterów Września 49, 72-600 Świnoujście', phone: '+48 91 321 44 66', email: 'drukarnia@maagdruk.com.pl', website: 'https://maagdruk.com.pl', types: ['offset', 'digital', 'books'], description: 'Druk offsetowy i cyfrowy: ulotki, broszury, plakaty, książki, pieczątki, introligatornia' },
+  // https://www.colorovo.com/
+  { name: 'Colorovo', city: 'Aleksandrów Łódzki', voivodeship: 'łódzkie', address: 'ul. Wojska Polskiego 33, 95-070 Aleksandrów Łódzki', phone: '+48 690 906 042', email: null, website: 'https://www.colorovo.com', types: ['offset'], description: 'Sitodruk farbami rozpuszczalnikowymi, akrylowymi i plastizolami' },
   // https://www.arpaprint.pl/
   { name: 'Arpaprint', city: 'Bełchatów', voivodeship: 'łódzkie', address: 'ul. Przemysłowa 4, 97-400 Bełchatów', phone: '+48 605 566 071', email: 'biuro@arpaprint.pl', website: 'https://www.arpaprint.pl', types: ['offset', 'digital', 'large', 'labels'], description: 'Etykiety samoprzylepne na rolce, druk cyfrowy, offsetowy i wielkoformatowy' },
   // https://megadrukarnia.pl/
   { name: 'Mega Drukarnia', city: 'Bełchatów', voivodeship: 'łódzkie', address: 'ul. Głuchowskiego 16, 97-400 Bełchatów', phone: '+48 504 441 517', email: 'biuro@megadrukarnia.pl', website: 'https://megadrukarnia.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy, offsetowy i wielkoformatowy: wizytówki, ulotki, katalogi, banery' },
+  // https://www.drukarnia.arplast.com.pl/
+  { name: 'Arplast', city: 'Pabianice', voivodeship: 'łódzkie', address: 'ul. Kresowa 7/9, 95-200 Pabianice', phone: '+48 42 227 02 24', email: 'arplast@arplast.com.pl', website: 'https://www.drukarnia.arplast.com.pl', types: ['packaging'], description: 'Druk opakowań foliowych: folie, torebki i laminaty z nadrukiem' },
   // https://cdsprint.pl/
   { name: 'CDSprint', city: 'Pabianice', voivodeship: 'łódzkie', address: 'ul. Konopnickiej 17, 95-200 Pabianice', phone: '+48 785 313 777', email: null, website: 'https://cdsprint.pl', types: ['large'], description: 'Druk wielkoformatowy: banery, roll-upy, plakaty, fototapety, oklejanie pojazdów i witryn' },
   // https://colorfield.pl/page/
   { name: 'Colorfield', city: 'Pabianice', voivodeship: 'łódzkie', address: 'ul. Partyzancka 180, 95-200 Pabianice', phone: null, email: 'biuro@colorfield.pl', website: 'https://colorfield.pl', types: ['large', 'online'], description: 'Druk wielkoformatowy: flagi reklamowe, windery, systemy wystawiennicze' },
+  // https://drukarnia17.pl/
+  { name: 'Drukarnia17', city: 'Pabianice', voivodeship: 'łódzkie', address: 'ul. Poprzeczna 17, 95-200 Pabianice', phone: '+48 570 005 370', email: 'info@drukarnia17.pl', website: 'https://drukarnia17.pl', types: ['digital'], description: 'Druk sublimacyjny na tkaninach, druk metrażowy i wykrojów' },
   // https://www.genesisart.pl/
   { name: 'Genesis Art', city: 'Pabianice', voivodeship: 'łódzkie', address: 'ul. Żwirki i Wigury 19a, 95-200 Pabianice', phone: '+48 690 907 237', email: 'info@genesisart.pl', website: 'https://www.genesisart.pl', types: ['offset', 'digital', 'large'], description: 'Druk wielkoformatowy, UV, cyfrowy, offsetowy, na PCV i tekstyliach' },
   // https://ardruk.pl/
@@ -648,8 +822,22 @@ export const PRINTERS: Printer[] = [
   { name: 'Drukarnia Graf', city: 'Sieradz', voivodeship: 'łódzkie', address: 'ul. Reymonta 61, 98-200 Sieradz', phone: '+48 43 822 36 93', email: 'zggraf@zggraf.pl', website: 'https://zggraf.pl', types: ['offset', 'digital', 'large', 'books'], description: 'Druki offsetowe i cyfrowe, poligrafia, introligatorstwo' },
   // https://www.mdruk-sieradz.pl/
   { name: 'M Druk', city: 'Sieradz', voivodeship: 'łódzkie', address: 'ul. Kwiatowa 21, 98-200 Sieradz', phone: '+48 602 556 327', email: null, website: 'https://www.mdruk-sieradz.pl', types: ['large'], description: 'Druk wielkoformatowy: banery, folie, naklejki, materiały promocyjne, odzież' },
+  // https://www.radruk.pl/
+  { name: 'Radruk', city: 'Stryków', voivodeship: 'łódzkie', address: 'ul. Piłsudskiego 44, 95-010 Stryków', phone: '+48 609 829 613', email: 'biuro@radruk.pl', website: 'https://www.radruk.pl', types: ['packaging'], description: 'Druk dużych nakładów: opakowania, materiały reklamowe, poligrafia biurowa' },
+  // https://druk24h.com/
+  { name: 'Druk24h', city: 'Tomaszów Mazowiecki', voivodeship: 'łódzkie', address: 'ul. Smugowa 6a, 97-200 Tomaszów Mazowiecki', phone: '+48 691 359 940', email: 'tomaszow@druk24h.com', website: 'https://druk24h.com', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy, offsetowy i wielkoformatowy, kopiowanie, prace wykończeniowe' },
+  // https://fleksograf.pl/
+  { name: 'Fleksograf', city: 'Tomaszów Mazowiecki', voivodeship: 'łódzkie', address: 'ul. Skłodowskiej 18A, 97-200 Tomaszów Mazowiecki', phone: '+48 44 724 74 21', email: 'kontakt@fleksograf.pl', website: 'https://fleksograf.pl', types: ['labels'], description: 'Druk fleksograficzny etykiet samoprzylepnych, taśmy i drukarki etykiet' },
+  // https://kumart.pl/
+  { name: 'KumArt', city: 'Tomaszów Mazowiecki', voivodeship: 'łódzkie', address: 'ul. Warszawska 123, 97-200 Tomaszów Mazowiecki', phone: '+48 44 723 75 55', email: 'biuro@kumart.pl', website: 'https://kumart.pl', types: ['large'], description: 'Druk wielkoformatowy: naklejki, banery, flagi, tablice, frezowanie CNC' },
   // https://www.wielkareklama.eu/
   { name: 'Wielka Reklama', city: 'Wieluń', voivodeship: 'łódzkie', address: 'ul. Popiełuszki 13, 98-300 Wieluń', phone: '+48 455 455 460', email: 'kontakt@wielkareklama.eu', website: 'https://www.wielkareklama.eu', types: ['digital', 'large', 'labels', 'online'], description: 'Druk wielkoformatowy, banery, kasetony LED, litery 3D, oznakowanie, materiały POS' },
+  // https://tresdruk.pl/
+  { name: 'Tresdruk', city: 'Zduńska Wola', voivodeship: 'łódzkie', address: 'ul. Dąbrowskiego 44, 98-200 Zduńska Wola', phone: '+48 43 823 37 78', email: 'biuro@tresdruk.pl', website: 'https://tresdruk.pl', types: ['offset', 'digital', 'packaging'], description: 'Druk offsetowy i cyfrowy, opakowania, druki akcydensowe' },
+  // https://www.devspace.pl/
+  { name: 'Drukarnia DevSpace', city: 'Zgierz', voivodeship: 'łódzkie', address: 'ul. Tadeusza Kościuszki 14, 95-100 Zgierz', phone: null, email: 'kontakt@devspace.pl', website: 'https://www.devspace.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy, cyfrowy i wielkoformatowy, usługi marketingowe' },
+  // https://www.niko.com.pl/
+  { name: 'NIKO', city: 'Zgierz', voivodeship: 'łódzkie', address: 'ul. Dygasińskiego 21, 95-100 Zgierz', phone: '+48 880 283 499', email: 'biuro@niko.com.pl', website: 'https://www.niko.com.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, poligrafia i materiały reklamowe' },
   // https://www.calytendruk.pl/
   { name: 'Cały Ten Druk', city: 'Łódź', voivodeship: 'łódzkie', address: 'ul. Piekarska 9, 91-314 Łódź', phone: '+48 601 815 657', email: 'handlowy@calytendruk.pl', website: 'https://www.calytendruk.pl', types: ['offset', 'packaging'], description: 'Torby papierowe z nadrukiem, opakowania i pudełka kartonowe' },
   // https://www.arsa.net.pl/kontakt.html
@@ -686,6 +874,8 @@ export const PRINTERS: Printer[] = [
   { name: 'S-KOM', city: 'Łódź', voivodeship: 'łódzkie', address: 'ul. Kolumny 621, 93-649 Łódź', phone: '+48 512 101 997', email: 'info@s-kom.pl', website: 'https://www.naklejki-lodz.pl', types: ['large'], description: 'Druk wielkoformatowy: banery, naklejki, folie samoprzylepne, fototapety, plakaty' },
   // https://studiokolor.net.pl/
   { name: 'Studio Kolor', city: 'Łódź', voivodeship: 'łódzkie', address: 'ul. Wróblewskiego 19A lok. 2, 93-578 Łódź', phone: '+48 42 682 60 52', email: 'biuro@studiokolor.net.pl', website: 'https://studiokolor.net.pl', types: ['digital', 'large'], description: 'Druk wielkoformatowy, wydruki, naklejki, projekty graficzne, identyfikacja wizualna' },
+  // https://tomtexpro.pl/
+  { name: 'Tomtex Pro', city: 'Łódź', voivodeship: 'łódzkie', address: 'al. Kościuszki 80/82, 90-437 Łódź', phone: '+48 691 722 434', email: 'biuro@tomtexpro.pl', website: 'https://tomtexpro.pl', types: ['offset', 'digital', 'labels'], description: 'Druk cyfrowy i offsetowy: etykiety samoprzylepne, ulotki, plakaty, kalendarze' },
   // https://wxmedia.pl/
   { name: 'WXMEDIA', city: 'Łódź', voivodeship: 'łódzkie', address: 'ul. Przybyszewskiego 176/178, 93-120 Łódź', phone: '+48 43 655 00 05', email: 'sprzedaz@wxmedia.pl', website: 'https://wxmedia.pl', types: ['offset', 'digital', 'large', 'packaging', 'labels'], description: 'Druk wielkoformatowy, UV, cyfrowy i offsetowy, grafiki przestrzenne, produkty reklamowe' },
   // https://lodzdrukarnia.pl/
@@ -698,6 +888,8 @@ export const PRINTERS: Printer[] = [
   { name: 'PS. Reklama', city: 'Bielsko-Biała', voivodeship: 'śląskie', address: 'ul. Katowicka 80, 43-346 Bielsko-Biała', phone: '+48 33 822 80 38', email: 'biuro@ps-reklama.pl', website: 'https://ps-reklama.pl', types: ['offset', 'digital', 'large', 'packaging', 'labels'], description: 'Druk offsetowy i cyfrowy, opakowania kartonowe, standy i reklama POS, etykiety' },
   // https://timwhite.pl/
   { name: 'Timwhite', city: 'Bielsko-Biała', voivodeship: 'śląskie', address: 'ul. Bazarowa 6, 43-300 Bielsko-Biała', phone: '+48 511 630 411', email: 'timwhite@timwhite.pl', website: 'https://timwhite.pl', types: ['offset', 'digital', 'packaging'], description: 'Druk cyfrowy i offsetowy: wizytówki, katalogi; odzież, długopisy i kubki z nadrukiem' },
+  // https://www.creativepack.pl/
+  { name: 'Creative Pack', city: 'Bieruń', voivodeship: 'śląskie', address: 'ul. Mleczna 45, 43-150 Bieruń', phone: '+48 608 849 926', email: 'biuro@creativepack.pl', website: 'https://www.creativepack.pl', types: ['packaging'], description: 'Produkcja opakowań kartonowych, w tym z nadrukiem' },
   // https://drukarnia-malina.pl/
   { name: 'Drukarnia Malina', city: 'Bieruń', voivodeship: 'śląskie', address: 'Rynek 5, 43-150 Bieruń', phone: '+48 608 620 203', email: 'kontakt@drukarnia-malina.pl', website: 'https://drukarnia-malina.pl', types: ['offset', 'large', 'online'], description: 'Drukarnia internetowa: wizytówki, materiały na targi i konferencje, reklama zewnętrzna' },
   // https://drukarniabytom.pl/
@@ -712,8 +904,20 @@ export const PRINTERS: Printer[] = [
   { name: 'Advert Druk', city: 'Chorzów', voivodeship: 'śląskie', address: null, phone: '+48 32 244 58 97', email: null, website: 'https://advertdruk.pl', types: ['offset', 'digital', 'large', 'books', 'labels'], description: 'Druk cyfrowy i offsetowy: ulotki, plakaty, naklejki, wizytówki, książki, teczki' },
   // https://cyfrowo.com.pl/
   { name: 'Cyfrowo.com.pl', city: 'Chorzów', voivodeship: 'śląskie', address: 'ul. Katowicka 182, 41-500 Chorzów', phone: '+48 733 182 182', email: 'biuro@cyfrowo.com.pl', website: 'https://cyfrowo.com.pl', types: ['digital', 'large', 'books', 'labels', 'online'], description: 'Druk cyfrowy: katalogi, broszury, książki, etykiety na rolce, hologramy' },
+  // https://drukarniakolumb.pl/
+  { name: 'Drukarnia Kolumb', city: 'Chorzów', voivodeship: 'śląskie', address: 'ul. Kaliny 7, 41-506 Chorzów', phone: '+48 32 352 17 00', email: 'on-line@drukarniakolumb.pl', website: 'https://drukarniakolumb.pl', types: ['offset', 'digital'], description: 'Druk offsetowy i cyfrowy: katalogi, foldery i materiały dla firm' },
   // https://owocowadrukarnia.pl/
   { name: 'Owocowa Drukarnia', city: 'Chorzów', voivodeship: 'śląskie', address: 'ul. Górnicza 8/4, 41-506 Chorzów', phone: '+48 535 353 095', email: 'biuro@owocowadrukarnia.pl', website: 'https://owocowadrukarnia.pl', types: ['large'], description: 'Pracownia reklamowa i drukarnia: projekty, materiały reklamowe i druk dla firm' },
+  // https://printbook.pl/
+  { name: 'Printbook.pl', city: 'Chorzów', voivodeship: 'śląskie', address: null, phone: null, email: 'biuro@printbook.pl', website: 'https://printbook.pl', types: ['offset', 'digital', 'books'], description: 'Druk i oprawa książek od 1 egzemplarza' },
+  // https://czksa.com.pl/
+  { name: 'Cieszyńskie Zakłady Kartoniarskie', city: 'Cieszyn', voivodeship: 'śląskie', address: 'ul. Frysztacka 23, 43-400 Cieszyn', phone: null, email: 'czk1@czksa.com.pl', website: 'https://czksa.com.pl', types: ['packaging'], description: 'Opakowania kartonowe dla branży farmaceutycznej, kosmetycznej i spożywczej' },
+  // https://arkadruk.pl/
+  { name: 'Drukarnia Wydawnictwa Arka', city: 'Cieszyn', voivodeship: 'śląskie', address: 'ul. Błogocka 28, 43-400 Cieszyn', phone: '+48 33 858 20 13', email: null, website: 'https://arkadruk.pl', types: ['offset', 'digital', 'books'], description: 'Druk offsetowy i cyfrowy, książki w oprawie miękkiej i twardej, introligatornia' },
+  // https://empatia.cieszyn.pl/
+  { name: 'Empatia Studio', city: 'Cieszyn', voivodeship: 'śląskie', address: 'ul. Majowa 10, 43-400 Cieszyn', phone: '+48 33 872 22 22', email: 'empatia@prezentacje.pl', website: 'https://empatia.cieszyn.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy i offsetowy: wizytówki, kalendarze, plakaty, zaproszenia' },
+  // https://offsetdrukimedia.pl/
+  { name: 'Offsetdruk i Media', city: 'Cieszyn', voivodeship: 'śląskie', address: 'ul. Frysztacka 48, 43-400 Cieszyn', phone: '+48 33 857 70 90', email: 'biuro@om5.pl', website: 'https://offsetdrukimedia.pl', types: ['offset', 'digital', 'books', 'packaging', 'labels'], description: 'Druk offsetowy i cyfrowy: książki, opakowania, etykiety, materiały reklamowe' },
   // https://www.czechodruk.pl/
   { name: 'Czechodruk', city: 'Czechowice-Dziedzice', voivodeship: 'śląskie', address: 'ul. Piłsudskiego 8, 43-502 Czechowice-Dziedzice', phone: '+48 503 151 616', email: 'info@czechodruk.pl', website: 'https://www.czechodruk.pl', types: ['offset', 'digital', 'large'], description: 'Banery, ulotki, wizytówki, kalendarze, kubki z nadrukiem, roll-upy, plakaty' },
   // https://taniadrukarnia.co/
@@ -728,10 +932,18 @@ export const PRINTERS: Printer[] = [
   { name: 'Ulotki Częstochowa', city: 'Częstochowa', voivodeship: 'śląskie', address: null, phone: '+48 34 343 02 11', email: 'ulotki@ulotki-czestochowa.pl', website: 'https://ulotki-czestochowa.pl', types: ['offset', 'digital'], description: 'Druk ulotek cyfrowy i offsetowy od 50 sztuk, projektowanie ulotek' },
   // https://www.viperprint.pl/
   { name: 'ViperPrint', city: 'Częstochowa', voivodeship: 'śląskie', address: 'ul. Rejtana 33A, 42-202 Częstochowa', phone: '+48 34 344 44 44', email: null, website: 'https://www.viperprint.pl', types: ['offset', 'digital', 'large', 'packaging', 'online'], description: 'Drukarnia internetowa: wizytówki, ulotki, kalendarze, plakaty, katalogi, banery, teczki' },
+  // https://cyfrodruk.com.pl/
+  { name: 'Cyfrodruk', city: 'Gliwice', voivodeship: 'śląskie', address: null, phone: '+48 32 272 71 98', email: 'drukarnia@cyfrodruk.com.pl', website: 'https://cyfrodruk.com.pl', types: ['offset', 'digital'], description: 'Druk cyfrowy i offsetowy, oprawa dokumentów i książek, skanowanie, ksero' },
   // https://grafis.gliwice.pl/
   { name: 'Drukarnia Grafis', city: 'Gliwice', voivodeship: 'śląskie', address: null, phone: '+48 501 013 026', email: 'grafis@grafis.gliwice.pl', website: 'https://grafis.gliwice.pl', types: ['digital', 'large'], description: 'Druk cyfrowy: wizytówki, ulotki, plakaty, banery' },
+  // https://epigraf.com.pl/
+  { name: 'Epigraf', city: 'Gliwice', voivodeship: 'śląskie', address: 'ul. Bernardyńska 19, 44-100 Gliwice', phone: '+48 32 279 08 56', email: 'epigraf@epigraf.com.pl', website: 'https://epigraf.com.pl', types: ['offset', 'digital', 'packaging', 'labels'], description: 'Druk offsetowy i cyfrowy, studio DTP' },
+  // https://printnet.co/
+  { name: 'Printnet', city: 'Gliwice', voivodeship: 'śląskie', address: 'ul. Częstochowska 7, 44-100 Gliwice', phone: '+48 32 230 84 24', email: 'druk@dd.com.pl', website: 'https://printnet.co', types: ['offset', 'large', 'online'], description: 'Drukarnia internetowa: wizytówki, ulotki, kalendarze, druk wielkoformatowy, neony LED' },
   // https://e-druk.pl/
   { name: 'e-druk.pl', city: 'Gliwice', voivodeship: 'śląskie', address: null, phone: '+48 739 000 433', email: null, website: 'https://e-druk.pl', types: ['digital', 'large', 'packaging'], description: 'Druk cyfrowy, UV i wielkoformatowy, poligrafia, plakaty, naklejki, tapety' },
+  // https://evja.pl/
+  { name: 'EVJA', city: 'Hecznarowice', voivodeship: 'śląskie', address: 'ul. Jana Pawła II 92, 43-330 Hecznarowice', phone: null, email: 'zamowienia@evja.pl', website: 'https://evja.pl', types: ['offset'], description: 'Druk offsetowy: kalendarze, plakaty, druk B1, lakierowanie UV, naświetlanie CTP' },
   // https://nueko.com/
   { name: 'NUEKO', city: 'Imielin', voivodeship: 'śląskie', address: 'ul. Łąkowa 10, 41-407 Imielin', phone: '+48 516 530 544', email: 'contact@nueko.com', website: 'https://nueko.com', types: ['large', 'labels'], description: 'Druk etykiet i banerów, agencja reklamowa: strony www, marketing internetowy' },
   // https://drukarniajastrzebie.pl/
@@ -744,26 +956,50 @@ export const PRINTERS: Printer[] = [
   { name: 'Apla Drukarnia & Reklama', city: 'Jaworzno', voivodeship: 'śląskie', address: null, phone: '+48 781 348 882', email: 'biuro@drukapla.pl', website: 'https://drukapla.pl', types: ['large'], description: 'Wizytówki, banery, szyldy, kasetony, litery 3D, oklejanie pojazdów' },
   // https://www.drukduet.pl/
   { name: 'Druk-Duet', city: 'Jaworzno', voivodeship: 'śląskie', address: 'ul. Jagiellońska 54, 43-600 Jaworzno', phone: '+48 577 767 796', email: 'drukarnia@drukduet.pl', website: 'https://www.drukduet.pl', types: ['offset', 'digital', 'large', 'packaging', 'labels', 'online'], description: 'Drukarnia internetowa: druk offsetowy i cyfrowy, opakowania, etykiety' },
+  // https://www.copycabana.pl/
+  { name: 'CopyCabana', city: 'Katowice', voivodeship: 'śląskie', address: 'ul. Bankowa 11, 40-007 Katowice', phone: '+48 502 293 849', email: 'biuro@copycabana.pl', website: 'https://www.copycabana.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy i cyfrowy, plakaty, roll-upy, banery, wizytówki, ksero' },
+  // https://www.digres.pl/
+  { name: 'Digres', city: 'Katowice', voivodeship: 'śląskie', address: 'ul. Armii Krajowej 44, 40-698 Katowice', phone: '+48 666 146 333', email: 'drukarnia@digres.pl', website: 'https://www.digres.pl', types: ['digital', 'large', 'labels', 'online'], description: 'Druk wielkoformatowy, naklejki i materiały reklamowe, drukarnia internetowa' },
   // https://adatto.com.pl/
   { name: 'Drukarnia Adatto', city: 'Katowice', voivodeship: 'śląskie', address: 'ul. Klimczoka 4, 40-857 Katowice', phone: '+48 792 909 869', email: 'biuro@adatto.com.pl', website: 'https://adatto.com.pl', types: ['offset', 'digital', 'large', 'packaging', 'labels'], description: 'Druk cyfrowy, wielkoformatowy, UV i offsetowy, produkcja i montaż reklam' },
   // https://drukarnia.info/
   { name: 'Drukarnia Fiolet', city: 'Katowice', voivodeship: 'śląskie', address: 'ul. Józefowska 76, 40-145 Katowice', phone: '+48 32 745 31 44', email: 'druk@fiolet.pl', website: 'https://drukarnia.info', types: ['offset', 'digital', 'large', 'labels'], description: 'Druk cyfrowy, offsetowy i wielkoformatowy: plakaty, katalogi, ulotki, kalendarze, etykiety' },
+  // https://www.macgraf.pl/
+  { name: 'Drukarnia MACGRAF', city: 'Katowice', voivodeship: 'śląskie', address: null, phone: null, email: 'biuro@macgraf.pl', website: 'https://www.macgraf.pl', types: ['offset', 'digital'], description: 'Druk offsetowy i cyfrowy, tampodruk, sitodruk, studio graficzne' },
   // https://www.drukarniawydruk.pl/
   { name: 'Drukarnia Wydruk', city: 'Katowice', voivodeship: 'śląskie', address: 'ul. T. Boya-Żeleńskiego, 40-750 Katowice', phone: '+48 32 206 62 56', email: null, website: 'https://www.drukarniawydruk.pl', types: ['large', 'packaging'], description: 'Ulotki, wizytówki, katalogi, plakaty, kalendarze, opakowania, druk wielkoformatowy' },
+  // https://graphic.pl/
+  { name: 'Graphic', city: 'Katowice', voivodeship: 'śląskie', address: 'ul. Bocheńskiego 94, 40-816 Katowice', phone: '+48 32 254 97 73', email: 'graphic@graphic.pl', website: 'https://graphic.pl', types: ['digital', 'large'], description: 'Druk wielkoformatowy i cyfrowy, kasetony, litery świetlne, oklejanie samochodów' },
+  // https://www.silesiaprint.pl/
+  { name: 'Silesia Print', city: 'Katowice', voivodeship: 'śląskie', address: 'al. Roździeńskiego 188, 40-203 Katowice', phone: '+48 32 601 21 81', email: 'biuro@silesiaprint.pl', website: 'https://www.silesiaprint.pl', types: ['digital', 'large'], description: 'Druk wielkoformatowy, naklejki, reklama zewnętrzna z montażem' },
   // https://www.skankolor.pl/read/kontakt
   { name: 'Skankolor', city: 'Katowice', voivodeship: 'śląskie', address: 'ul. Gliwicka 272-274, 40-862 Katowice', phone: '+48 32 201 16 44', email: 'skankolor@skankolor.pl', website: 'https://www.skankolor.pl', types: ['digital', 'large', 'books'], description: 'Druk cyfrowy arkuszowy i wielkoformatowy: ulotki, foldery, plakaty, naklejki, książki' },
+  // https://totudrukarnia.pl/
+  { name: 'TOTU Drukarnia', city: 'Katowice', voivodeship: 'śląskie', address: 'ul. Pokoju 17/A3, 40-859 Katowice', phone: '+48 510 983 841', email: 'kontakt@totudrukarnia.pl', website: 'https://totudrukarnia.pl', types: ['digital', 'large', 'labels'], description: 'Druk wielkoformatowy: banery, folie, naklejki, tapety, etykiety na rolce' },
+  // https://www.reklamalubliniec.pl/
+  { name: 'Reklama Lubliniec', city: 'Lubliniec', voivodeship: 'śląskie', address: 'ul. Piaskowa 31, 42-700 Lubliniec', phone: '+48 34 353 10 70', email: 'info@reklamalubliniec.pl', website: 'https://www.reklamalubliniec.pl', types: ['offset', 'digital', 'large', 'online'], description: 'Drukarnia internetowa: wizytówki, ulotki, plakaty, banery, szyldy; druk offsetowy' },
   // https://www.aaprint.pl/
   { name: 'AA Print', city: 'Mikołów', voivodeship: 'śląskie', address: 'ul. Poprzeczna 44, 43-190 Mikołów', phone: '+48 501 686 245', email: 'drukarnia@aaprint.com.pl', website: 'https://www.aaprint.pl', types: ['offset', 'digital', 'large', 'books'], description: 'Druk offsetowy, cyfrowy i wielkoformatowy, usługi introligatorskie i graficzne' },
+  // https://drukarniaraster.pl/start
+  { name: 'Drukarnia Raster', city: 'Mikołów', voivodeship: 'śląskie', address: 'ul. Łączna 77, 43-195 Mikołów', phone: '+48 791 016 400', email: 'info@drukarniaraster.pl', website: 'https://drukarniaraster.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy, lateksowy i offsetowy, sitodruk, tampodruk, druk DTF' },
+  // https://www.vipprint.pl/maintenance
+  { name: 'VipPrint', city: 'Myszków', voivodeship: 'śląskie', address: 'ul. Wyszyńskiego 3, 42-300 Myszków', phone: '+48 509 429 429', email: 'vipprint.pl@gmail.com', website: 'https://www.vipprint.pl', types: ['digital'], description: 'Druk cyfrowy, szyldy, oklejanie pojazdów i witryn, zdjęcia do dokumentów' },
   // https://www.b1.com.pl/
   { name: 'Drukarnia B1', city: 'Mysłowice', voivodeship: 'śląskie', address: null, phone: '+48 32 307 44 88', email: 'biuro@b1.com.pl', website: 'https://www.b1.com.pl', types: ['offset', 'digital', 'online'], description: 'Druk offsetowy i cyfrowy do formatu B1: ulotki, plakaty, wizytówki, papier firmowy' },
   // https://cmykreklama.pl/
   { name: 'Cmyk', city: 'Radlin', voivodeship: 'śląskie', address: 'ul. Odległa 121, 44-310 Radlin', phone: '+48 510 998 725', email: 'biuro@cmykreklama.pl', website: 'https://cmykreklama.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, kasetony, litery świetlne, szyldy, odzież reklamowa' },
   // https://alva1.pl/
   { name: 'Alva 1', city: 'Ruda Śląska', voivodeship: 'śląskie', address: 'ul. 1-go Maja 276, 41-710 Ruda Śląska', phone: '+48 32 342 21 80', email: 'biuro@alva1.pl', website: 'https://alva1.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, banery, billboardy, litery 3D, grawerowanie' },
+  // https://infopakt.pl/
+  { name: 'Drukarnia Infopakt', city: 'Rybnik', voivodeship: 'śląskie', address: 'ul. Sygnały 62, 44-251 Rybnik', phone: '+48 32 423 85 90', email: 'biuro@infopakt.pl', website: 'https://infopakt.pl', types: ['offset', 'digital'], description: 'Druk offsetowy i cyfrowy, gadżety reklamowe' },
   // https://webdruk.com.pl/
   { name: 'WebDruk', city: 'Siemianowice Śląskie', voivodeship: 'śląskie', address: 'ul. Olimpijska 11, 41-100 Siemianowice Śląskie', phone: '+48 506 482 091', email: 'biuro@webdruk.eu', website: 'https://webdruk.com.pl', types: ['digital', 'large', 'online'], description: 'Druk cyfrowy: wizytówki, ulotki, kalendarze, plakaty, zaproszenia, metki, ksero' },
   // https://drukarnia-sosnowiec.pl/
   { name: 'Drukarnia Sosnowiec', city: 'Sosnowiec', voivodeship: 'śląskie', address: 'ul. Sienkiewicza 7, 41-200 Sosnowiec', phone: null, email: 'biuro@drukarnia-sosnowiec.pl', website: 'https://drukarnia-sosnowiec.pl', types: ['offset', 'digital', 'large'], description: 'Druk wielkoformatowy (lateksowy), cyfrowy i offsetowy: banery, backlighty, druki firmowe' },
+  // https://www.drukowalnia.pl/
+  { name: 'Drukowalnia', city: 'Sosnowiec', voivodeship: 'śląskie', address: 'ul. Kukułek 41, 41-200 Sosnowiec', phone: '+48 32 790 52 51', email: 'info@drukowalnia.pl', website: 'https://www.drukowalnia.pl', types: ['offset', 'digital', 'online'], description: 'Drukarnia internetowa: ulotki, wizytówki, katalogi, plakaty, notesy' },
+  // https://lemongrass.pl/
+  { name: 'Lemongrass Studio', city: 'Sosnowiec', voivodeship: 'śląskie', address: 'ul. Dekerta 6, 41-200 Sosnowiec', phone: '+48 508 361 965', email: 'kontakt@lemongrass.pl', website: 'https://lemongrass.pl', types: ['digital', 'large'], description: 'Druk cyfrowy i wielkoformatowy, kalendarze, nadruki na odzieży, gadżety reklamowe' },
   // https://drukpoltg.pl/
   { name: 'Drukarnia Drukpol', city: 'Tarnowskie Góry', voivodeship: 'śląskie', address: null, phone: '+48 32 285 40 35', email: 'drukpol@drukpoltg.pl', website: 'https://drukpoltg.pl', types: ['offset', 'digital'], description: 'Druk offsetowy i cyfrowy, usługi introligatorskie, prepress' },
   // https://selekt.pl/
@@ -774,10 +1010,22 @@ export const PRINTERS: Printer[] = [
   { name: 'Piga.pl', city: 'Tychy', voivodeship: 'śląskie', address: 'ul. Mysłowicka 1, 43-100 Tychy', phone: '+48 32 700 37 07', email: 'piga@piga.pl', website: 'https://piga.pl', types: ['offset', 'digital', 'large', 'labels', 'online'], description: 'Drukarnia internetowa: wizytówki, ulotki, kalendarze, katalogi, druk wielkoformatowy' },
   // https://wildruk.eu/
   { name: 'Wil-Druk', city: 'Tychy', voivodeship: 'śląskie', address: 'ul. Sienkiewicza 17, 43-100 Tychy', phone: '+48 32 227 32 60', email: 'biuro.wildruk@gmail.com', website: 'https://wildruk.eu', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy, offsetowy i wielkoformatowy: wizytówki, ulotki, katalogi, teczki, banery' },
+  // https://dsprint.pl/
+  { name: 'DSprint', city: 'Wodzisław Śląski', voivodeship: 'śląskie', address: 'os. 1 Maja 16S, 44-304 Wodzisław Śląski', phone: '+48 733 955 638', email: 'print@dsprint.pl', website: 'https://dsprint.pl', types: ['large'], description: 'Druk na tkaninach: sublimacja metrażowa, kalandrowanie, druk DTF i UV' },
   // https://drukzabrze.pl/
   { name: 'Carent', city: 'Zabrze', voivodeship: 'śląskie', address: 'plac Dworcowy 8, 41-800 Zabrze', phone: '+48 32 275 31 47', email: 'carent@drukzabrze.pl', website: 'https://drukzabrze.pl', types: ['offset', 'digital', 'large'], description: 'Druk offsetowy, cyfrowy, wielkoformatowy i UV: wizytówki, papier firmowy, teczki' },
   // https://drukarnia-danpol.pl/
   { name: 'Drukarnia DANPOL', city: 'Zabrze', voivodeship: 'śląskie', address: 'ul. Adama Asnyka 12, 41-806 Zabrze', phone: '+48 32 238 80 03', email: null, website: 'https://drukarnia-danpol.pl', types: ['offset', 'digital', 'books', 'online'], description: 'Druk książek offsetowy i cyfrowy, oprawa, foliowanie, introligatornia' },
+  // https://amon.pl/
+  { name: 'Amon', city: 'Zawiercie', voivodeship: 'śląskie', address: 'ul. Bohaterów Westerplatte 33, 42-400 Zawiercie', phone: '+48 32 670 01 09', email: 'poligrafia@amon.pl', website: 'https://amon.pl', types: ['digital', 'online'], description: 'Druk cyfrowy, introligatorstwo, grawerowanie i pieczątki, sklep internetowy' },
+  // https://axon-sc.pl/
+  { name: 'Drukarnia Axon', city: 'Zawiercie', voivodeship: 'śląskie', address: 'ul. J. I. Kraszewskiego, 42-400 Zawiercie', phone: '+48 32 672 29 84', email: null, website: 'https://axon-sc.pl', types: ['offset', 'digital', 'books'], description: 'Druk cyfrowy i offsetowy, introligatornia, oprawa książek, sztancowanie, foliowanie' },
+  // https://drukarniazawiercie.pl/
+  { name: 'Drukarnia Józef Drukarz', city: 'Zawiercie', voivodeship: 'śląskie', address: 'ul. Blanowska 151, 42-400 Zawiercie', phone: '+48 881 769 738', email: 'reklama@drukarniazawiercie.pl', website: 'https://drukarniazawiercie.pl', types: ['large', 'labels'], description: 'Druk wielkoformatowy, naklejki i etykiety, oznakowanie, systemy wystawiennicze' },
+  // https://onlinedruk.eu/
+  { name: 'Drukarnia Marken', city: 'Zawiercie', voivodeship: 'śląskie', address: 'ul. Blanowska 23, 42-400 Zawiercie', phone: '+48 605 365 567', email: 'biuro@onlinedruk.eu', website: 'https://onlinedruk.eu', types: ['digital', 'large', 'labels'], description: 'Druk cyfrowy i wielkoformatowy: banery, ulotki, plakaty, naklejki, kalendarze' },
+  // https://www.szyld.com.pl/
+  { name: 'Szyld.com.pl', city: 'Zawiercie', voivodeship: 'śląskie', address: 'ul. Porębska 40, 42-400 Zawiercie', phone: '+48 32 670 89 06', email: 'szyld@szyld.com.pl', website: 'https://www.szyld.com.pl', types: ['large'], description: 'Druk wielkoformatowy, banery, tablice, ulotki, plakaty, grafika samochodowa' },
   // https://makar-print.pl/kontakt/
   { name: 'Makar Print', city: 'Bobrza', voivodeship: 'świętokrzyskie', address: 'ul. Staszica 22, Bobrza, 26-085 Miedziana Góra', phone: '+48 41 317 01 37', email: 'biuro@makar-print.pl', website: 'https://makar-print.pl', types: ['offset', 'digital', 'large'], description: 'Druk cyfrowy, offsetowy i wielkoformatowy: katalogi, kalendarze, banery, roll-upy' },
   // https://duet.kielce.com.pl/kontakt/
@@ -786,4 +1034,6 @@ export const PRINTERS: Printer[] = [
   { name: 'Drukarnia im. Adama Półtawskiego', city: 'Kielce', voivodeship: 'świętokrzyskie', address: 'ul. Krakowska 62, 25-701 Kielce', phone: '+48 41 349 50 23', email: null, website: 'https://drukarnia.kielce.pl', types: ['books'], description: 'Druk książek: oprawa miękka, twarda, zeszytowa, spiralna, board book, uszlachetnienia' },
   // https://www.pisawp.com.pl/
   { name: 'Drukarnia PiS', city: 'Skarżysko-Kamienna', voivodeship: 'świętokrzyskie', address: 'ul. Paryska 73, 26-110 Skarżysko-Kamienna', phone: '+48 41 252 84 40', email: 'pisawp@pisawp.com.pl', website: 'https://www.pisawp.com.pl', types: ['offset', 'digital', 'books', 'labels'], description: 'Druk offsetowy i cyfrowy, krótkie serie, książki, etykiety' },
+  // https://www.pressprint.pl/
+  { name: 'PressPrint', city: 'Włoszczowa', voivodeship: 'świętokrzyskie', address: 'ul. Partyzantów 107, 29-100 Włoszczowa', phone: null, email: 'biuro@pressprint.pl', website: 'https://www.pressprint.pl', types: ['large', 'labels'], description: 'Druk ulotek, wizytówek, plakatów, katalogów, etykiet oraz banerów i folii PCV' },
 ];
