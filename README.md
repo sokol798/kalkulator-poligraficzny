@@ -23,7 +23,7 @@ Gotowe teksty postów, odpowiedzi na pytania i lista kontrolna: [docs/PUBLIKACJA
 
 - Kontakt i dane właściciela: `apps/app/src/config/site.ts`.
 - Regulamin i polityka prywatności: `apps/app/src/features/legal/legal-texts.ts`.
-- Link do obliczenia: `?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9` (`apps/app/src/lib/calc-link.ts`).
+- Link do obliczenia: `poligraficzny?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9` (starsze linki z adresu głównego nadal działają) (`apps/app/src/lib/calc-link.ts`).
 
 ## Struktura
 

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { StarIcon } from '@/components/icons';
 import { Chip, Empty, Label, ListItem, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
+import { CALC_ROUTE } from '@/lib/nav';
 import { dayBucket, fmtDec, fmtInt, fmtTime } from '@/lib/format';
 import { useAppStore, type HistoryEntry } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
@@ -37,7 +38,7 @@ export function HistoryScreen() {
   };
   const repeat = (h: HistoryEntry) => {
     loadInputs(h.inputs);
-    router.navigate('/');
+    router.navigate(CALC_ROUTE);
   };
 
   return (

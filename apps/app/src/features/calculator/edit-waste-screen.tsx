@@ -6,6 +6,7 @@ import { CloseIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { Card, IconButton, Label, PillButton, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
+import { CALC_ROUTE } from '@/lib/nav';
 import { WASTE_OPTIONS } from '@/lib/library-data';
 import { useAppStore } from '@/store/app-store';
 import { layout, spacing } from '@/theme/tokens';
@@ -19,7 +20,7 @@ export function EditWasteScreen() {
   const minSheets = useAppStore((s) => s.settings.wasteMinSheets);
   const setInput = useAppStore((s) => s.setInput);
   const set = (v: number) => setInput('wastePercent', Math.max(0, Math.min(100, v)));
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace(CALC_ROUTE));
 
   return (
     <Screen

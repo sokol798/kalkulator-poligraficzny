@@ -96,13 +96,14 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.7)
+## 6. Ekrany i narzędzia (wersja 1.8)
 
 Nawigacja: strzałka przy tytule otwiera menu narzędzi (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
 
 | Trasa | Ekran | Zawartość |
 |---|---|---|
-| `/` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
+| `/` | Ekran powitalny | „Co dziś liczymy?”, lista 4 narzędzi, szybki start (format → kalkulator z wynikiem), menu „⋯”. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
+| `/poligraficzny` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
 | `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |
 | `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |
 | `/przelicznik` | Przelicznik | Foldery z ikonami (`?k=` w adresie): jednostki długości, piksele i DPI, zdjęcie do druku, waga papieru (kg ↔ arkusze, ryza), grubość arkusza i stosu, grzbiet książki, powierzchnia m² (koszt, obwód, oczka), skalowanie. Logika: `packages/core/src/units.ts`, `production.ts`; ikony: `features/converter/converter-icons.tsx`. |

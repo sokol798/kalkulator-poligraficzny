@@ -1,1 +1,1 @@
-export { CalculatorScreen as default } from '@/features/calculator/calculator-screen';
+export { WelcomeScreen as default } from '@/features/welcome/welcome-screen';

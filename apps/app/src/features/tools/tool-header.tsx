@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { ChevronRight, GearIcon, HelpIcon, HistoryIcon, LibraryIcon, MailIcon, MoreIcon } from '@/components/icons';
+import { ChevronRight, GearIcon, HelpIcon, HistoryIcon, HomeIcon, LibraryIcon, MailIcon, MoreIcon } from '@/components/icons';
 import { Card, Hairline, IconButton, TabHeader, Text } from '@/components/ui';
 import { SITE } from '@/config/site';
 import { MenuTitle, TOOLS, ToolsMenu, type MenuItem, type ToolKey } from '@/features/calculator/functions-menu';
@@ -16,25 +16,6 @@ export function ToolHeader({ active, extra }: { active: ToolKey; extra?: MenuIte
   const [open, setOpen] = useState<'tools' | 'more' | null>(null);
   const title = TOOLS.find((x) => x.key === active)!.label;
   const close = () => setOpen(null);
-  const go = (fn: () => void) => () => {
-    close();
-    fn();
-  };
-
-  const more: MenuItem[] = [
-    { label: t.history.title, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.push('/history')) },
-    { label: t.library.title, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.push('/library')) },
-    { label: t.settings.title, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },
-    { label: t.settings.howWeCount, icon: <HelpIcon color={theme.ink} />, onPress: go(() => router.push('/help')) },
-    { label: t.settings.contact, icon: <MailIcon color={theme.ink} />, onPress: go(() =>
-        Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => {
-          // Brak programu pocztowego – pokazujemy adres do skopiowania.
-          if (Platform.OS === 'web') globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`);
-          else Alert.alert('Kontakt', SITE.contactEmail);
-        }),
-      ) },
-  ];
-
   return (
     <View style={{ gap: spacing.md }}>
       <TabHeader
@@ -49,23 +30,47 @@ export function ToolHeader({ active, extra }: { active: ToolKey; extra?: MenuIte
         }
       />
       {open === 'tools' ? <ToolsMenu active={active} extra={extra} onClose={close} /> : null}
-      {open === 'more' ? (
-        <Card style={{ paddingVertical: 4, gap: 0 }} accessibilityRole="menu">
-          {more.map((it, i) => (
-            <View key={it.label}>
-              <Pressable onPress={it.onPress} accessibilityRole="menuitem" style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
-                {it.icon}
-                <Text variant="body" style={{ flex: 1 }}>
-                  {it.label}
-                </Text>
-                <ChevronRight color={theme.muted} />
-              </Pressable>
-              {i < more.length - 1 ? <Hairline /> : null}
-            </View>
-          ))}
-        </Card>
-      ) : null}
+      {open === 'more' ? <MoreMenu onClose={close} home /> : null}
     </View>
+  );
+}
+
+/** Menu „⋯”: ekran główny, historia, biblioteka, ustawienia, pomoc i kontakt. */
+export function MoreMenu({ onClose, home }: { onClose: () => void; home?: boolean }) {
+  const theme = useTheme();
+  const go = (fn: () => void) => () => {
+    onClose();
+    fn();
+  };
+  const more: MenuItem[] = [
+    ...(home ? [{ label: 'Ekran główny', icon: <HomeIcon color={theme.ink} />, onPress: go(() => router.navigate('/')) }] : []),
+    { label: t.history.title, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.push('/history')) },
+    { label: t.library.title, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.push('/library')) },
+    { label: t.settings.title, icon: <GearIcon color={theme.ink} />, onPress: go(() => router.push('/settings')) },
+    { label: t.settings.howWeCount, icon: <HelpIcon color={theme.ink} />, onPress: go(() => router.push('/help')) },
+    { label: t.settings.contact, icon: <MailIcon color={theme.ink} />, onPress: go(() =>
+        Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => {
+          // Brak programu pocztowego – pokazujemy adres do skopiowania.
+          if (Platform.OS === 'web') globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`);
+          else Alert.alert('Kontakt', SITE.contactEmail);
+        }),
+      ) },
+  ];
+  return (
+    <Card style={{ paddingVertical: 4, gap: 0 }} accessibilityRole="menu">
+      {more.map((it, i) => (
+        <View key={it.label}>
+          <Pressable onPress={it.onPress} accessibilityRole="menuitem" style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
+            {it.icon}
+            <Text variant="body" style={{ flex: 1 }}>
+              {it.label}
+            </Text>
+            <ChevronRight color={theme.muted} />
+          </Pressable>
+          {i < more.length - 1 ? <Hairline /> : null}
+        </View>
+      ))}
+    </Card>
   );
 }
 

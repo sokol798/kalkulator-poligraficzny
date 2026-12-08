@@ -8,6 +8,7 @@ import { Chip, Empty, FormatThumb, IconButton, Label, ListItem, Screen, SectionL
 import { FormatBrowser } from '@/features/pickers/format-browser';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
+import { CALC_ROUTE } from '@/lib/nav';
 import { SHEET_SERIES, type LibraryFormat, type LibrarySheet } from '@/lib/library-data';
 import { useAllFormats, useAllSheets, useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
@@ -58,7 +59,7 @@ function FormatsList() {
 
   const use = (f: LibraryFormat) => {
     applyFormat(f);
-    router.navigate('/');
+    router.navigate(CALC_ROUTE);
   };
 
   return (
@@ -114,7 +115,7 @@ function SheetsList() {
           onPress={() => {
             if (isDefault) {
               applySheet(s.id);
-              router.navigate('/');
+              router.navigate(CALC_ROUTE);
             } else setSetting('defaultSheetId', s.id);
           }}
           accessibilityLabel={isDefault ? `${s.name}: ${t.library.default}` : `${t.library.default}: ${s.name}`}

@@ -7,6 +7,7 @@ import { NumberField } from '@/components/number-field';
 import { QuantityDrum, stepQuantity } from '@/components/quantity-drum';
 import { Card, IconButton, Label, PillButton, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
+import { CALC_ROUTE } from '@/lib/nav';
 import { fmtInt } from '@/lib/format';
 import { QUANTITY_MAX } from '@/lib/library-data';
 import { useAppStore } from '@/store/app-store';
@@ -20,7 +21,7 @@ export function EditQuantityScreen() {
   const quantity = useAppStore((s) => s.inputs.quantity);
   const setInput = useAppStore((s) => s.setInput);
   const set = (q: number) => setInput('quantity', Math.max(0, Math.min(QUANTITY_MAX, q)));
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace(CALC_ROUTE));
 
   return (
     <Screen

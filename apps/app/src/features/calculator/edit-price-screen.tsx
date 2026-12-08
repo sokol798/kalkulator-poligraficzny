@@ -6,6 +6,7 @@ import { CloseIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { Card, IconButton, Label, PillButton, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
+import { CALC_ROUTE } from '@/lib/nav';
 import { fmtDec } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { layout, spacing } from '@/theme/tokens';
@@ -18,7 +19,7 @@ export function EditPriceScreen() {
   const price = useAppStore((s) => s.inputs.pricePerSheet);
   const setInput = useAppStore((s) => s.setInput);
   const set = (v: number) => setInput('pricePerSheet', Math.max(0, v));
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace(CALC_ROUTE));
 
   return (
     <Screen

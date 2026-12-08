@@ -28,8 +28,8 @@ export function MenuTitle({ title, open, onToggle }: { title: string; open: bool
 
 export type ToolKey = 'calc' | 'basic' | 'convert' | 'spec';
 
-export const TOOLS: { key: ToolKey; label: string; hint: string; route: '/' | '/kalkulator' | '/przelicznik' | '/specyfikacja' }[] = [
-  { key: 'calc', label: 'Kalkulator poligraficzny', hint: 'użytki, arkusze, papier', route: '/' },
+export const TOOLS: { key: ToolKey; label: string; hint: string; route: '/poligraficzny' | '/kalkulator' | '/przelicznik' | '/specyfikacja' }[] = [
+  { key: 'calc', label: 'Kalkulator poligraficzny', hint: 'użytki, arkusze, papier', route: '/poligraficzny' },
   { key: 'basic', label: 'Kalkulator klasyczny', hint: '+ − × ÷ %', route: '/kalkulator' },
   { key: 'convert', label: 'Przelicznik', hint: 'jednostki, DPI, papier, grzbiet, m²', route: '/przelicznik' },
   { key: 'spec', label: 'Specyfikacja do druku', hint: 'spady, CMYK, profil ICC', route: '/specyfikacja' },
@@ -129,16 +129,16 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
   );
 }
 
-function ToolIcon({ tool, color }: { tool: ToolKey; color: string }) {
+export function ToolIcon({ tool, color, size }: { tool: ToolKey; color: string; size?: number }) {
   switch (tool) {
     case 'calc':
-      return <SheetIcon color={color} />;
+      return <SheetIcon color={color} size={size} />;
     case 'basic':
-      return <CalculatorIcon color={color} />;
+      return <CalculatorIcon color={color} size={size} />;
     case 'convert':
-      return <RulerIcon color={color} />;
+      return <RulerIcon color={color} size={size} />;
     default:
-      return <DocumentIcon color={color} />;
+      return <DocumentIcon color={color} size={size} />;
   }
 }
 

@@ -6,6 +6,7 @@ import { CloseIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { Card, Chip, IconButton, KV, Label, PillButton, Row, Screen, Text } from '@/components/ui';
 import { useCalculation } from '@/hooks/use-calculation';
+import { CALC_ROUTE } from '@/lib/nav';
 import { fmtDec, fmtInt } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
@@ -21,7 +22,7 @@ export function EditQuoteScreen() {
   const { setInput, setSetting } = useAppStore();
   const calc = useCalculation();
   const q = calc.quote;
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace(CALC_ROUTE));
 
   const field = (label: string, hint: string, key: 'printPerSheet' | 'setupCost' | 'finishingCost' | 'pricePerSheet', unit = 'zł') => (
     <Row title={label} hint={hint}>

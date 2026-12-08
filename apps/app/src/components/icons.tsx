@@ -126,6 +126,11 @@ export const SheetIcon = ({ size = 18, color }: P) => (
     <Path d="M5.8 5h2.6v3H5.8zM9.6 5h2.6v3H9.6zM5.8 10h2.6v3H5.8zM9.6 10h2.6v3H9.6z" fill={color} stroke="none" />
   </Svg>
 );
+export const HomeIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18" fill="none">
+    <Path d="M2.5 8.2L9 2.8l6.5 5.4M4.3 7v8.2h9.4V7M7.4 15.2v-4.4h3.2v4.4" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
 export const MoreIcon = ({ size = 20, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 20 20">
     <Circle cx={4} cy={10} r={1.7} fill={color} />

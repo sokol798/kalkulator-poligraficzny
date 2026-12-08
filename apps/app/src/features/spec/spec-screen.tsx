@@ -10,6 +10,7 @@ import { Card, Chip, KV, Label, PillButton, Screen, SectionLabel, Segmented, Tex
 import { CATEGORY_SPEC, METHODS, PAPERS, colorRules, type PaperKind, type PrintMethod } from '@/features/spec/spec-data';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { SITE } from '@/config/site';
+import { CALC_ROUTE } from '@/lib/nav';
 import { companyHeader, companyHtml, copyText, printHtml } from '@/lib/export';
 import { fmtInt, fmtNum } from '@/lib/format';
 import { BUILTIN_FORMATS, type LibraryFormat } from '@/lib/library-data';
@@ -164,7 +165,7 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
   const toCalculator = () => {
     const st = useAppStore.getState();
     st.loadInputs({ ...st.inputs, width: w, height: h, formatId: selected?.id ?? null, bleed });
-    router.replace('/');
+    router.replace(CALC_ROUTE);
   };
 
   return (

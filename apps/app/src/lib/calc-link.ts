@@ -32,7 +32,7 @@ export function calcLink(i: CalcInputs): string {
   p.set('g', String(i.grammage));
   if (i.wastePercent > 0) p.set('n', String(i.wastePercent));
   if (i.pricePerSheet > 0) p.set('p', String(i.pricePerSheet));
-  return `${SITE.url}?${p.toString()}`;
+  return `${SITE.url}poligraficzny?${p.toString()}`;
 }
 
 /** Odczytuje parametry z adresu. Zwraca tylko poprawne pola (lub null, gdy w adresie nie ma obliczenia). */
