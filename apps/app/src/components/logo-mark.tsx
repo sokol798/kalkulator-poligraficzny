@@ -1,29 +1,38 @@
 /**
- * Znak DrukStudio: arkusz z zagiętym rogiem, litera „D” i pasek kontrolny CMYK.
- * Te same kształty co w ikonach aplikacji (docs/logo), kolory z motywu – w trybie ciemnym znak się odwraca.
+ * Znak DrukStudio: drukarka narysowana linią (jak ikony w menu) na białym kafelku.
+ * Te same kształty co w ikonach aplikacji i plikach w docs/logo. Kafelek zostaje biały także w trybie ciemnym.
  */
+import { View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { useAppColorScheme, useTheme } from '@/theme/use-theme';
+import { useTheme } from '@/theme/use-theme';
 
-const CMY = ['#00a6e0', '#e5007e', '#ffd200'];
+const INK = '#111111';
+const PAPER = '#ffffff';
 
 export function LogoMark({ size = 44 }: { size?: number }) {
   const theme = useTheme();
-  const dark = useAppColorScheme() === 'dark';
+  const s = { stroke: INK, strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" accessible={false}>
-      <Rect width={100} height={100} rx={22} fill={theme.ink} />
-      <Path d="M27.5 15H61L76 30V81.5Q76 85 72.5 85H27.5Q24 85 24 81.5V18.5Q24 15 27.5 15Z" fill={theme.onInk} />
-      <Path d="M61 15V27.9Q61 30 63.1 30H76Z" fill={dark ? '#3a3e44' : '#c9ced5'} />
-      <Path
-        d="M35.5 28.5H49A15.5 15.5 0 0 1 64.5 44A15.5 15.5 0 0 1 49 59.5H35.5ZM43.3 36.3H49A7.7 7.7 0 0 1 56.7 44A7.7 7.7 0 0 1 49 51.7H43.3Z"
-        fill={theme.ink}
-        fillRule="evenodd"
-      />
-      {[...CMY, theme.ink].map((c, i) => (
-        <Rect key={i} x={35.5 + i * 7.8} y={66.5} width={6.2} height={6.2} rx={1.2} fill={c} />
-      ))}
-    </Svg>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.22,
+        backgroundColor: PAPER,
+        borderWidth: 1,
+        borderColor: theme.border,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Svg width={size * 0.64} height={size * 0.64} viewBox="0 0 24 24" accessible={false}>
+        <Path d="M7.5 8V4a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v4" fill="none" {...s} />
+        <Rect x={3.5} y={8} width={17} height={8.5} rx={2} fill={PAPER} {...s} />
+        <Path d="M17 11.2h.01" fill="none" {...s} />
+        <Rect x={7} y={13} width={10} height={8} rx={1} fill={PAPER} {...s} />
+        <Path d="M9.3 16h5.4M9.3 18.4h3.2" fill="none" {...s} />
+      </Svg>
+    </View>
   );
 }

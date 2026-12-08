@@ -45,4 +45,4 @@ Opis architektury: [ARCHITECTURE.md](./ARCHITECTURE.md). Licencja: [LICENSE](./L
 
 ## Logo
 
-Pliki logo są w [`docs/logo`](docs/logo): znak (SVG/PNG, wersja jasna, ciemna i jednobarwna) oraz logo z nazwą (PNG, jasne i ciemne). Znak to arkusz z zagiętym rogiem, litera „D” i pasek kontrolny CMYK.
+Pliki logo są w [`docs/logo`](docs/logo): znak (SVG/PNG – biały, czarny i sam rysunek liniowy) oraz logo z nazwą (PNG, na jasne i ciemne tło). Znak to drukarka narysowana linią, w stylu ikon aplikacji.
