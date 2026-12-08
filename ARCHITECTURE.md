@@ -100,7 +100,7 @@ Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
-Nawigacja: strzałka przy tytule otwiera menu narzędzi (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
+Nawigacja: strzałka przy tytule otwiera menu narzędzi – kafelki 2 × 2 i „Ekran główny” (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
 
 | Trasa | Ekran | Zawartość |
 |---|---|---|

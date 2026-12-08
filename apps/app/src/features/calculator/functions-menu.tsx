@@ -2,8 +2,8 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CalculatorIcon, ChevronDown, ChevronRight, DocumentIcon, RulerIcon, SheetIcon } from '@/components/icons';
-import { Card, Hairline, Text } from '@/components/ui';
+import { CalculatorIcon, ChevronDown, DocumentIcon, HomeIcon, RulerIcon, SheetIcon } from '@/components/icons';
+import { Card, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -49,82 +49,64 @@ interface MenuProps {
   extra?: MenuItem[];
 }
 
-/** Menu pod strzałką: wszystkie narzędzia + funkcje bieżącego narzędzia + biblioteka, historia, ustawienia. */
+/** Menu pod strzałką: narzędzia jako kafelki (bieżące zaznaczone) + powrót na ekran główny. */
 export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
   const theme = useTheme();
   const go = (fn: () => void) => () => {
     onClose();
     fn();
   };
-  const sections: { title: string; items: MenuItem[] }[] = [
-    {
-      title: 'Narzędzia',
-      items: TOOLS.map((tool) => ({
-        label: tool.label,
-        icon: <ToolIcon tool={tool.key} color={tool.key === active ? theme.onInk : theme.ink} />,
-        onPress: go(() => {
-          if (tool.key !== active) router.replace(tool.route);
-        }),
-      })),
-    },
-  ];
   const actions = extra.map((e) => ({ ...e, onPress: go(e.onPress) }));
   return (
-    <Card style={{ paddingVertical: 6, gap: 0 }} accessibilityRole="menu">
-      {sections.map((sec, si) => (
-        <View key={sec.title} style={si ? { marginTop: spacing.sm } : undefined}>
-          <Text variant="section" color="muted" style={{ marginTop: spacing.xs, marginBottom: 2 }}>
-            {sec.title}
-          </Text>
-          {sec.items.map((it, i) => {
-            const tool = si === 0 ? TOOLS[i] : undefined;
-            const isActive = tool?.key === active;
-            return (
-              <View key={it.label}>
-                <Pressable
-                  onPress={it.onPress}
-                  disabled={it.disabled}
-                  accessibilityRole="menuitem"
-                  accessibilityState={{ disabled: !!it.disabled }}
-                  aria-current={isActive ? 'page' : undefined}
-                  style={({ pressed }) => [styles.item, isActive && { backgroundColor: theme.ink, borderRadius: radius.md, paddingHorizontal: spacing.sm, marginHorizontal: -spacing.sm }, { opacity: it.disabled ? 0.4 : pressed ? 0.6 : 1 }]}>
-                  {it.icon}
-                  <View style={{ flex: 1 }}>
-                    <Text variant="body" color={isActive ? 'onInk' : 'ink'}>
-                      {it.label}
-                    </Text>
-                    {tool ? (
-                      <Text variant="small" color={isActive ? 'onInk' : 'muted'}>
-                        {tool.hint}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {isActive ? null : <ChevronRight color={theme.muted} />}
-                </Pressable>
-                {i < sec.items.length - 1 && !isActive && TOOLS[i + 1]?.key !== active ? <Hairline /> : null}
+    <Card style={{ gap: spacing.sm }} accessibilityRole="menu">
+      <View style={styles.tiles}>
+        {TOOLS.map((tool) => {
+          const isActive = tool.key === active;
+          return (
+            <Pressable
+              key={tool.key}
+              onPress={go(() => {
+                if (!isActive) router.replace(tool.route);
+              })}
+              accessibilityRole="menuitem"
+              accessibilityLabel={`${tool.label}: ${tool.hint}`}
+              aria-current={isActive ? 'page' : undefined}
+              style={({ pressed }) => [styles.tile, { backgroundColor: isActive ? theme.ink : theme.field, opacity: pressed ? 0.7 : 1 }]}>
+              <ToolIcon tool={tool.key} color={isActive ? theme.onInk : theme.ink} size={24} />
+              <View style={{ gap: 2 }}>
+                <Text variant="bodySemibold" color={isActive ? 'onInk' : 'ink'} style={styles.tileLabel}>
+                  {tool.label}
+                </Text>
+                <Text variant="small" color={isActive ? 'onInk' : 'muted'}>
+                  {tool.hint}
+                </Text>
               </View>
-            );
-          })}
-          {si === 0 && actions.length ? (
-            <View style={[styles.actions, { marginBottom: spacing.xs, marginTop: spacing.sm }]}>
-              {actions.map((a) => (
-                <Pressable
-                  key={a.label}
-                  onPress={a.onPress}
-                  disabled={a.disabled}
-                  accessibilityRole="menuitem"
-                  accessibilityState={{ disabled: !!a.disabled }}
-                  style={({ pressed }) => [styles.action, { backgroundColor: theme.field, opacity: a.disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
-                  {a.icon}
-                  <Text variant="label" numberOfLines={1}>
-                    {a.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      {actions.length ? (
+        <View style={styles.actions}>
+          {actions.map((a) => (
+            <Pressable
+              key={a.label}
+              onPress={a.onPress}
+              disabled={a.disabled}
+              accessibilityRole="menuitem"
+              accessibilityState={{ disabled: !!a.disabled }}
+              style={({ pressed }) => [styles.action, { backgroundColor: theme.field, opacity: a.disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
+              {a.icon}
+              <Text variant="label" numberOfLines={1}>
+                {a.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
-      ))}
+      ) : null}
+      <Pressable onPress={go(() => router.navigate('/'))} accessibilityRole="menuitem" style={({ pressed }) => [styles.home, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
+        <HomeIcon color={theme.ink} />
+        <Text variant="bodySemibold">Ekran główny</Text>
+      </Pressable>
     </Card>
   );
 }
@@ -145,7 +127,10 @@ export function ToolIcon({ tool, color, size }: { tool: ToolKey; color: string; 
 const styles = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   arrow: { width: 24, height: 24, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 6 },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, marginTop: spacing.xs },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: { width: '47%', flexGrow: 1, minHeight: 124, borderRadius: radius.lg, padding: 12, gap: spacing.md, justifyContent: 'space-between' },
+  tileLabel: { fontSize: 14, lineHeight: 18 },
+  home: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.md, borderWidth: 1 },
+  actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.md, paddingHorizontal: spacing.sm },
 });
