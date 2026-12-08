@@ -77,7 +77,6 @@ export const t = {
   },
   pickSheet: {
     title: 'Wybierz arkusz',
-    hint: (format: string, qty: string) => `Miniatura pokazuje, jak ${format} układa się na arkuszu. Pod nią: liczba użytków, arkusze na ${qty} szt. i wykorzystanie arkusza. ★ – najmniej papieru w danej grupie maszyn.`,
     offset: 'Offset',
     digital: 'Cyfra',
     large: 'Wielki format',
@@ -85,10 +84,6 @@ export const t = {
     useCustom: 'Użyj własnego arkusza',
     selected: 'Wybrany',
     upsOn: (n: number) => `${n} ${plural(n, 'użytek', 'użytki', 'użytków')}`,
-    upsWord: (n: number) => plural(n, 'użytek', 'użytki', 'użytków'),
-    utilization: (percent: number) => `wykorzystanie arkusza ${percent}%`,
-    leastPaper: 'Najmniej papieru',
-    least: { offset: 'najmniej papieru w offsecie', digital: 'najmniej papieru w cyfrze', large: 'najmniej papieru w wielkim formacie' },
     noFit: 'nie mieści się',
     w: 'szer.',
     h: 'wys.',

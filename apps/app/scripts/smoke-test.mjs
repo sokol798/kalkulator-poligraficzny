@@ -235,9 +235,8 @@ const specLinked = await page.innerText('body');
 check(specLinked.includes('510 × 710 mm') && !page.url().includes('?'), 'link do specyfikacji: plakat 500 × 700 + spady 5 mm');
 await page.goto(`${url}pick-sheet`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
-const sheetTiles = await page.getByRole('button', { name: /wykorzystanie arkusza \d+%/ }).count();
-const sheetThumbs = await page.locator('[role="button"][aria-label*="wykorzystanie arkusza"] svg rect').count();
-check(sheetTiles > 5 && sheetThumbs > sheetTiles && (await page.getByRole('button', { name: /najmniej papieru w / }).count()) > 0, 'wybór arkusza: miniatury układu, wykorzystanie arkusza i wyróżnienie najmniejszego zużycia papieru');
+const sheetB1 = page.getByRole('button', { name: 'B1, 707 × 1000 mm', exact: true });
+check((await sheetB1.count()) === 1 && (await sheetB1.locator('svg').count()) > 0 && !/użytk|ark\./.test(await sheetB1.innerText()), 'wybór arkusza: kafelek to ikona, nazwa i wymiar');
 for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.txt', 'robots.txt', 'sitemap.xml', 'build-files.txt', 'app-sw.js']) {
   const r = await page.request.get(`${url}${f}`);
   check(r.ok() && (await r.body()).length > 0, `plik ${f}`);
