@@ -1,4 +1,4 @@
-/** „O kalkulatorze” – krótki opis serwisu i jego narzędzi (pozycja „Opis” w menu „⋯” ekranu powitalnego). */
+/** „O DrukStudio” – krótki opis serwisu i jego narzędzi (pozycja „Opis” w menu „⋯” ekranu powitalnego). */
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -20,10 +20,10 @@ const WHAT: Record<string, string> = {
 export function AboutScreen() {
   const theme = useTheme();
   return (
-    <Screen footer header={<StackHeader title="O kalkulatorze" />}>
+    <Screen footer header={<StackHeader title="O DrukStudio" />}>
       <Card style={{ gap: spacing.sm }}>
         <Text variant="bodySemibold">Co to jest</Text>
-        <Label style={styles.p}>Kalkulator poligraficzny to darmowy zestaw narzędzi dla drukarni, grafików i osób zamawiających druk. Działa w przeglądarce na telefonie i komputerze – także bez internetu, po pierwszym otwarciu.</Label>
+        <Label style={styles.p}>DrukStudio – poligrafia w jednym miejscu. To darmowy zestaw narzędzi dla drukarni, grafików i osób zamawiających druk. Działa w przeglądarce na telefonie i komputerze – także bez internetu, po pierwszym otwarciu.</Label>
       </Card>
 
       <Card style={{ gap: 0, paddingVertical: spacing.sm }}>

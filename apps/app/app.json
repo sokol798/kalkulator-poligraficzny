@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Kalkulator Poligraficzny",
+    "name": "DrukStudio",
     "slug": "kalkulator-poligraficzny",
-    "version": "1.13.1",
+    "version": "1.14.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "printcalc",
@@ -26,7 +26,7 @@
       "output": "static",
       "favicon": "./assets/images/favicon.png",
       "bundler": "metro",
-      "name": "Kalkulator poligraficzny",
+      "name": "DrukStudio",
       "shortName": "Kalkulator",
       "lang": "pl",
       "themeColor": "#eceff2",

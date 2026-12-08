@@ -3,7 +3,9 @@
  * Adres kontaktowy jest wymagany przez art. 5 ustawy o świadczeniu usług drogą elektroniczną.
  */
 export const SITE = {
-  name: 'Kalkulator poligraficzny',
+  name: 'DrukStudio',
+  /** Krótki opis (bio) pod nazwą. */
+  tagline: 'Poligrafia w jednym miejscu.',
   url: 'https://sokol798.github.io/kalkulator-poligraficzny/',
   owner: 'Jerzy Owczak',
   /** Adres e-mail do kontaktu i reklamacji. Pusty = w dokumentach pokazuje się formularz zgłoszeń na GitHubie. */
@@ -11,8 +13,8 @@ export const SITE = {
   /** Publiczny kanał zgłoszeń (zawsze dostępny). */
   issuesUrl: 'https://github.com/sokol798/kalkulator-poligraficzny/issues',
   /** Data wejścia w życie dokumentów. */
-  legalDate: '7 grudnia 2026 r.',
-  version: '1.13.1',
+  legalDate: '8 grudnia 2026 r.',
+  version: '1.14.0',
 } as const;
 
 export function contactLine(): string {

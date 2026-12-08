@@ -1,4 +1,4 @@
-# Kalkulator poligraficzny – architektura
+# DrukStudio – architektura
 
 Prosty, profesjonalny kalkulator dla drukarni: **ile użytków mieści się na arkuszu, ile arkuszy potrzeba na nakład, ile waży i kosztuje papier**. Jeden kod źródłowy → iOS, Android i web.
 

@@ -1,4 +1,4 @@
-# Pakiet publikacyjny – Kalkulator poligraficzny
+# Pakiet publikacyjny – DrukStudio
 
 **Adres:** https://sokol798.github.io/kalkulator-poligraficzny/
 
@@ -16,11 +16,11 @@ https://sokol798.github.io/kalkulator-poligraficzny/?w=90&h=50&b=2&q=5000&s=sh-s
 
 ## Krótki opis (1 zdanie)
 
-Darmowy kalkulator poligraficzny w przeglądarce: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, ile waży i kosztuje papier.
+DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia w przeglądarce: ile użytków zmieści się na arkuszu, ile arkuszy potrzeba na nakład, ile waży i kosztuje papier.
 
 ## Post na forum (dłuższy)
 
-> **Darmowy kalkulator poligraficzny – użytki, arkusze, papier**
+> **DrukStudio – poligrafia w jednym miejscu (za darmo)**
 >
 > Cześć, zrobiłem prosty kalkulator dla drukarni, grafików i osób zamawiających druk:
 > https://sokol798.github.io/kalkulator-poligraficzny/

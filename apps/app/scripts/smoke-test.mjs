@@ -72,13 +72,13 @@ check(/Co dziś liczymy\?/.test(await page.innerText('body')), '„wstecz” wra
 await page.getByRole('button', { name: 'Więcej opcji' }).click();
 await page.waitForTimeout(300);
 const info = await page.innerText('body');
-check(['O kalkulatorze', 'Regulamin', 'Kontakt', 'Tryb ciemny'].every((x) => info.includes(x)) && !info.includes('Historia') && !info.includes('Biblioteka'), 'ekran powitalny: „⋯” = opis, regulamin, kontakt, tryb ciemny');
+check(['O DrukStudio', 'Regulamin', 'Kontakt', 'Tryb ciemny'].every((x) => info.includes(x)) && !info.includes('Historia') && !info.includes('Biblioteka'), 'ekran powitalny: „⋯” = opis, regulamin, kontakt, tryb ciemny');
 await page.getByRole('menuitem', { name: 'Tryb ciemny: wyłączony' }).click();
 await page.waitForTimeout(400);
 check((await page.getByRole('menuitem', { name: 'Tryb ciemny: włączony' }).count()) === 1 && (await page.evaluate(() => JSON.parse(localStorage.getItem('printcalc-v3')).state.settings.theme)) === 'dark', '„⋯” › Tryb ciemny przełącza motyw');
 await page.getByRole('menuitem', { name: 'Tryb ciemny: włączony' }).click();
 await page.waitForTimeout(300);
-await page.getByRole('menuitem', { name: 'O kalkulatorze' }).click();
+await page.getByRole('menuitem', { name: 'O DrukStudio' }).click();
 await page.waitForTimeout(600);
 const about = await page.innerText('body');
 check(page.url().endsWith('/o-kalkulatorze') && /Co to jest/.test(about) && /Bez logowania/.test(about) && about.includes('Wersja'), '„⋯” › O kalkulatorze: strona z opisem');

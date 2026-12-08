@@ -1,6 +1,8 @@
-# Kalkulator poligraficzny
+# DrukStudio
 
-Darmowe narzędzia dla drukarni i grafików: **kalkulator poligraficzny** (użytki na arkuszu, arkusze na nakład, naddatek, waga i koszt papieru, wycena z narzutem i VAT, porównanie nakładów, karta zlecenia PDF), **kalkulator klasyczny**, **przelicznik** w folderach (jednostki, DPI ↔ piksele, waga i grubość papieru, grzbiet książki, m², skalowanie), **generator specyfikacji pliku do druku** i **baza drukarni** z kontaktem. Działa w przeglądarce, bez logowania, także offline; dane zostają na urządzeniu użytkownika.
+**Poligrafia w jednym miejscu.**
+
+DrukStudio (dawniej „Kalkulator poligraficzny”) to darmowe narzędzia dla drukarni i grafików: **kalkulator poligraficzny** (użytki na arkuszu, arkusze na nakład, naddatek, waga i koszt papieru, wycena z narzutem i VAT, porównanie nakładów, karta zlecenia PDF), **kalkulator klasyczny**, **przelicznik** w folderach (jednostki, DPI ↔ piksele, waga i grubość papieru, grzbiet książki, m², skalowanie), **generator specyfikacji pliku do druku** i **baza drukarni** z kontaktem. Działa w przeglądarce, bez logowania, także offline; dane zostają na urządzeniu użytkownika.
 
 **Strona:** https://sokol798.github.io/kalkulator-poligraficzny/
 

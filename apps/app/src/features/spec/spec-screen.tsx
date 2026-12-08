@@ -119,7 +119,7 @@ export function SpecScreen() {
 
   const asHtml = () => `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Specyfikacja – ${esc(productName)}</title>
 <style>body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}.sub{color:#5c6670;margin-bottom:18px}table{border-collapse:collapse;width:100%}td{padding:6px 0;border-bottom:1px solid #dbe0e5;vertical-align:top}td:first-child{color:#5c6670;width:38%;padding-right:12px}h2{font-size:14px;margin:20px 0 6px}li{margin:4px 0}</style></head><body>
-${companyHtml()}<h1>Specyfikacja pliku do druku</h1><div class="sub">${esc(productName)} · ${esc(formatName)} · kalkulator poligraficzny</div>
+${companyHtml()}<h1>Specyfikacja pliku do druku</h1><div class="sub">${esc(productName)} · ${esc(formatName)} · DrukStudio</div>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
 ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 <p style="color:#5c6670;margin-top:18px">Wartości typowe – potwierdź profil ICC, spady i limit farby z drukarnią.</p></body></html>`;

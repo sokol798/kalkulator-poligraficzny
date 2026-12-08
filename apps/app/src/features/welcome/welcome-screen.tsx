@@ -10,6 +10,7 @@ import { CategoryGrid } from '@/components/category-grid';
 import { ChevronDown, ChevronRight, CloseIcon, DocumentIcon, InfoIcon, MailIcon, MoonIcon, MoreIcon, PlusIcon } from '@/components/icons';
 import { Card, Hairline, IconButton, Screen, TabHeader, Text } from '@/components/ui';
 import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
+import { SITE } from '@/config/site';
 import { CONVERTER_FOLDERS } from '@/features/converter/converter-folders';
 import { ConverterIcon } from '@/features/converter/converter-icons';
 import { MenuCard, openContact } from '@/features/tools/tool-header';
@@ -56,7 +57,16 @@ export function WelcomeScreen() {
       header={
         <View style={{ gap: spacing.md }}>
           <TabHeader
-            title="Kalkulator poligraficzny"
+            title={
+              <View style={{ flexShrink: 1 }}>
+                <Text variant="screenTitle" accessibilityRole="header">
+                  {SITE.name}
+                </Text>
+                <Text variant="small" color="muted" numberOfLines={1}>
+                  {SITE.tagline}
+                </Text>
+              </View>
+            }
             right={
               <View style={styles.headerBtns}>
                 <IconButton dark={open !== 'new'} accessibilityLabel={open === 'new' ? 'Zamknij wybór narzędzia' : 'Nowe obliczenie'} onPress={() => toggle('new')}>
@@ -73,7 +83,7 @@ export function WelcomeScreen() {
           {open === 'more' ? (
             <MenuCard
               items={[
-                { label: 'O kalkulatorze', icon: <InfoIcon color={theme.ink} />, onPress: go(() => router.push('/o-kalkulatorze')) },
+                { label: 'O DrukStudio', icon: <InfoIcon color={theme.ink} />, onPress: go(() => router.push('/o-kalkulatorze')) },
                 { label: 'Regulamin', icon: <DocumentIcon color={theme.ink} />, onPress: go(() => router.push('/regulamin')) },
                 { label: 'Kontakt', icon: <MailIcon color={theme.ink} />, onPress: go(openContact) },
                 {

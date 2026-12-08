@@ -2,7 +2,7 @@
   "name": "print-calc",
   "private": true,
   "version": "0.1.0",
-  "description": "Kalkulator poligraficzny – użytki, arkusze, papier. iOS / Android / Web.",
+  "description": "DrukStudio – poligrafia w jednym miejscu. Użytki, arkusze, papier, baza drukarni. iOS / Android / Web.",
   "workspaces": [
     "packages/*",
     "apps/*"

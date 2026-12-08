@@ -35,7 +35,7 @@ for (const dep of Object.keys(app.dependencies ?? {})) if (!dep.startsWith('@pri
 
 const list = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 const header = [
-  'Kalkulator poligraficzny – licencje komponentów stron trzecich',
+  'DrukStudio – licencje komponentów stron trzecich',
   '================================================================',
   '',
   'Aplikacja zawiera oprogramowanie open source wymienione poniżej. Każdy pakiet podlega własnej licencji.',

@@ -9,9 +9,9 @@ const dist = path.join(appDir, 'dist');
 const app = JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).expo;
 const base = (app.experiments?.baseUrl ?? '').replace(/\/$/, '');
 const siteUrl = `https://sokol798.github.io${base}/`;
-const title = 'Kalkulator poligraficzny – użytki, arkusze, papier, przelicznik, specyfikacja';
+const title = 'DrukStudio – poligrafia w jednym miejscu: użytki, arkusze, przelicznik, specyfikacja, baza drukarni';
 const description =
-  'Darmowe narzędzia poligraficzne online: ile użytków zmieści się na arkuszu, ile arkuszy na nakład, waga i koszt papieru, karta zlecenia PDF, kalkulator klasyczny, przelicznik mm/cale/punkty/DPI i generator specyfikacji pliku do druku. Bez logowania.';
+  'DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia online: ile użytków zmieści się na arkuszu, ile arkuszy na nakład, waga i koszt papieru, karta zlecenia PDF, kalkulator klasyczny, przelicznik mm/cale/punkty/DPI generator specyfikacji pliku do druku i baza drukarni z całej Polski. Bez logowania.';
 
 const fontFaces = [400, 500, 600]
   .flatMap((w) => [
@@ -28,21 +28,21 @@ const head = [
   `<meta name="format-detection" content="telephone=no"/>`,
   `<meta name="apple-mobile-web-app-capable" content="yes"/>`,
   `<meta name="mobile-web-app-capable" content="yes"/>`,
-  `<meta name="apple-mobile-web-app-title" content="Kalkulator"/>`,
+  `<meta name="apple-mobile-web-app-title" content="DrukStudio"/>`,
   `<meta name="author" content="Jerzy Owczak"/>`,
   `<link rel="manifest" href="${base}/manifest.webmanifest"/>`,
   `<link rel="apple-touch-icon" href="${base}/apple-touch-icon.png"/>`,
   `<link rel="preload" href="${base}/fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin/>`,
   `<meta property="og:type" content="website"/>`,
   `<meta property="og:locale" content="pl_PL"/>`,
-  `<meta property="og:site_name" content="Kalkulator poligraficzny"/>`,
+  `<meta property="og:site_name" content="DrukStudio"/>`,
   `<meta property="og:title" content="${title}"/>`,
   `<meta property="og:description" content="${description}"/>`,
   `<meta property="og:url" content="${siteUrl}"/>`,
   `<meta property="og:image" content="${siteUrl}og.png"/>`,
   `<meta property="og:image:width" content="1200"/>`,
   `<meta property="og:image:height" content="630"/>`,
-  `<meta property="og:image:alt" content="Kalkulator poligraficzny – ikona i opis"/>`,
+  `<meta property="og:image:alt" content="DrukStudio – ikona i opis"/>`,
   `<meta name="twitter:card" content="summary_large_image"/>`,
   `<meta name="twitter:title" content="${title}"/>`,
   `<meta name="twitter:description" content="${description}"/>`,
@@ -51,7 +51,7 @@ const head = [
   `<script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
-    name: 'Kalkulator poligraficzny',
+    name: 'DrukStudio',
     url: siteUrl,
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
@@ -70,22 +70,22 @@ if (!/<script\b[^>]*\bsrc="[^"]*\/_expo\/static\/js\/web\/[^"]+"/.test(indexHtml
 
 const PAGE_TITLES = {
   '': title,
-  regulamin: 'Regulamin – Kalkulator poligraficzny',
-  'polityka-prywatnosci': 'Polityka prywatności – Kalkulator poligraficzny',
-  licencje: 'Licencje – Kalkulator poligraficzny',
-  'o-kalkulatorze': 'O kalkulatorze – darmowe narzędzia dla drukarni i grafików – Kalkulator poligraficzny',
-  help: 'Jak liczymy użytki i arkusze – Kalkulator poligraficzny',
-  poligraficzny: 'Kalkulator użytków i arkuszy drukarskich – Kalkulator poligraficzny',
-  kalkulator: 'Kalkulator klasyczny online – Kalkulator poligraficzny',
-  przelicznik: 'Przelicznik jednostek: mm, cm, cale, punkty, DPI ↔ piksele – Kalkulator poligraficzny',
-  specyfikacja: 'Generator specyfikacji pliku do druku: spady, CMYK, DPI, profil ICC – Kalkulator poligraficzny',
-  drukarnie: 'Baza drukarni w Polsce: telefon, e-mail, strona – Kalkulator poligraficzny',
-  card: 'Karta zlecenia – Kalkulator poligraficzny',
-  library: 'Biblioteka formatów i arkuszy – Kalkulator poligraficzny',
-  history: 'Historia obliczeń – Kalkulator poligraficzny',
-  settings: 'Ustawienia – Kalkulator poligraficzny',
-  'pick-sheet': 'Wybierz arkusz – Kalkulator poligraficzny',
-  'pick-format': 'Wybierz format – Kalkulator poligraficzny',
+  regulamin: 'Regulamin – DrukStudio',
+  'polityka-prywatnosci': 'Polityka prywatności – DrukStudio',
+  licencje: 'Licencje – DrukStudio',
+  'o-kalkulatorze': 'O DrukStudio – darmowe narzędzia dla drukarni i grafików',
+  help: 'Jak liczymy użytki i arkusze – DrukStudio',
+  poligraficzny: 'Kalkulator poligraficzny: użytki i arkusze drukarskie – DrukStudio',
+  kalkulator: 'Kalkulator klasyczny online – DrukStudio',
+  przelicznik: 'Przelicznik jednostek: mm, cm, cale, punkty, DPI ↔ piksele – DrukStudio',
+  specyfikacja: 'Generator specyfikacji pliku do druku: spady, CMYK, DPI, profil ICC – DrukStudio',
+  drukarnie: 'Baza drukarni w Polsce: telefon, e-mail, strona – DrukStudio',
+  card: 'Karta zlecenia – DrukStudio',
+  library: 'Biblioteka formatów i arkuszy – DrukStudio',
+  history: 'Historia obliczeń – DrukStudio',
+  settings: 'Ustawienia – DrukStudio',
+  'pick-sheet': 'Wybierz arkusz – DrukStudio',
+  'pick-format': 'Wybierz format – DrukStudio',
 };
 /** Strony pomocnicze (edycja, wybór) nie powinny trafiać do wyszukiwarki jako osobne wyniki. */
 const NOINDEX = /^(card|edit-|pick-|new-|settings|history|library|information|\+not-found|_sitemap)/;
@@ -103,7 +103,7 @@ function patch(file) {
   html = html.replace('</head>', `${head}</head>`);
   html = html.replace(
     /<body>/,
-    '<body><noscript><p style="font-family:sans-serif;padding:24px">Kalkulator poligraficzny wymaga włączonej obsługi JavaScript w przeglądarce.</p></noscript>',
+    '<body><noscript><p style="font-family:sans-serif;padding:24px">DrukStudio wymaga włączonej obsługi JavaScript w przeglądarce.</p></noscript>',
   );
   fs.writeFileSync(file, html);
   count++;
@@ -120,8 +120,8 @@ fs.writeFileSync(
   path.join(dist, 'manifest.webmanifest'),
   JSON.stringify(
     {
-      name: 'Kalkulator poligraficzny',
-      short_name: 'Kalkulator',
+      name: 'DrukStudio',
+      short_name: 'DrukStudio',
       description,
       lang: 'pl',
       start_url: `${base}/`,

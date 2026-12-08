@@ -1,4 +1,4 @@
-/* Service worker trybu offline (Kalkulator poligraficzny).
+/* Service worker trybu offline (DrukStudio).
    Strony: najpierw sieć (zawsze najnowsza wersja), bez sieci – kopia z pamięci.
    Pliki statyczne z unikalnymi nazwami (_expo, fonts, assets, ikony): najpierw pamięć. */
 const CACHE = 'printcalc-offline-v1';
