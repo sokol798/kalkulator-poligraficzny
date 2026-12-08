@@ -16,6 +16,8 @@ import { PRINTERS, PRINTERS_UPDATED } from './printers-data';
 import { PRINT_TYPES, type Printer } from './printers-types';
 
 const ALL = 'all';
+/** Tyle wpisów pokazujemy naraz – resztę dokłada przycisk „Pokaż kolejne”. */
+const PAGE = 30;
 const collator = new Intl.Collator('pl');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Do wyszukiwania: małe litery bez polskich znaków. */
@@ -29,17 +31,28 @@ const domain = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(
 const typeNames = (p: Printer) => PRINT_TYPES.filter((x) => p.types.includes(x.key)).map((x) => x.short).join(', ');
 
 const VOIVODESHIPS = [...new Set(PRINTERS.map((p) => p.voivodeship))].sort(collator.compare);
+/** Cała baza w kolejności listy: województwo, miasto, nazwa. */
+const SORTED = [...PRINTERS].sort((a, b) => collator.compare(a.voivodeship, b.voivodeship) || collator.compare(a.city, b.city) || collator.compare(a.name, b.name));
 
 export function PrintersScreen() {
   const [q, setQ] = useState('');
   const [type, setType] = useState<string>(ALL);
   const [region, setRegion] = useState<string>(ALL);
+  const [shown, setShown] = useState(PAGE);
+  const change = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setShown(PAGE);
+  };
 
   const found = useMemo(() => {
     const needle = fold(q.trim());
-    return PRINTERS.filter((p) => (type === ALL || p.types.includes(type as Printer['types'][number])) && (region === ALL || p.voivodeship === region) && (!needle || fold(`${p.name} ${p.city} ${p.voivodeship} ${p.description}`).includes(needle))).sort((a, b) => collator.compare(a.name, b.name));
+    return SORTED.filter((p) => (type === ALL || p.types.includes(type as Printer['types'][number])) && (region === ALL || p.voivodeship === region) && (!needle || fold(`${p.name} ${p.city} ${p.voivodeship} ${p.description}`).includes(needle)));
   }, [q, type, region]);
-  const sections = useMemo(() => VOIVODESHIPS.map((v) => ({ key: v, items: found.filter((p) => p.voivodeship === v) })).filter((s) => s.items.length), [found]);
+  const sections = useMemo(() => {
+    const visible = found.slice(0, shown);
+    return VOIVODESHIPS.map((v) => ({ key: v, total: found.filter((p) => p.voivodeship === v).length, items: visible.filter((p) => p.voivodeship === v) })).filter((s) => s.items.length);
+  }, [found, shown]);
+  const rest = found.length - Math.min(shown, found.length);
   const filtered = !!q.trim() || type !== ALL || region !== ALL;
   const theme = useTheme();
 
@@ -47,12 +60,12 @@ export function PrintersScreen() {
 
   return (
     <Screen footer header={<ToolHeader active="printers" />}>
-      <TextField value={q} onChangeText={setQ} placeholder="Szukaj drukarni lub miasta" surface pill icon={<SearchIcon color={theme.muted} />} accessibilityLabel="Szukaj drukarni lub miasta" autoCorrect={false} />
+      <TextField value={q} onChangeText={change(setQ)} placeholder="Szukaj drukarni lub miasta" surface pill icon={<SearchIcon color={theme.muted} />} accessibilityLabel="Szukaj drukarni lub miasta" autoCorrect={false} />
       <View style={{ gap: spacing.sm }}>
-        <SeriesFilter options={[{ key: ALL, label: 'Każdy druk' }, ...PRINT_TYPES.map((x) => ({ key: x.key, label: x.label }))]} value={type} onChange={setType} />
-        <SeriesFilter options={[{ key: ALL, label: 'Cała Polska' }, ...VOIVODESHIPS.map((v) => ({ key: v, label: cap(v) }))]} value={region} onChange={setRegion} />
+        <SeriesFilter options={[{ key: ALL, label: 'Każdy druk' }, ...PRINT_TYPES.map((x) => ({ key: x.key, label: x.label }))]} value={type} onChange={change(setType)} />
+        <SeriesFilter options={[{ key: ALL, label: 'Cała Polska' }, ...VOIVODESHIPS.map((v) => ({ key: v, label: cap(v) }))]} value={region} onChange={change(setRegion)} />
       </View>
-      <Label accessibilityLiveRegion="polite">{found.length ? `${found.length} ${plural(found.length, 'drukarnia', 'drukarnie', 'drukarni')}${filtered ? ' pasuje do filtrów' : ' w bazie'}` : 'Żadna drukarnia nie pasuje do filtrów.'}</Label>
+      <Label accessibilityLiveRegion="polite">{found.length ? `${found.length} ${plural(found.length, 'drukarnia', 'drukarnie', 'drukarni')}${filtered ? ` ${plural(found.length, 'pasuje', 'pasują', 'pasuje')} do filtrów` : ' w bazie'}` : 'Żadna drukarnia nie pasuje do filtrów.'}</Label>
       {!found.length && filtered ? (
         <PillButton
           kind="secondary"
@@ -66,12 +79,13 @@ export function PrintersScreen() {
       ) : null}
       {sections.map((s) => (
         <View key={s.key} style={{ gap: spacing.sm }}>
-          <SectionLabel>{`${s.key} · ${s.items.length}`}</SectionLabel>
+          <SectionLabel>{`${s.key} · ${s.total}`}</SectionLabel>
           {s.items.map((p) => (
             <PrinterCard key={`${p.name}-${p.city}`} printer={p} />
           ))}
         </View>
       ))}
+      {rest > 0 ? <PillButton kind="secondary" title={`Pokaż kolejne (${Math.min(PAGE, rest)} z ${rest})`} onPress={() => setShown((n) => n + PAGE)} /> : null}
       <Card style={{ gap: spacing.md }}>
         <Label>{`Lista ma charakter informacyjny – to nie jest reklama ani rekomendacja. Dane kontaktowe pochodzą z publicznych stron drukarni (stan: ${PRINTERS_UPDATED}) i mogły się zmienić; przed zleceniem potwierdź je u źródła.`}</Label>
         <Label>Prowadzisz drukarnię i chcesz dodać, poprawić albo usunąć wpis? Napisz do nas.</Label>
