@@ -1,6 +1,7 @@
 /** Tytuł narzędzia ze strzałką i rozwijane menu wszystkich narzędzi. */
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { CalculatorIcon, ChevronDown, DocumentIcon, HomeIcon, PrinterIcon, RulerIcon, SheetIcon } from '@/components/icons';
 import { Card, Text } from '@/components/ui';
@@ -50,43 +51,45 @@ interface MenuProps {
   extra?: MenuItem[];
 }
 
-/** Menu pod strzałką: narzędzia jako kafelki (bieżące zaznaczone) + powrót na ekran główny. */
+/** Menu pod strzałką: 6 kwadratowych kafelków – 5 narzędzi (bieżące zaznaczone) + ekran główny. 2 kolumny na telefonie, 3 na szerszym ekranie. */
 export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
   const theme = useTheme();
+  const [width, setWidth] = useState(0);
   const go = (fn: () => void) => () => {
     onClose();
     fn();
   };
   const actions = extra.map((e) => ({ ...e, onPress: go(e.onPress) }));
+  const cols = width >= 480 ? 3 : 2;
+  const size = width ? Math.floor((width - spacing.sm * (cols - 1)) / cols) : undefined;
+  const tiles = [
+    ...TOOLS.map((tool) => ({ key: tool.key, label: tool.label, hint: tool.hint, icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={24} />, active: tool.key === active, a11y: `${tool.label}: ${tool.hint}`, onPress: () => router.replace(tool.route) })),
+    { key: 'home', label: 'Ekran główny', hint: 'start i wybór narzędzia', icon: (c: string) => <HomeIcon color={c} size={24} />, active: false, a11y: 'Ekran główny', onPress: () => router.navigate('/') },
+  ];
   return (
     <Card style={{ gap: spacing.sm }} accessibilityRole="menu">
-      <View style={styles.tiles}>
-        {TOOLS.map((tool, i) => {
-          const isActive = tool.key === active;
-          // Przy nieparzystej liczbie narzędzi ostatni kafelek zajmuje cały wiersz – wtedy jest niski, z ikoną obok nazwy.
-          const wide = i === TOOLS.length - 1 && TOOLS.length % 2 === 1;
-          return (
-            <Pressable
-              key={tool.key}
-              onPress={go(() => {
-                if (!isActive) router.replace(tool.route);
-              })}
-              accessibilityRole="menuitem"
-              accessibilityLabel={`${tool.label}: ${tool.hint}`}
-              aria-current={isActive ? 'page' : undefined}
-              style={({ pressed }) => [styles.tile, wide && styles.wide, { backgroundColor: isActive ? theme.ink : theme.field, opacity: pressed ? 0.7 : 1 }]}>
-              <ToolIcon tool={tool.key} color={isActive ? theme.onInk : theme.ink} size={24} />
-              <View style={{ gap: 2 }}>
-                <Text variant="bodySemibold" color={isActive ? 'onInk' : 'ink'} style={styles.tileLabel}>
-                  {tool.label}
-                </Text>
-                <Text variant="small" color={isActive ? 'onInk' : 'muted'}>
-                  {tool.hint}
-                </Text>
-              </View>
-            </Pressable>
-          );
-        })}
+      <View style={styles.tiles} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
+        {tiles.map((tile) => (
+          <Pressable
+            key={tile.key}
+            onPress={go(() => {
+              if (!tile.active) tile.onPress();
+            })}
+            accessibilityRole="menuitem"
+            accessibilityLabel={tile.a11y}
+            aria-current={tile.active ? 'page' : undefined}
+            style={({ pressed }) => [styles.tile, size ? { width: size, height: size } : styles.tileFallback, { backgroundColor: tile.active ? theme.ink : theme.field, opacity: pressed ? 0.7 : 1 }]}>
+            {tile.icon(tile.active ? theme.onInk : theme.ink)}
+            <View style={{ gap: 2 }}>
+              <Text variant="bodySemibold" color={tile.active ? 'onInk' : 'ink'} style={styles.tileLabel}>
+                {tile.label}
+              </Text>
+              <Text variant="small" color={tile.active ? 'onInk' : 'muted'} numberOfLines={3}>
+                {tile.hint}
+              </Text>
+            </View>
+          </Pressable>
+        ))}
       </View>
       {actions.length ? (
         <View style={styles.actions}>
@@ -106,10 +109,6 @@ export function ToolsMenu({ active, onClose, extra = [] }: MenuProps) {
           ))}
         </View>
       ) : null}
-      <Pressable onPress={go(() => router.navigate('/'))} accessibilityRole="menuitem" style={({ pressed }) => [styles.home, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
-        <HomeIcon color={theme.ink} />
-        <Text variant="bodySemibold">Ekran główny</Text>
-      </Pressable>
     </Card>
   );
 }
@@ -133,10 +132,9 @@ const styles = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   arrow: { width: 24, height: 24, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: { width: '47%', flexGrow: 1, minHeight: 124, borderRadius: radius.lg, padding: 12, gap: spacing.md, justifyContent: 'space-between' },
-  wide: { width: '100%', minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
+  tile: { borderRadius: radius.lg, padding: 12, gap: spacing.sm, justifyContent: 'space-between', overflow: 'hidden' },
+  tileFallback: { width: '48%', aspectRatio: 1 },
   tileLabel: { fontSize: 14, lineHeight: 18 },
-  home: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.md, borderWidth: 1 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.md, paddingHorizontal: spacing.sm },
 });
