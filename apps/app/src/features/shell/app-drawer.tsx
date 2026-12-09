@@ -85,11 +85,16 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
     router.navigate('/poligraficzny');
   };
 
-  const items: { key: string; label: string; icon: (c: string) => ReactNode; path: Parameters<typeof router.navigate>[0]; match: string }[] = [
-    { key: 'home', label: 'Ekran główny', icon: (c) => <HomeIcon color={c} size={22} />, path: '/', match: '/' },
-    ...TOOLS.map((tool) => ({ key: tool.key, label: tool.label, icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={22} />, path: tool.route, match: tool.route })),
-    { key: 'library', label: t.library.title, icon: (c) => <LibraryIcon color={c} size={22} />, path: '/library', match: '/library' },
-    { key: 'history', label: t.history.title, icon: (c) => <HistoryIcon color={c} size={22} />, path: '/history', match: '/history' },
+  type NavEntry = { key: string; label: string; icon: (c: string) => ReactNode; path: Parameters<typeof router.navigate>[0]; match: string };
+  const groups: NavEntry[][] = [
+    [
+      { key: 'home', label: 'Ekran główny', icon: (c) => <HomeIcon color={c} size={21} />, path: '/', match: '/' },
+      ...TOOLS.map((tool) => ({ key: tool.key, label: tool.label, icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={21} />, path: tool.route, match: tool.route })),
+    ],
+    [
+      { key: 'library', label: t.library.title, icon: (c) => <LibraryIcon color={c} size={21} />, path: '/library', match: '/library' },
+      { key: 'history', label: t.history.title, icon: (c) => <HistoryIcon color={c} size={21} />, path: '/history', match: '/history' },
+    ],
   ];
   const recent = history.slice(0, RECENT);
 
@@ -107,7 +112,7 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
           {
             width,
             backgroundColor: theme.surface,
-            paddingTop: insets.top + spacing.md,
+            paddingTop: insets.top + spacing.xl,
             paddingBottom: insets.bottom + spacing.lg,
             transform: [{ translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
           },
@@ -122,25 +127,34 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
         </View>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <View style={styles.nav}>
-            {items.map((it, i) => {
-              const active = pathname === it.match;
-              return (
-                <Pressable
-                  key={it.key}
-                  ref={i === 0 ? first : undefined}
-                  onPress={active ? onClose : go(it.path)}
-                  accessibilityRole="link"
-                  aria-current={active ? 'page' : undefined}
-                  style={({ pressed }) => [styles.navItem, { backgroundColor: active ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
-                  {it.icon(theme.ink)}
-                  <Text variant="item" style={styles.navLabel} numberOfLines={1}>
-                    {it.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {groups.map((group, g) => (
+            <View key={g}>
+              {g > 0 ? (
+                <View style={styles.divider}>
+                  <Hairline />
+                </View>
+              ) : null}
+              <View style={styles.nav}>
+                {group.map((it) => {
+                  const active = pathname === it.match;
+                  return (
+                    <Pressable
+                      key={it.key}
+                      ref={it.key === 'home' ? first : undefined}
+                      onPress={active ? onClose : go(it.path)}
+                      accessibilityRole="link"
+                      aria-current={active ? 'page' : undefined}
+                      style={({ pressed }) => [styles.navItem, { backgroundColor: active ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
+                      {it.icon(theme.ink)}
+                      <Text variant="item" style={styles.navLabel} numberOfLines={1}>
+                        {it.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
 
           <View style={styles.divider}>
             <Hairline />
@@ -164,14 +178,14 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
           )}
         </ScrollView>
 
-        <View style={styles.foot}>
+        <View style={[styles.foot, { borderTopColor: theme.border }]}>
           <Pressable onPress={newCalc} accessibilityRole="button" style={({ pressed }) => [styles.cta, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
             <ComposeIcon color={theme.onAccent} size={20} />
             <Text variant="bodySemibold" color="onAccent" style={{ fontSize: 16 }}>
               Nowe obliczenie
             </Text>
           </Pressable>
-          <IconButton accessibilityLabel={t.settings.title} onPress={go('/settings')} size={50}>
+          <IconButton accessibilityLabel={t.settings.title} onPress={go('/settings')} size={48}>
             <GearIcon color={theme.ink} size={22} />
           </IconButton>
         </View>
@@ -182,18 +196,18 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
 
 const styles = StyleSheet.create({
   panel: { position: 'absolute', top: 0, bottom: 0, left: 0, paddingHorizontal: spacing.lg, borderTopRightRadius: 28, borderBottomRightRadius: 28 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg, paddingHorizontal: 4 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
-  brandText: { fontSize: 24, lineHeight: 30, letterSpacing: -0.5 },
-  scroll: { paddingBottom: spacing.lg },
-  nav: { gap: 2 },
-  navItem: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingHorizontal: 10, borderRadius: radius.md },
-  navLabel: { fontSize: 17, lineHeight: 22, flexShrink: 1 },
-  divider: { marginVertical: spacing.lg, marginHorizontal: 10 },
-  recentTitle: { marginHorizontal: 10, marginBottom: spacing.xs },
-  recent: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  recentText: { fontSize: 16, lineHeight: 22 },
-  recentEmpty: { marginHorizontal: 10 },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingTop: spacing.md },
-  cta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50, borderRadius: radius.pill, paddingHorizontal: 22 },
+  brandText: { fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  scroll: { paddingBottom: spacing.xl },
+  nav: { gap: 4 },
+  navItem: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 46, paddingHorizontal: 12, borderRadius: radius.md },
+  navLabel: { fontSize: 16, lineHeight: 21, flexShrink: 1 },
+  divider: { marginVertical: spacing.md, marginHorizontal: 12 },
+  recentTitle: { marginHorizontal: 12, marginTop: spacing.xs, marginBottom: spacing.sm },
+  recent: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 12 },
+  recentText: { fontSize: 15, lineHeight: 20 },
+  recentEmpty: { marginHorizontal: 12 },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingTop: spacing.lg, marginTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.pill, paddingHorizontal: 22 },
 });
