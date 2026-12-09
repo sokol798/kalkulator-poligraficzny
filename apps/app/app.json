@@ -2,7 +2,7 @@
   "expo": {
     "name": "DrukStudio",
     "slug": "kalkulator-poligraficzny",
-    "version": "1.16.3",
+    "version": "1.16.4",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "printcalc",
