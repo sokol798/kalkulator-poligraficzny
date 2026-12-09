@@ -93,21 +93,21 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
     void retry();
   };
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: '#eceff2' }}>
-      <Text style={{ fontSize: 20, fontWeight: '600', color: '#111111', textAlign: 'center' }}>{stale ? 'Jest nowa wersja kalkulatora' : 'Coś poszło nie tak'}</Text>
-      <Text style={{ fontSize: 14, color: '#5c6670', textAlign: 'center', maxWidth: 420 }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: '#0b0c0e' }}>
+      <Text style={{ fontSize: 20, fontWeight: '600', color: '#f2f2f0', textAlign: 'center' }}>{stale ? 'Jest nowa wersja kalkulatora' : 'Coś poszło nie tak'}</Text>
+      <Text style={{ fontSize: 14, color: '#a0a4ab', textAlign: 'center', maxWidth: 420 }}>
         {stale ? 'Wczytuję ją… Jeśli strona się nie odświeży, dotknij „Odśwież stronę”. Twoje dane zostają.' : 'Spróbuj ponownie. Jeśli błąd się powtarza, wyczyść zapisane dane aplikacji – historia i ustawienia zostaną usunięte.'}
       </Text>
-      {stale ? null : <Text style={{ fontSize: 12, color: '#5c6670', textAlign: 'center' }}>{error.message}</Text>}
+      {stale ? null : <Text style={{ fontSize: 12, color: '#a0a4ab', textAlign: 'center' }}>{error.message}</Text>}
       {stale ? (
-        <Pressable onPress={() => globalThis.location?.reload()} accessibilityRole="button" style={{ backgroundColor: '#111111', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 }}>
-          <Text style={{ color: '#ffffff', fontWeight: '600' }}>Odśwież stronę</Text>
+        <Pressable onPress={() => globalThis.location?.reload()} accessibilityRole="button" style={{ backgroundColor: '#f2f2f0', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 }}>
+          <Text style={{ color: '#141517', fontWeight: '600' }}>Odśwież stronę</Text>
         </Pressable>
       ) : null}
       {stale ? null : (
         <>
-          <Pressable onPress={() => void retry()} accessibilityRole="button" style={{ backgroundColor: '#111111', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 }}>
-            <Text style={{ color: '#ffffff', fontWeight: '600' }}>Spróbuj ponownie</Text>
+          <Pressable onPress={() => void retry()} accessibilityRole="button" style={{ backgroundColor: '#f2f2f0', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 }}>
+            <Text style={{ color: '#141517', fontWeight: '600' }}>Spróbuj ponownie</Text>
           </Pressable>
           <Pressable
             onPress={() => {
@@ -115,11 +115,11 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
               void retry();
             }}
             accessibilityRole="button"
-            style={{ borderRadius: 999, borderWidth: 1, borderColor: '#dbe0e5', paddingHorizontal: 22, paddingVertical: 12 }}>
-            <Text style={{ color: '#111111' }}>Wróć do ekranu głównego</Text>
+            style={{ borderRadius: 999, borderWidth: 1, borderColor: '#2e3137', paddingHorizontal: 22, paddingVertical: 12 }}>
+            <Text style={{ color: '#f2f2f0' }}>Wróć do ekranu głównego</Text>
           </Pressable>
-          <Pressable onPress={reset} accessibilityRole="button" style={{ borderRadius: 999, borderWidth: 1, borderColor: '#dbe0e5', paddingHorizontal: 22, paddingVertical: 12 }}>
-            <Text style={{ color: '#111111' }}>Wyczyść dane i uruchom ponownie</Text>
+          <Pressable onPress={reset} accessibilityRole="button" style={{ borderRadius: 999, borderWidth: 1, borderColor: '#2e3137', paddingHorizontal: 22, paddingVertical: 12 }}>
+            <Text style={{ color: '#f2f2f0' }}>Wyczyść dane i uruchom ponownie</Text>
           </Pressable>
         </>
       )}

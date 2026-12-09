@@ -129,8 +129,8 @@ export const SETTINGS_ITEMS: SettingsItemDef[] = [
         key: 'theme',
         title: 'Kolory',
         options: [
-          { value: 'light', label: 'Biały' },
           { value: 'dark', label: 'Czarny' },
+          { value: 'light', label: 'Biały' },
           { value: 'system', label: 'Automatyczny (jak w systemie)' },
         ],
       },

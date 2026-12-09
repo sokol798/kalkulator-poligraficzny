@@ -96,7 +96,7 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.19)
+## 6. Ekrany i narzędzia (wersja 1.20)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
@@ -117,7 +117,7 @@ Komputer (`hooks/use-wide.ts`): od 1100 px szerokości okna menu boczne jest sta
 | `/pick-format`, `/pick-sheet` | Wybór formatu / arkusza | Foldery produktów z ikonami (`lib/product-formats.ts`, ~200 formatów); w folderze pasek filtrów i kafelki z rysunkiem produktu (`components/product-thumb.tsx`: bigi folderów, koło naklejek, klapka koperty, grzbiet książki…) w grupach; arkusze w seriach A, B, RA, SRA, handlowe, długie. |
 | `/card` | Karta zlecenia | Dokument: nazwa i data, cztery najważniejsze liczby, rozkład użytków, sekcje Produkt / Arkusz i układ / Arkusze i papier / Koszt lub Wycena (`cardSections` w `lib/export.ts` – te same w PDF i tekście), dane firmy (z ustawień), PDF, udostępnianie, kopiowanie linku. |
 | `/library`, `/history` | Biblioteka, Historia | Własne i standardowe formaty/arkusze; zapisane obliczenia. |
-| `/settings`, `/settings/[item]` | Ustawienia | Kafelki Biblioteka/Historia, wartości domyślne, motyw, jednostki, dane, dokumenty. |
+| `/settings`, `/settings/[item]` | Ustawienia | Kafelki Biblioteka/Historia, wartości domyślne, motyw (domyślnie czarny), jednostki, dane, dokumenty. |
 | `/regulamin`, `/polityka-prywatnosci`, `/polityka-cookies`, `/licencje`, `/help` | Dokumenty i pomoc | |
 | `/kalkulator-uzytkow`, `/kalkulator-arkuszy`, `/kalkulator-papieru`, `/kalkulator-grzbietu`, `/kalkulator-dpi`, `/specyfikacja-do-druku`, `/baza-drukarni` | Poradniki (SEO) | Jak liczyć, przykład policzony na żywo silnikiem `@printcalc/core`, pytania i odpowiedzi, przycisk do narzędzia. Treść: `features/guides/guides.json` (z niej również tytuły, opisy, mapa strony i dane FAQPage w `scripts/postbuild-web.mjs`); ekran: `features/guides/guide-screen.tsx`. |
 

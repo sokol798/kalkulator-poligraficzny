@@ -1,4 +1,5 @@
-:root { color-scheme: light dark; }
+:root { color-scheme: dark light; }
+html, body { background: #0b0c0e; }
 html, body, #root { height: 100%; }
 body { margin: 0; -webkit-font-smoothing: antialiased; font-family: Inter, system-ui, sans-serif; }
 input { font-variant-numeric: tabular-nums; }

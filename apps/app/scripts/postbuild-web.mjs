@@ -24,8 +24,8 @@ const fontFaces = [400, 500, 600]
 /** Wspólna część <head>; tytuł, opis i adres są osobne dla każdej podstrony (SEO, podgląd linku). */
 const headFor = (pageTitle, pageDescription, pageUrl) => [
   `<meta name="description" content="${pageDescription}"/>`,
-  `<meta name="theme-color" content="#eceff2"/>`,
-  `<meta name="color-scheme" content="light dark"/>`,
+  `<meta name="theme-color" content="#0b0c0e"/>`,
+  `<meta name="color-scheme" content="dark light"/>`,
   `<meta name="referrer" content="strict-origin-when-cross-origin"/>`,
   `<meta name="format-detection" content="telephone=no"/>`,
   `<meta name="apple-mobile-web-app-capable" content="yes"/>`,
@@ -165,7 +165,7 @@ function patch(file) {
   html = html.replace('</head>', `${headFor(pageTitle, pageDescription, siteUrl + route)}${faqJsonLd(route)}</head>`);
   html = html.replace(
     /<body>/,
-    '<body><noscript><p style="font-family:sans-serif;padding:24px">DrukStudio wymaga włączonej obsługi JavaScript w przeglądarce.</p></noscript>',
+    '<body><noscript><p style="font-family:sans-serif;padding:24px;color:#f2f2f0">DrukStudio wymaga włączonej obsługi JavaScript w przeglądarce.</p></noscript>',
   );
   // CSP na początku <head>, żeby obejmowała wszystkie kolejne elementy strony.
   html = html.replace(/<head>/, `<head>${csp(html)}`);
@@ -191,8 +191,8 @@ fs.writeFileSync(
       start_url: `${base}/`,
       scope: `${base}/`,
       display: 'standalone',
-      background_color: '#eceff2',
-      theme_color: '#eceff2',
+      background_color: '#0b0c0e',
+      theme_color: '#0b0c0e',
       icons: [
         { src: `${base}/icon-192.png`, sizes: '192x192', type: 'image/png' },
         { src: `${base}/icon-512.png`, sizes: '512x512', type: 'image/png' },

@@ -56,7 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   companyContact: '',
   autoSave: false,
   unit: 'mm',
-  theme: 'light',
+  theme: 'dark',
 };
 
 export interface CustomSheet {
@@ -224,7 +224,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'printcalc-v3',
-      version: 8,
+      version: 9,
       migrate: (persisted, version) => {
         const st = persisted as Partial<AppState>;
         if (version < 4 && st.inputs) st.inputs = { ...st.inputs, marginTop: st.inputs.marginTop ?? null };
@@ -236,8 +236,6 @@ export const useAppStore = create<AppState>()(
             ...rest,
             wastePercent: wasteEnabled ? (rest.wastePercent ?? 5) : 0,
             pricePerSheet: priceEnabled ? (rest.pricePerSheet ?? 0) : 0,
-            // Domyślnie biały; zachowujemy tylko świadomy wybór motywu czarnego.
-            theme: rest.theme === 'dark' ? 'dark' : 'light',
           };
           // Wcześniej naddatek i cena były wyłączane przełącznikiem, a w danych zostawały wartości domyślne.
           // Zerujemy je w bieżących danych i w historii, żeby „Powtórz” dawało ten sam wynik co zapisany.
@@ -255,6 +253,11 @@ export const useAppStore = create<AppState>()(
           if (st.settings) st.settings = { ...DEFAULT_SETTINGS, ...st.settings };
           if (st.inputs) st.inputs = { ...q, ...st.inputs };
           if (st.history) st.history = st.history.map((h) => ({ ...h, inputs: { ...q, ...h.inputs } }));
+        }
+        if (version < 9 && st.settings) {
+          // Od wersji 1.20 domyślny jest motyw czarny. Wcześniej „biały” zapisywał się sam jako domyślny,
+          // więc przełączamy wszystkich raz na czarny; biały można włączyć z powrotem w ustawieniach.
+          st.settings = { ...st.settings, theme: 'dark' };
         }
         return st as AppState;
       },
