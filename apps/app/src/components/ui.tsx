@@ -287,9 +287,13 @@ export function Footer({ note }: { note?: boolean }) {
     <View role="contentinfo" style={styles.footer}>
       <View style={styles.footerLinks}>
         {link(t.footer.terms, '/regulamin')}
-        <Text variant="small" color="muted">·</Text>
+        <Text variant="small" color="muted" aria-hidden>
+          {' · '}
+        </Text>
         {link(t.footer.privacy, '/polityka-prywatnosci')}
-        <Text variant="small" color="muted">·</Text>
+        <Text variant="small" color="muted" aria-hidden>
+          {' · '}
+        </Text>
         {link(t.footer.licenses, '/licencje')}
       </View>
       {note ? (
@@ -314,7 +318,7 @@ export function Empty({ children }: PropsWithChildren) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   footer: { paddingTop: spacing.lg, paddingBottom: spacing.sm, alignItems: 'center', gap: spacing.xs },
-  footerLinks: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' },
+  footerLinks: { flexDirection: 'row', gap: 2, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' },
   scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: layout.pagePadding },
   content: { width: '100%', maxWidth: layout.maxContentWidth, gap: spacing.md },
   main: { gap: spacing.md },

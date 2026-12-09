@@ -86,6 +86,15 @@ describe('kalkulator klasyczny – przypadki brzegowe', () => {
     expect(press('<5', s).entry).toBe('5');
     expect(press('<.', s).entry).toBe('0.');
   });
+  it('duże iloczyny: dokładnie do 2⁵³, dalej zapis wykładniczy zamiast fałszywych zer', () => {
+    expect(press('9999999*9999999=').entry).toBe('99999980000001');
+    expect(press('123456789*1000000=').entry).toBe('123456789000000');
+    const big = press('99999999*99999999=');
+    expect(big.entry).toMatch(/e/);
+    expect(formatEntry(big.entry)).toBe('9,9999998e+15');
+    expect(press('0.1+0.2=').entry).toBe('0.3');
+    expect(press('1.1*1.1=').entry).toBe('1.21');
+  });
   it('zapis wykładniczy bez zbędnego przecinka', () => {
     expect(formatNumber(1e21)).toBe('1e+21');
     expect(formatNumber(1.5e-7)).toBe('1,5e−7');

@@ -269,6 +269,9 @@ for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.tx
   const r = await page.request.get(`${url}${f}`);
   check(r.ok() && (await r.body()).length > 0, `plik ${f}`);
 }
+const metaDescriptions = ['index', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'drukarnie', 'help'].map((f) => (fs.readFileSync(path.join(dist, `${f}.html`), 'utf8').match(/<meta name="description" content="([^"]*)"/) ?? [])[1]);
+check(metaDescriptions.every(Boolean) && new Set(metaDescriptions).size === metaDescriptions.length, 'każde narzędzie ma własny opis dla wyszukiwarek');
+check(/Regulamin · Prywatność · Licencje/.test(fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replace(/<[^>]+>/g, '')), 'stopka: odstępy wokół kropek także w tekście strony');
 check(external.size === 0, `brak połączeń z zewnętrznymi serwerami${external.size ? `: ${[...external].join(', ')}` : ''}`);
 check(errors.length === 0, `brak błędów w konsoli${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 

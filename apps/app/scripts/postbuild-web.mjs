@@ -11,7 +11,7 @@ const base = (app.experiments?.baseUrl ?? '').replace(/\/$/, '');
 const siteUrl = `https://sokol798.github.io${base}/`;
 const title = 'DrukStudio – poligrafia w jednym miejscu: użytki, arkusze, przelicznik, specyfikacja, baza drukarni';
 const description =
-  'DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia online: ile użytków zmieści się na arkuszu, ile arkuszy na nakład, waga i koszt papieru, karta zlecenia PDF, kalkulator klasyczny, przelicznik mm/cale/punkty/DPI generator specyfikacji pliku do druku i baza drukarni z całej Polski. Bez logowania.';
+  'DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia online: ile użytków zmieści się na arkuszu, ile arkuszy na nakład, waga i koszt papieru, karta zlecenia PDF, kalkulator klasyczny, przelicznik mm/cale/punkty/DPI, generator specyfikacji pliku do druku i baza drukarni z całej Polski. Bez logowania.';
 
 const fontFaces = [400, 500, 600]
   .flatMap((w) => [
@@ -20,8 +20,9 @@ const fontFaces = [400, 500, 600]
   ].map(([sub, range]) => `@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:${w};src:url(${base}/fonts/inter-${sub}-${w}-normal.woff2) format('woff2');unicode-range:${range}}`))
   .join('');
 
-const head = [
-  `<meta name="description" content="${description}"/>`,
+/** Wspólna część <head>; tytuł, opis i adres są osobne dla każdej podstrony (SEO, podgląd linku). */
+const headFor = (pageTitle, pageDescription, pageUrl) => [
+  `<meta name="description" content="${pageDescription}"/>`,
   `<meta name="theme-color" content="#eceff2"/>`,
   `<meta name="color-scheme" content="light dark"/>`,
   `<meta name="referrer" content="strict-origin-when-cross-origin"/>`,
@@ -37,16 +38,16 @@ const head = [
   `<meta property="og:type" content="website"/>`,
   `<meta property="og:locale" content="pl_PL"/>`,
   `<meta property="og:site_name" content="DrukStudio"/>`,
-  `<meta property="og:title" content="${title}"/>`,
-  `<meta property="og:description" content="${description}"/>`,
-  `<meta property="og:url" content="${siteUrl}"/>`,
+  `<meta property="og:title" content="${pageTitle}"/>`,
+  `<meta property="og:description" content="${pageDescription}"/>`,
+  `<meta property="og:url" content="${pageUrl}"/>`,
   `<meta property="og:image" content="${siteUrl}og.png"/>`,
   `<meta property="og:image:width" content="1200"/>`,
   `<meta property="og:image:height" content="630"/>`,
   `<meta property="og:image:alt" content="DrukStudio – logo i opis"/>`,
   `<meta name="twitter:card" content="summary_large_image"/>`,
-  `<meta name="twitter:title" content="${title}"/>`,
-  `<meta name="twitter:description" content="${description}"/>`,
+  `<meta name="twitter:title" content="${pageTitle}"/>`,
+  `<meta name="twitter:description" content="${pageDescription}"/>`,
   `<meta name="twitter:image" content="${siteUrl}og.png"/>`,
   `<style id="inter-font">${fontFaces}</style>`,
   `<script type="application/ld+json">${JSON.stringify({
@@ -88,6 +89,21 @@ const PAGE_TITLES = {
   'pick-sheet': 'Wybierz arkusz – DrukStudio',
   'pick-format': 'Wybierz format – DrukStudio',
 };
+const PAGE_DESCRIPTIONS = {
+  poligraficzny:
+    'Darmowy kalkulator poligraficzny online: ile użytków zmieści się na arkuszu (z obrotem o 90°, spadami i marginesami), ile arkuszy na nakład z naddatkiem, waga i koszt papieru, podgląd arkusza i karta zlecenia PDF.',
+  kalkulator: 'Prosty kalkulator klasyczny online: dodawanie, odejmowanie, mnożenie, dzielenie i procenty, z kolejnością działań i polskim zapisem liczb. Bez reklam i logowania.',
+  przelicznik:
+    'Przelicznik dla drukarni i grafików: mm, cm, cale i punkty, piksele i DPI, czy zdjęcie wystarczy do druku, waga papieru (kg ↔ arkusze), grubość stosu, grzbiet książki, m² i skalowanie.',
+  specyfikacja:
+    'Generator specyfikacji pliku do druku: format netto i brutto, spady, marginesy bezpieczeństwa, CMYK i profil ICC, rozdzielczość, fonty i PDF – gotowy tekst do skopiowania lub wysłania grafikowi.',
+  drukarnie: 'Baza drukarni w Polsce: 800 drukarni ze wszystkich województw z telefonem, e-mailem i stroną. Filtry: województwo i rodzaj druku – offset, cyfrowy, wielki format, książki, opakowania, etykiety.',
+  'o-kalkulatorze': 'O DrukStudio: darmowe narzędzia dla drukarni, grafików i przygotowalni DTP. Dane zostają na Twoim urządzeniu, bez logowania i bez reklam.',
+  help: 'Jak DrukStudio liczy użytki i arkusze: spady, obszar zadruku i chwyt maszyny, obrót użytków o 90°, zaokrąglanie arkuszy w górę, naddatek, koszt i waga papieru.',
+  regulamin: 'Regulamin serwisu DrukStudio – zasady korzystania z bezpłatnych narzędzi poligraficznych.',
+  'polityka-prywatnosci': 'Polityka prywatności DrukStudio – dane obliczeń i ustawienia zostają w przeglądarce na Twoim urządzeniu.',
+  licencje: 'Licencje DrukStudio i bibliotek open source użytych w aplikacji.',
+};
 /** Strony pomocnicze (edycja, wybór) nie powinny trafiać do wyszukiwarki jako osobne wyniki. */
 const NOINDEX = /^(card|edit-|pick-|new-|settings|history|library|information|\+not-found|_sitemap)/;
 
@@ -97,11 +113,12 @@ function patch(file) {
   if (html.includes('id="inter-font"')) return;
   const route = path.relative(dist, file).replace(/\\/g, '/').replace(/(index)?\.html$/, '').replace(/\/$/, '');
   const pageTitle = PAGE_TITLES[route] ?? title;
+  const pageDescription = PAGE_DESCRIPTIONS[route] ?? description;
   html = html.replace(/<title>[^<]*<\/title>/g, '');
   html = html.replace('</head>', `<title>${pageTitle}</title><link rel="canonical" href="${siteUrl}${route}"/>${NOINDEX.test(route) ? '<meta name="robots" content="noindex"/>' : ''}</head>`);
   html = html.replace(/<html lang="[^"]*"/, '<html lang="pl"');
   html = html.replace(/<meta name="viewport" content="[^"]*"\/>/, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>');
-  html = html.replace('</head>', `${head}</head>`);
+  html = html.replace('</head>', `${headFor(pageTitle, pageDescription, siteUrl + route)}</head>`);
   html = html.replace(
     /<body>/,
     '<body><noscript><p style="font-family:sans-serif;padding:24px">DrukStudio wymaga włączonej obsługi JavaScript w przeglądarce.</p></noscript>',

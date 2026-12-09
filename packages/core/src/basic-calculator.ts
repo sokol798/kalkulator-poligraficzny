@@ -26,9 +26,13 @@ export function initialBasicState(): BasicCalcState {
 
 const PREC: Record<BasicOp, number> = { '+': 1, '−': 1, '×': 2, '÷': 2 };
 
-/** Zaokrąglenie do 12 cyfr znaczących (usuwa błędy typu 0.30000000000000004). */
+/**
+ * Zaokrąglenie do 12 cyfr znaczących (usuwa błędy typu 0.30000000000000004).
+ * Liczby całkowite znane dokładnie (do 2⁵³) zostają bez zmian, żeby 9 999 999 × 9 999 999 = 99 999 980 000 001.
+ */
 export function clean(n: number): number {
   if (!Number.isFinite(n) || n === 0) return n === 0 ? 0 : n;
+  if (Number.isSafeInteger(n)) return n;
   return Number(n.toPrecision(12));
 }
 
@@ -60,10 +64,13 @@ export function evaluateTokens(tokens: (number | BasicOp)[]): number {
 const lastToken = (s: BasicCalcState) => s.tokens[s.tokens.length - 1];
 const digitsIn = (entry: string) => entry.replace(/[^0-9]/g, '').length;
 
-/** Liczba do tekstu wpisu (bez notacji wykładniczej dla zwykłych wartości). */
+/**
+ * Liczba do tekstu wpisu. Bardzo duże (≥ 10¹⁵) i bardzo małe wartości – w zapisie wykładniczym,
+ * bo pełne cyfry sugerowałyby dokładność, której liczba zmiennoprzecinkowa już nie ma.
+ */
 function toEntry(n: number): string {
   const c = clean(n);
-  if (Math.abs(c) >= 1e15 || (c !== 0 && Math.abs(c) < 1e-9)) return String(c);
+  if (Math.abs(c) >= 1e15 || (c !== 0 && Math.abs(c) < 1e-9)) return c.toExponential();
   return String(c);
 }
 

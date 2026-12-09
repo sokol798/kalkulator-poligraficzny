@@ -34,6 +34,9 @@ describe('wycena', () => {
 });
 
 describe('papier', () => {
+  it('dane kontrolne: arkusz 0,5 m² (500 × 1000 mm) i 150 g/m² waży 75 g', () => {
+    expect(sheetWeightG(500, 1000, 150)).toBeCloseTo(75, 6);
+  });
   it('arkusz B1 707 × 1000, 130 g waży ok. 91,9 g; w 10 kg mieści się 108 arkuszy', () => {
     expect(sheetWeightG(707, 1000, 130)).toBeCloseTo(91.91, 2);
     expect(sheetsInKg(10, 707, 1000, 130)).toBe(108);

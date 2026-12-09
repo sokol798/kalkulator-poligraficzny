@@ -263,6 +263,11 @@ export function CalculatorScreen() {
                     </Text>
                   ) : null}
                   {calc.wasteSheets > 0 ? <Label>{t.calc.plusWaste(fmtInt(calc.wasteSheets))}</Label> : null}
+                  <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
+                    <Text variant="label" color="muted" style={{ textDecorationLine: 'underline' }}>
+                      Jak to policzono?
+                    </Text>
+                  </Pressable>
                 </>
               ) : (
                 <Text variant="label" color="danger">
