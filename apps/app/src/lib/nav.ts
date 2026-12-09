@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 
 /** Adres kalkulatora poligraficznego (pod „/” jest ekran powitalny). */
 export const CALC_ROUTE = '/poligraficzny' as const;
+/** Wynik kalkulatora poligraficznego – osobna strona. */
+export const RESULT_ROUTE = '/wynik' as const;
 
 export function goBack(): void {
   if (router.canGoBack()) router.back();

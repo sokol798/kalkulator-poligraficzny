@@ -96,7 +96,7 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.20)
+## 6. Ekrany i narzędzia (wersja 1.21)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
@@ -108,7 +108,8 @@ Komputer (`hooks/use-wide.ts`): od 1100 px szerokości okna menu boczne jest sta
 |---|---|---|
 | `/` | Ekran główny | U góry menu boczne i przełącznik trybu ciemnego; na środku „Co dziś liczymy?”; na dole 5 narzędzi. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
 | `/o-kalkulatorze` | O kalkulatorze | Opis serwisu i narzędzi, wersja, kontakt. `features/about/about-screen.tsx`. |
-| `/poligraficzny` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; kliknięcie wyniku otwiera kartę zlecenia; zapis, „Zresetuj”. Enter = „Oblicz” na komputerze; tam wynik stoi obok danych. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
+| `/poligraficzny` | Kalkulator poligraficzny – dane | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; na komputerze w dwóch kolumnach. „Oblicz” (lub Enter na komputerze) otwiera stronę `/wynik`; błąd danych (np. użytek większy niż arkusz) pokazuje się tutaj. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`) wczytuje dane i od razu otwiera wynik. |
+| `/wynik` | Wynik obliczenia | Osobna strona (`features/calculator/result-screen.tsx`), liczona na bieżąco z zapisanych danych: arkusze z podglądem rozkładu, użytki, waga, koszt, „Mniej papieru”, dane obliczenia z „Zmień dane”, wycena (netto/brutto), „Porównaj nakłady”; kliknięcie wyniku lub „Karta zlecenia” otwiera `/card`; zapis (zakładka), kopiowanie wyniku, nowe obliczenie. |
 | `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |
 | `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |
 | `/przelicznik` | Przelicznik | Foldery z ikonami (`?k=` w adresie): jednostki długości, piksele i DPI, zdjęcie do druku, waga papieru (kg ↔ arkusze, ryza), grubość arkusza i stosu, grzbiet książki, powierzchnia m² (koszt, obwód, oczka), skalowanie. Logika: `packages/core/src/units.ts`, `production.ts`; ikony: `features/converter/converter-icons.tsx`. |

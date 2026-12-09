@@ -84,6 +84,7 @@ const PAGE_TITLES = {
   przelicznik: 'Przelicznik jednostek: mm, cm, cale, punkty, DPI ↔ piksele – DrukStudio',
   specyfikacja: 'Generator specyfikacji pliku do druku: spady, CMYK, DPI, profil ICC – DrukStudio',
   drukarnie: 'Baza drukarni w Polsce: telefon, e-mail, strona – DrukStudio',
+  wynik: 'Wynik obliczenia – DrukStudio',
   card: 'Karta zlecenia – DrukStudio',
   library: 'Biblioteka formatów i arkuszy – DrukStudio',
   history: 'Historia obliczeń – DrukStudio',
@@ -112,7 +113,7 @@ const PAGE_DESCRIPTIONS = {
   licencje: 'Licencje DrukStudio i bibliotek open source użytych w aplikacji.',
 };
 /** Strony pomocnicze (edycja, wybór) nie powinny trafiać do wyszukiwarki jako osobne wyniki. */
-const NOINDEX = /^(card|edit-|pick-|new-|settings|history|library|information|\+not-found|_sitemap)/;
+const NOINDEX = /^(wynik|card|edit-|pick-|new-|settings|history|library|information|\+not-found|_sitemap)/;
 
 /** Dane strukturalne FAQPage dla poradników (pytania i odpowiedzi widoczne na stronie). */
 function faqJsonLd(route) {

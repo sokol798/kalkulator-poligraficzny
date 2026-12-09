@@ -194,7 +194,7 @@ export function CardScreen() {
         <PillButton kind="secondary" title={t.card.copyLink} icon={<LinkIcon color={theme.ink} />} style={styles.action} disabled={!calc.ups} onPress={() => void copyLink()} />
       </View>
       <View style={styles.actions}>
-        <PillButton kind="secondary" title="Zmień dane" onPress={() => (router.canGoBack() ? router.back() : router.replace(CALC_ROUTE))} style={styles.action} />
+        <PillButton kind="secondary" title="Zmień dane" onPress={() => router.dismissTo(CALC_ROUTE)} style={styles.action} />
         <PillButton
           kind="secondary"
           title={t.card.newCalc}
