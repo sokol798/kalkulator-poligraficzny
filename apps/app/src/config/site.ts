@@ -14,7 +14,7 @@ export const SITE = {
   issuesUrl: 'https://github.com/sokol798/kalkulator-poligraficzny/issues',
   /** Data wejścia w życie dokumentów. */
   legalDate: '9 grudnia 2026 r.',
-  version: '1.17.1',
+  version: '1.18.0',
 } as const;
 
 export function contactLine(): string {

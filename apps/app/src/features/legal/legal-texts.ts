@@ -37,7 +37,7 @@ export function termsSections(): LegalSection[] {
       title: '§ 3. Wymagania techniczne i zagrożenia',
       paragraphs: [
         'Do korzystania z Serwisu potrzebne jest urządzenie z dostępem do internetu i aktualną przeglądarką internetową (np. Safari, Chrome, Firefox, Edge) z włączoną obsługą JavaScript. Po pierwszym otwarciu podstawowe narzędzia działają także bez dostępu do internetu.',
-        'Aby zapamiętywać ustawienia, bibliotekę i historię obliczeń, przeglądarka musi zezwalać na zapis danych witryny (localStorage). Bez tego Serwis działa, ale nie zapamiętuje danych między wizytami.',
+        'Aby zapamiętywać ustawienia, bibliotekę i historię obliczeń, przeglądarka musi zezwalać na zapis danych witryny (localStorage). Bez tego Serwis działa, ale nie zapamiętuje danych między wizytami. Serwis nie używa plików cookies – szczegóły opisuje Polityka cookies.',
         `Korzystanie z internetu wiąże się z typowymi zagrożeniami, takimi jak złośliwe oprogramowanie czy strony podszywające się pod znane serwisy. Zalecamy aktualizowanie przeglądarki i systemu oraz sprawdzanie, czy adres w pasku przeglądarki to ${SITE.url}.`,
         'Dane zapisane w Serwisie są przechowywane na urządzeniu Użytkownika – może je zobaczyć każda osoba mająca dostęp do tego urządzenia i profilu przeglądarki. Na urządzeniu współdzielonym warto po pracy usunąć dane (Ustawienia › Usuń dane z tego urządzenia).',
         'Link do obliczenia lub specyfikacji zawiera wprowadzone parametry w adresie strony. Każdy, kto otrzyma link, zobaczy te parametry.',
@@ -79,7 +79,7 @@ export function termsSections(): LegalSection[] {
     {
       title: '§ 8. Postanowienia końcowe',
       paragraphs: [
-        'Zasady przetwarzania danych osobowych opisuje Polityka prywatności dostępna w Serwisie.',
+        'Zasady przetwarzania danych osobowych opisuje Polityka prywatności, a informacje zapisywane w przeglądarce – Polityka cookies. Oba dokumenty są dostępne w Serwisie.',
         'Usługodawca może zmienić Regulamin z ważnych przyczyn, w szczególności zmiany przepisów lub funkcji Serwisu. Zmieniony Regulamin obowiązuje od chwili opublikowania w Serwisie i dotyczy korzystania z Serwisu po tej chwili.',
         'W sprawach nieuregulowanych stosuje się przepisy prawa polskiego, w szczególności Kodeksu cywilnego, ustawy o świadczeniu usług drogą elektroniczną i ustawy o prawach konsumenta. Wybór prawa polskiego nie pozbawia konsumenta ochrony przysługującej mu na podstawie przepisów, których nie można wyłączyć umową.',
         `Regulamin obowiązuje od ${SITE.legalDate}`,
@@ -110,8 +110,8 @@ export function privacySections(): LegalSection[] {
       paragraphs: [
         'Ustawienia (w tym dane firmy, jeśli wpiszesz je do wydruków), wprowadzone parametry, własne formaty i arkusze oraz historia obliczeń są zapisywane wyłącznie w pamięci Twojej przeglądarki (localStorage). Nie są przesyłane do Administratora ani do nikogo innego – Administrator nie ma do nich dostępu.',
         'Zapis historii obliczeń jest domyślnie wyłączony; możesz go włączyć w Ustawieniach (Historia › Zapisuj automatycznie). Obliczenie możesz też zapisać ręcznie.',
-        'Aby Serwis działał bez internetu, przeglądarka przechowuje kopię plików strony (pamięć podręczna service workera). Są to wyłącznie pliki Serwisu – bez Twoich danych.',
-        'Zapis danych na urządzeniu jest niezbędny do świadczenia usługi, o którą prosisz (zapamiętanie ustawień i historii, działanie bez internetu), dlatego nie wymaga odrębnej zgody – mieści się w wyjątku przewidzianym w ustawie z dnia 12 lipca 2024 r. – Prawo komunikacji elektronicznej dla informacji niezbędnych do świadczenia usługi żądanej przez użytkownika.',
+        'Aby Serwis działał bez internetu, przeglądarka przechowuje kopię plików strony (pamięć podręczna service workera). Są to wyłącznie pliki Serwisu – bez Twoich danych i bez parametrów otwieranych linków.',
+        'Zapis danych na urządzeniu jest konieczny do świadczenia usługi, o którą prosisz (zapamiętanie ustawień i historii, działanie bez internetu), dlatego nie wymaga odrębnej zgody – art. 399 ust. 3 ustawy z dnia 12 lipca 2024 r. – Prawo komunikacji elektronicznej. Dokładną listę zapisywanych informacji zawiera Polityka cookies.',
         'Dane usuniesz w każdej chwili: Ustawienia › Usuń dane z tego urządzenia albo przez usunięcie danych witryny w ustawieniach przeglądarki (usuwa to także kopię plików strony).',
       ],
     },
@@ -144,7 +144,7 @@ export function privacySections(): LegalSection[] {
       title: '7. Dane w bazie drukarni',
       paragraphs: [
         'Baza drukarni zawiera nazwy firm, miejscowości, adresy, służbowe numery telefonów, adresy e-mail i strony internetowe drukarni. Jeśli drukarnię prowadzi osoba fizyczna (np. w ramach jednoosobowej działalności gospodarczej), część tych informacji może stanowić jej dane osobowe.',
-        'Źródło danych: publicznie dostępne strony internetowe drukarni. Zbieramy wyłącznie dane kontaktowe, które firma sama opublikowała w celu kontaktu z klientami.',
+        'Źródło danych: publicznie dostępne strony internetowe drukarni. Zbieramy wyłącznie dane kontaktowe, które firma sama opublikowała w celu kontaktu z klientami. Ponieważ indywidualne powiadomienie każdej firmy wymagałoby niewspółmiernie dużego wysiłku, informacje wymagane przez art. 14 RODO udostępniamy publicznie w tym punkcie (art. 14 ust. 5 lit. b RODO).',
         'Cel i podstawa: udostępnienie bezpłatnej, informacyjnej listy drukarni (art. 6 ust. 1 lit. f RODO – prawnie uzasadniony interes polegający na ułatwieniu kontaktu z firmami poligraficznymi). Lista nie jest reklamą ani rankingiem i nie służy do wysyłania ofert.',
         'Odbiorcy: użytkownicy Serwisu oraz dostawca hostingu (pkt 5). Dane przechowujemy do czasu zgłoszenia sprzeciwu lub prośby o usunięcie albo do chwili, gdy okażą się nieaktualne.',
         'Drukarnia może w każdej chwili zażądać sprostowania lub usunięcia wpisu albo wnieść sprzeciw wobec przetwarzania – wystarczy napisać na adres kontaktowy Serwisu. Wpis poprawiamy lub usuwamy bez zbędnej zwłoki, najpóźniej w ciągu miesiąca.',
@@ -161,6 +161,63 @@ export function privacySections(): LegalSection[] {
     {
       title: '9. Zmiany',
       paragraphs: [`Polityka obowiązuje od ${SITE.legalDate} Gdy zmienia się sposób działania Serwisu, aktualizujemy Politykę i publikujemy jej nową wersję w Serwisie z nową datą.`],
+    },
+  ];
+}
+
+/** Polityka cookies: opisuje faktyczny zapis w przeglądarce (sprawdzony testem na działającej stronie). */
+export function cookiesSections(): LegalSection[] {
+  return [
+    {
+      title: '1. Czym są cookies i podobne technologie',
+      paragraphs: [
+        'Pliki cookies (ciasteczka) to niewielkie informacje, które strona internetowa zapisuje w przeglądarce. Podobnie działają inne sposoby zapisu na urządzeniu: pamięć lokalna (localStorage), pamięć sesji (sessionStorage) i pamięć podręczna plików strony.',
+        'Przepisy – art. 399 ustawy z dnia 12 lipca 2024 r. – Prawo komunikacji elektronicznej – traktują wszystkie te technologie tak samo, dlatego opisujemy tu każdy zapis na Twoim urządzeniu, a nie tylko pliki cookies.',
+      ],
+    },
+    {
+      title: '2. Pliki cookies',
+      paragraphs: [
+        `Serwis „${SITE.name}” nie zapisuje i nie odczytuje żadnych plików cookies – ani własnych, ani podmiotów trzecich. Nie ma cookies analitycznych, reklamowych, społecznościowych ani służących do śledzenia.`,
+        'Serwis nie łączy się z zewnętrznymi serwerami (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Według naszego sprawdzenia serwer hostingu (GitHub Pages) również nie ustawia plików cookies przy otwieraniu Serwisu.',
+      ],
+    },
+    {
+      title: '3. Co zapisujemy w przeglądarce',
+      paragraphs: [
+        'Pamięć lokalna (localStorage), wpis „printcalc-v3” – ustawienia (motyw, jednostka, spady, marginesy, ceny, dane firmy do wydruków, jeśli je wpiszesz), dane bieżącego obliczenia, własne formaty i arkusze oraz historia obliczeń. Cel: zapamiętanie Twojej pracy między wizytami. Czas: do chwili, gdy usuniesz dane.',
+        'Pamięć sesji (sessionStorage), wpisy „printcalc-stale-reload” i „legacy-sw-cleared” – techniczne znaczniki, dzięki którym strona po aktualizacji Serwisu odświeża się tylko raz. Nie zawierają Twoich danych. Czas: do zamknięcia karty przeglądarki.',
+        'Pamięć podręczna plików (Cache Storage „printcalc-offline” i service worker „app-sw.js”) – kopia plików Serwisu (strony, skrypty, czcionki, ikony). Cel: działanie bez internetu i szybsze otwieranie. Nie zawiera Twoich danych ani parametrów otwieranych linków. Czas: do usunięcia danych witryny albo zastąpienia plików nowszą wersją Serwisu.',
+        'Żadna z tych informacji nie jest wysyłana do nas ani do innych podmiotów i nie służy do rozpoznawania Cię ani śledzenia.',
+      ],
+    },
+    {
+      title: '4. Dlaczego nie pytamy o zgodę',
+      paragraphs: [
+        'Baner z prośbą o zgodę jest potrzebny tylko wtedy, gdy strona zapisuje informacje, które nie są konieczne do jej działania (np. analityka lub reklamy). W Serwisie takich zapisów nie ma.',
+        'Wszystko, co zapisujemy, jest konieczne do dostarczenia usługi, z której korzystasz: zapamiętania ustawień i historii oraz działania bez internetu. W takim przypadku przepisy nie wymagają zgody (art. 399 ust. 3 ustawy – Prawo komunikacji elektronicznej).',
+      ],
+    },
+    {
+      title: '5. Jak usunąć lub zablokować zapis',
+      paragraphs: [
+        'W Serwisie: Ustawienia › Usuń dane z tego urządzenia – usuwa ustawienia, własne formaty i arkusze oraz historię z pamięci lokalnej.',
+        'W przeglądarce: usuń dane witryny (zwykle Ustawienia › Prywatność › Dane witryn lub „Wyczyść dane przeglądania”). Usuwa to wszystko, co Serwis zapisał, łącznie z kopią plików do pracy bez internetu.',
+        'Możesz też zablokować zapis danych witryn w ustawieniach przeglądarki albo korzystać z trybu prywatnego (incognito). Serwis będzie działał, ale nie zapamięta ustawień ani historii i może nie działać bez internetu.',
+      ],
+    },
+    {
+      title: '6. Strony zewnętrzne',
+      paragraphs: [
+        'Odnośniki w bazie drukarni prowadzą do stron internetowych drukarni. Strony te mogą używać własnych plików cookies – na zasadach opisanych w ich politykach. Serwis nie ma na to wpływu.',
+      ],
+    },
+    {
+      title: '7. Zmiany i kontakt',
+      paragraphs: [
+        'Jeśli Serwis zacznie korzystać z plików cookies lub narzędzi wymagających zgody, zaktualizujemy tę politykę i poprosimy o zgodę, zanim cokolwiek zapiszemy.',
+        `Pytania: ${contactLine()}. Polityka obowiązuje od ${SITE.legalDate}`,
+      ],
     },
   ];
 }

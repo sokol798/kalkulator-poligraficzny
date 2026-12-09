@@ -276,7 +276,7 @@ export function Hairline() {
 
 /** Stopka z informacją o prawach autorskich. */
 export function Footer({ note }: { note?: boolean }) {
-  const link = (label: string, href: '/regulamin' | '/polityka-prywatnosci' | '/licencje') => (
+  const link = (label: string, href: '/regulamin' | '/polityka-prywatnosci' | '/polityka-cookies' | '/licencje') => (
     <Pressable onPress={() => router.push(href)} accessibilityRole="link" hitSlop={6}>
       <Text variant="small" color="muted" style={{ textDecorationLine: 'underline' }}>
         {label}
@@ -291,6 +291,10 @@ export function Footer({ note }: { note?: boolean }) {
           {' · '}
         </Text>
         {link(t.footer.privacy, '/polityka-prywatnosci')}
+        <Text variant="small" color="muted" aria-hidden>
+          {' · '}
+        </Text>
+        {link(t.footer.cookies, '/polityka-cookies')}
         <Text variant="small" color="muted" aria-hidden>
           {' · '}
         </Text>

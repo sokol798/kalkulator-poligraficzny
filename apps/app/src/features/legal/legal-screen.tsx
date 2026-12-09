@@ -1,18 +1,53 @@
 /** Ekran dokumentu prawnego (regulamin / polityka prywatności / licencje). */
+import { Link, type Href } from 'expo-router';
 import Head from 'expo-router/head';
-import { Linking, Platform, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, Label, Screen, StackHeader, Text } from '@/components/ui';
+import { ChevronRight } from '@/components/icons';
+import { Card, Hairline, Label, Screen, StackHeader, Text } from '@/components/ui';
 import { SITE } from '@/config/site';
-import { privacySections, termsSections, type LegalSection } from '@/features/legal/legal-texts';
+import { cookiesSections, privacySections, termsSections, type LegalSection } from '@/features/legal/legal-texts';
 import { spacing } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
 
-function Doc({ title, intro, sections, children }: { title: string; intro?: string; sections: LegalSection[]; children?: React.ReactNode }) {
+/** Wszystkie dokumenty – każdy pokazuje na dole odnośniki do pozostałych. */
+const DOCS: { title: string; href: string }[] = [
+  { title: 'Regulamin', href: '/regulamin' },
+  { title: 'Polityka prywatności', href: '/polityka-prywatnosci' },
+  { title: 'Polityka cookies', href: '/polityka-cookies' },
+  { title: 'Licencje', href: '/licencje' },
+];
+
+function RelatedDocs({ current }: { current: string }) {
+  const theme = useTheme();
+  const items = DOCS.filter((d) => d.title !== current);
+  return (
+    <Card style={{ paddingVertical: 4, gap: 0 }}>
+      {items.map((d, i) => (
+        <View key={d.href}>
+          {/* <Link asChild> przekazuje dalej tylko pojedynczy obiekt stylu, stąd StyleSheet.flatten. */}
+          <Link href={d.href as Href} asChild>
+            <Pressable accessibilityRole="link" style={StyleSheet.flatten(styles.docLink)}>
+              <Text variant="body" style={{ flex: 1 }}>
+                {d.title}
+              </Text>
+              <ChevronRight color={theme.muted} />
+            </Pressable>
+          </Link>
+          {i < items.length - 1 ? <Hairline /> : null}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Doc({ title, intro, sections, children, dated = true }: { title: string; intro?: string; sections: LegalSection[]; children?: React.ReactNode; dated?: boolean }) {
   return (
     <Screen header={<StackHeader title={title} />} footer>
       <Head>
         <title>{`${title} · ${SITE.name}`}</title>
       </Head>
+      {dated ? <Label style={{ marginHorizontal: spacing.xs, fontSize: 12 }}>{`Obowiązuje od ${SITE.legalDate}`}</Label> : null}
       {intro ? <Label style={{ marginHorizontal: spacing.xs }}>{intro}</Label> : null}
       {sections.map((s) => (
         <Card key={s.title} style={{ gap: spacing.sm }}>
@@ -27,12 +62,20 @@ function Doc({ title, intro, sections, children }: { title: string; intro?: stri
         </Card>
       ))}
       {children}
+      <Text variant="bodySemibold" accessibilityRole="header" aria-level={2} style={{ marginTop: spacing.sm, marginHorizontal: spacing.xs }}>
+        Pozostałe dokumenty
+      </Text>
+      <RelatedDocs current={title} />
     </Screen>
   );
 }
 
 export function TermsScreen() {
-  return <Doc title="Regulamin" sections={termsSections()} />;
+  return <Doc title="Regulamin" intro="Krótko: narzędzia są bezpłatne i działają bez konta. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią." sections={termsSections()} />;
+}
+
+export function CookiesScreen() {
+  return <Doc title="Polityka cookies" intro="Krótko: DrukStudio nie używa plików cookies. W przeglądarce zapisuje tylko to, co jest konieczne do działania, dlatego nie pokazujemy baneru z prośbą o zgodę." sections={cookiesSections()} />;
 }
 
 export function PrivacyScreen() {
@@ -56,7 +99,7 @@ const LICENSES: LegalSection[] = [
 export function LicensesScreen() {
   const base = Platform.OS === 'web' ? `${(process.env.EXPO_BASE_URL ?? '').replace(/\/$/, '')}/` : SITE.url;
   return (
-    <Doc title="Licencje" sections={LICENSES}>
+    <Doc title="Licencje" sections={LICENSES} dated={false}>
       <Card style={{ gap: spacing.sm }}>
         {[
           ['Pełna lista licencji (licencje.txt)', `${base}licencje.txt`],
@@ -73,3 +116,7 @@ export function LicensesScreen() {
     </Doc>
   );
 }
+
+const styles = StyleSheet.create({
+  docLink: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 6 },
+});

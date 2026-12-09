@@ -267,6 +267,7 @@ export const t = {
     owner: 'Jerzy Owczak',
     terms: 'Regulamin',
     privacy: 'Prywatność',
+    cookies: 'Cookies',
     licenses: 'Licencje',
     note: 'Wyniki są orientacyjne – sprawdź je z drukarnią. Dane zostają na Twoim urządzeniu.',
   },

@@ -164,6 +164,7 @@ export function SettingsScreen() {
       <Group>
         <Item icon={(c) => <DocumentIcon color={c} size={ICON} />} title={t.footer.terms} onPress={() => router.push('/regulamin')} />
         <Item icon={(c) => <ShieldIcon color={c} size={ICON} />} title={t.settings.privacyPolicy} onPress={() => router.push('/polityka-prywatnosci')} />
+        <Item icon={(c) => <ShieldIcon color={c} size={ICON} />} title="Polityka cookies" onPress={() => router.push('/polityka-cookies')} />
         <Item icon={(c) => <DocumentIcon color={c} size={ICON} />} title={t.footer.licenses} onPress={() => router.push('/licencje')} last />
       </Group>
 

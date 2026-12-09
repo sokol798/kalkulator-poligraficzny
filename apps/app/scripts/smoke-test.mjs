@@ -152,7 +152,7 @@ await page.waitForTimeout(300);
 check(/Potrzebujesz/.test(await page.innerText('body')), 'Enter = Oblicz');
 const fontOk = await page.evaluate(() => document.fonts.check('500 16px Inter'));
 check(fontOk, 'czcionka Inter załadowana lokalnie');
-for (const [route, text] of [['regulamin', '§ 1. Postanowienia ogólne'], ['polityka-prywatnosci', 'Administrator'], ['licencje', 'Inter']]) {
+for (const [route, text] of [['regulamin', '§ 1. Postanowienia ogólne'], ['polityka-prywatnosci', 'Administrator'], ['polityka-cookies', 'nie zapisuje i nie odczytuje żadnych plików cookies'], ['licencje', 'Inter']]) {
   await page.goto(`${url}${route}`, { waitUntil: 'networkidle' });
   check((await page.innerText('body')).includes(text), `strona /${route}`);
 }
@@ -282,7 +282,7 @@ for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.tx
 }
 const metaDescriptions = ['index', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'drukarnie', 'help'].map((f) => (fs.readFileSync(path.join(dist, `${f}.html`), 'utf8').match(/<meta name="description" content="([^"]*)"/) ?? [])[1]);
 check(metaDescriptions.every(Boolean) && new Set(metaDescriptions).size === metaDescriptions.length, 'każde narzędzie ma własny opis dla wyszukiwarek');
-check(/Regulamin · Prywatność · Licencje/.test(fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replace(/<[^>]+>/g, '')), 'stopka: odstępy wokół kropek także w tekście strony');
+check(/Regulamin · Prywatność · Cookies · Licencje/.test(fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replace(/<[^>]+>/g, '')), 'stopka: odstępy wokół kropek także w tekście strony');
 for (const g of ['kalkulator-uzytkow', 'kalkulator-arkuszy', 'kalkulator-papieru', 'kalkulator-grzbietu', 'kalkulator-dpi', 'specyfikacja-do-druku', 'baza-drukarni']) {
   const html = fs.readFileSync(path.join(dist, `${g}.html`), 'utf8');
   check(/FAQPage/.test(html) && /Najczęstsze pytania/.test(html) && fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8').includes(`/${g}<`), `poradnik /${g}: treść w HTML, FAQ i mapa strony`);

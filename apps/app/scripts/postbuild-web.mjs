@@ -75,6 +75,7 @@ const PAGE_TITLES = {
   '': title,
   regulamin: 'Regulamin – DrukStudio',
   'polityka-prywatnosci': 'Polityka prywatności – DrukStudio',
+  'polityka-cookies': 'Polityka cookies – DrukStudio',
   licencje: 'Licencje – DrukStudio',
   'o-kalkulatorze': 'O DrukStudio – darmowe narzędzia dla drukarni i grafików',
   help: 'Jak liczymy użytki i arkusze – DrukStudio',
@@ -107,6 +108,7 @@ const PAGE_DESCRIPTIONS = {
   help: 'Jak DrukStudio liczy użytki i arkusze: spady, obszar zadruku i chwyt maszyny, obrót użytków o 90°, zaokrąglanie arkuszy w górę, naddatek, koszt i waga papieru.',
   regulamin: 'Regulamin serwisu DrukStudio – zasady korzystania z bezpłatnych narzędzi poligraficznych.',
   'polityka-prywatnosci': 'Polityka prywatności DrukStudio – dane obliczeń i ustawienia zostają w przeglądarce na Twoim urządzeniu.',
+  'polityka-cookies': 'Polityka cookies DrukStudio – serwis nie używa plików cookies; w przeglądarce zapisuje tylko ustawienia, historię i kopię plików do pracy bez internetu.',
   licencje: 'Licencje DrukStudio i bibliotek open source użytych w aplikacji.',
 };
 /** Strony pomocnicze (edycja, wybór) nie powinny trafiać do wyszukiwarki jako osobne wyniki. */
@@ -206,7 +208,7 @@ const notFound = path.join(dist, '+not-found.html');
 fs.copyFileSync(fs.existsSync(notFound) ? notFound : path.join(dist, 'index.html'), path.join(dist, '404.html'));
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`);
-const pages = ['', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'drukarnie', ...GUIDES.map((g) => g.id), 'o-kalkulatorze', 'help', 'regulamin', 'polityka-prywatnosci', 'licencje'];
+const pages = ['', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'drukarnie', ...GUIDES.map((g) => g.id), 'o-kalkulatorze', 'help', 'regulamin', 'polityka-prywatnosci', 'polityka-cookies', 'licencje'];
 fs.writeFileSync(
   path.join(dist, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')}\n</urlset>\n`,
