@@ -89,8 +89,12 @@ check((await page.getByRole('dialog', { name: 'Menu' }).count()) === 0, 'Esc zam
 await page.getByRole('button', { name: 'Otwórz menu' }).click();
 await page.waitForTimeout(400);
 await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Nowe obliczenie' }).click();
+await page.waitForTimeout(300);
+const chooserMenu = page.getByRole('menu', { name: 'Wybierz narzędzie' });
+check((await chooserMenu.getByRole('menuitem').count()) === 5, 'menu boczne › Nowe obliczenie pokazuje wybór 5 narzędzi');
+await chooserMenu.getByRole('menuitem', { name: 'Kalkulator poligraficzny' }).click();
 await page.waitForTimeout(600);
-check(page.url().endsWith('/poligraficzny') && /Format użytku/.test(await page.innerText('body')) && /Wyniki są orientacyjne/.test(await page.innerText('body')), 'menu boczne › Nowe obliczenie otwiera kalkulator; uwaga o wynikach tylko tutaj');
+check(page.url().endsWith('/poligraficzny') && /Format użytku/.test(await page.innerText('body')) && /Wyniki są orientacyjne/.test(await page.innerText('body')), 'Nowe obliczenie › Kalkulator poligraficzny otwiera kalkulator; uwaga o wynikach tylko tutaj');
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: 'networkidle' });

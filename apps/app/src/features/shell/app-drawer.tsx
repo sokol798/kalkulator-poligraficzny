@@ -79,10 +79,12 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
     onClose();
     router.push('/card');
   };
-  const newCalc = () => {
-    useAppStore.getState().newCalculation();
+  const [choosing, setChoosing] = useState(false);
+  // „Nowe obliczenie” → wybór narzędzia; kalkulator poligraficzny startuje od czystych danych.
+  const start = (tool: (typeof TOOLS)[number]) => () => {
+    if (tool.key === 'calc') useAppStore.getState().newCalculation();
     onClose();
-    router.navigate('/poligraficzny');
+    router.navigate(tool.route);
   };
 
   type NavEntry = { key: string; label: string; icon: (c: string) => ReactNode; path: Parameters<typeof router.navigate>[0]; match: string };
@@ -178,8 +180,29 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
           )}
         </ScrollView>
 
+        {choosing ? (
+          <View style={[styles.chooser, { backgroundColor: theme.surface, borderColor: theme.border }]} accessibilityRole="menu" aria-label="Wybierz narzędzie">
+            <Text variant="label" color="muted" style={styles.chooserTitle}>
+              Co chcesz policzyć?
+            </Text>
+            {TOOLS.map((tool) => (
+              <Pressable key={tool.key} onPress={start(tool)} accessibilityRole="menuitem" accessibilityLabel={tool.label} style={({ pressed }) => [styles.choice, { backgroundColor: pressed ? theme.field : 'transparent' }]}>
+                <ToolIcon tool={tool.key} color={theme.ink} size={21} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text variant="bodySemibold" numberOfLines={1}>
+                    {tool.label}
+                  </Text>
+                  <Text variant="small" color="muted" numberOfLines={1}>
+                    {tool.hint}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
         <View style={[styles.foot, { borderTopColor: theme.border }]}>
-          <Pressable onPress={newCalc} accessibilityRole="button" style={({ pressed }) => [styles.cta, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
+          <Pressable onPress={() => setChoosing((v) => !v)} accessibilityRole="button" aria-expanded={choosing} style={({ pressed }) => [styles.cta, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
             <ComposeIcon color={theme.onAccent} size={20} />
             <Text variant="bodySemibold" color="onAccent" style={{ fontSize: 16 }}>
               Nowe obliczenie
@@ -209,5 +232,8 @@ const styles = StyleSheet.create({
   recentText: { fontSize: 15, lineHeight: 20 },
   recentEmpty: { marginHorizontal: 12 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingTop: spacing.lg, marginTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth },
+  chooser: { borderWidth: 1, borderRadius: 22, paddingVertical: spacing.sm, marginTop: spacing.sm, boxShadow: '0 6px 24px rgba(17,17,17,0.10)' },
+  chooserTitle: { marginHorizontal: 16, marginTop: 4, marginBottom: 2 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 16, paddingVertical: 6 },
   cta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48, borderRadius: radius.pill, paddingHorizontal: 22 },
 });
