@@ -7,6 +7,7 @@ import { NumberField } from '@/components/number-field';
 import { Card, Chip, IconButton, KV, Label, PillButton, Row, Screen, Text } from '@/components/ui';
 import { useCalculation } from '@/hooks/use-calculation';
 import { CALC_ROUTE } from '@/lib/nav';
+import { printLabel } from '@/lib/export';
 import { fmtDec, fmtInt } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
@@ -37,7 +38,7 @@ export function EditQuoteScreen() {
     <Screen
       header={
         <View style={styles.head}>
-          <Text variant="headerTitle" style={{ fontSize: 18 }}>
+          <Text variant="headerTitle" accessibilityRole="header" style={{ fontSize: 18 }}>
             Wycena zlecenia
           </Text>
           <IconButton accessibilityLabel="Zamknij" onPress={close} size={36} style={{ backgroundColor: theme.field }}>
@@ -48,7 +49,13 @@ export function EditQuoteScreen() {
       <Label>{`${fmtInt(inputs.quantity)} szt. · ${fmtInt(calc.grossSheets)} ark. ${calc.sheet.name}. Wpisz tylko to, co chcesz policzyć – puste pola się pomija.`}</Label>
       <Card style={{ paddingVertical: 2, gap: 0 }}>
         {field('Papier za arkusz', 'cena zakupu papieru', 'pricePerSheet')}
-        {field('Druk za arkusz', 'np. stawka za przelot / klik', 'printPerSheet')}
+        <Row title="Druk" hint={inputs.printSides === 2 ? 'awers + rewers – stawka liczona 2 razy' : 'tylko awers'}>
+          <View style={styles.chips}>
+            <Chip small label="1 strona" on={inputs.printSides !== 2} onPress={() => setInput('printSides', 1)} accessibilityLabel="Druk jednostronny" />
+            <Chip small label="2 strony" on={inputs.printSides === 2} onPress={() => setInput('printSides', 2)} accessibilityLabel="Druk dwustronny (awers i rewers)" />
+          </View>
+        </Row>
+        {field('Druk za stronę arkusza', 'stawka za przelot / klik', 'printPerSheet')}
         {field('Przygotowanie', 'płyty, narząd – jednorazowo', 'setupCost')}
         {field('Obróbka', 'cięcie, big, lakier – za całość', 'finishingCost')}
         <Row title="Narzut" hint="% od kosztów">
@@ -69,7 +76,7 @@ export function EditQuoteScreen() {
       {q ? (
         <Card style={{ gap: 0 }}>
           <KV label="Papier" value={zl(calc.cost ?? 0)} />
-          <KV label={`Druk (${fmtInt(calc.grossSheets)} × ${fmtDec(inputs.printPerSheet ?? 0, 2)} zł)`} value={zl(q.printCost)} />
+          <KV label={printLabel(inputs, calc.grossSheets)} value={zl(q.printCost)} />
           <KV label="Przygotowanie + obróbka" value={zl((inputs.setupCost ?? 0) + (inputs.finishingCost ?? 0))} />
           <KV label="Koszt razem" value={zl(q.totalCost)} />
           <KV label={`Narzut ${fmtDec(inputs.marginPercent ?? 0, 0)} %`} value={zl(q.margin)} />
@@ -98,6 +105,7 @@ export function EditQuoteScreen() {
           title="Wyczyść"
           onPress={() => {
             setInput('printPerSheet', 0);
+            setInput('printSides', 1);
             setInput('setupCost', 0);
             setInput('finishingCost', 0);
             setInput('marginPercent', 0);

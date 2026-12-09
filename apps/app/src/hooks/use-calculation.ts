@@ -111,6 +111,7 @@ export function computeCalculation(inputs: CalcInputs, settings: Settings, myShe
           quantity: inputs.quantity,
           paperCost: cost ?? 0,
           printPerSheet: inputs.printPerSheet ?? 0,
+          sides: inputs.printSides === 2 ? 2 : 1,
           setupCost: inputs.setupCost ?? 0,
           finishingCost: inputs.finishingCost ?? 0,
           marginPercent: inputs.marginPercent ?? 0,

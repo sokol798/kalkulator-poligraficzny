@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { BookmarkIcon, ChevronDown, ChevronRight } from '@/components/icons';
+import { BookmarkIcon, ChevronDown, ChevronRight, DocumentIcon, RefreshIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { SheetPreview } from '@/components/sheet-preview';
 import { ValueTile } from '@/components/value-tile';
@@ -13,7 +13,8 @@ import { computeCalculation, suggestSheet, useCalculation } from '@/hooks/use-ca
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { parseCalcLink } from '@/lib/calc-link';
-import { fmtDec, fmtInt } from '@/lib/format';
+import { cardText, copyText } from '@/lib/export';
+import { fmtDec, fmtInt, fmtNum } from '@/lib/format';
 import { BLEED_OPTIONS, BUILTIN_FORMATS, MARGIN_TOP_OPTIONS, QUICK_FORMAT_IDS, QUICK_GRAMMAGES } from '@/lib/library-data';
 import { findFormat, findSheet, useAllSheets, useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
@@ -31,6 +32,7 @@ export function CalculatorScreen() {
   const calc = useCalculation();
   const allSheets = useAllSheets();
   const [computed, setComputed] = useState(false);
+  const [note, setNote] = useState('');
   const firstRender = useRef(true);
   const suggestion = useMemo(() => (computed ? suggestSheet(inputs, settings, allSheets, calc) : null), [computed, inputs, settings, allSheets, calc]);
 
@@ -39,7 +41,7 @@ export function CalculatorScreen() {
 
   // Wynik pokazujemy dopiero po „Oblicz”; każda zmiana danych chowa go ponownie
   // (poza kwotami wyceny i ceną – te tylko przeliczają widoczny wynik).
-  const { pricePerSheet: _p, printPerSheet: _d, setupCost: _s, finishingCost: _f, marginPercent: _m, vatPercent: _v, ...jobInputs } = inputs;
+  const { pricePerSheet: _p, printPerSheet: _d, printSides: _ps, setupCost: _s, finishingCost: _f, marginPercent: _m, vatPercent: _v, ...jobInputs } = inputs;
   const jobKey = JSON.stringify(jobInputs);
   useEffect(() => {
     if (firstRender.current) {
@@ -51,6 +53,7 @@ export function CalculatorScreen() {
       return;
     }
     setComputed(false);
+    setNote('');
   }, [jobKey]);
 
   // Otwarcie „linku do obliczenia” (np. z forum): wstawiamy dane z adresu i od razu pokazujemy wynik.
@@ -134,8 +137,21 @@ export function CalculatorScreen() {
     />
   );
 
+  const copyResult = () => {
+    const saved = currentEntryId ? useAppStore.getState().history.find((h) => h.id === currentEntryId)?.name : '';
+    const title = saved || `Obliczenie ${fmtNum(inputs.width, 1)} × ${fmtNum(inputs.height, 1)} mm`;
+    copyText(cardText(title, inputs, calc), 'Wynik obliczenia').then(
+      (r) => setNote(r === 'copied' ? 'Skopiowano wynik do schowka.' : ''),
+      () => setNote('Nie udało się skopiować – użyj karty zlecenia.'),
+    );
+  };
+  const toolMenu = [
+    ...(computed && !calc.issue ? [{ label: 'Kopiuj wynik', icon: <DocumentIcon size={20} color={theme.ink} />, onPress: copyResult }] : []),
+    { label: 'Wyczyść dane', icon: <RefreshIcon size={20} color={theme.ink} />, onPress: () => useAppStore.getState().newCalculation() },
+  ];
+
   return (
-    <Screen footer="note" header={<ToolHeader active="calc" />}>
+    <Screen footer="note" header={<ToolHeader active="calc" extra={toolMenu} />}>
       {/* Format użytku */}
       <Card>
         <Label>{t.calc.format}</Label>
@@ -268,6 +284,11 @@ export function CalculatorScreen() {
                       Jak to policzono?
                     </Text>
                   </Pressable>
+                  {note ? (
+                    <Label accessibilityLiveRegion="polite" aria-live="polite">
+                      {note}
+                    </Label>
+                  ) : null}
                 </>
               ) : (
                 <Text variant="label" color="danger">

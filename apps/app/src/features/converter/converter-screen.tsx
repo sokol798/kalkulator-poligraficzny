@@ -4,11 +4,11 @@
  */
 import { effectiveDpi, fromMm, mmToPx, paperThicknessUm, pxToMm, sheetWeightG, sheetsInKg, toMm, type LengthUnit } from '@printcalc/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CategoryGrid } from '@/components/category-grid';
-import { BackIcon } from '@/components/icons';
+import { BackIcon, RefreshIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { Card, Chip, KV, Label, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
 import { CONVERTER_FOLDERS } from '@/features/converter/converter-folders';
@@ -55,6 +55,8 @@ export function ConverterScreen() {
   const [k, setK] = useState<string | undefined>(undefined);
   useEffect(() => setK(params.k), [params.k]);
   const open = CONVERTER_FOLDERS.find((f) => f.key === k);
+  const [resetKey, setResetKey] = useState(0);
+  const clearMenu = [{ label: 'Wyczyść dane', icon: <RefreshIcon size={20} color={theme.ink} />, onPress: () => setResetKey((n) => n + 1) }];
 
   if (!open) {
     return (
@@ -68,7 +70,7 @@ export function ConverterScreen() {
   // Wejście prosto z ekranu głównego (wyszukiwarka): „Wszystkie przeliczniki” pokazuje foldery, a nie wraca na powitanie.
   const back = () => (params.from !== 'home' && router.canGoBack() ? router.back() : router.replace('/przelicznik'));
   return (
-    <Screen footer header={<ToolHeader active="convert" />}>
+    <Screen footer header={<ToolHeader active="convert" extra={clearMenu} />}>
       <Pressable onPress={back} accessibilityRole="button" style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
         <BackIcon color={theme.ink} size={14} />
         <Text variant="label">Wszystkie przeliczniki</Text>
@@ -80,14 +82,16 @@ export function ConverterScreen() {
         </Text>
       </View>
       <Label>{open.hint}</Label>
-      {open.key === 'length' ? <LengthTool /> : null}
-      {open.key === 'pixels' ? <PixelsTool /> : null}
-      {open.key === 'photo' ? <PhotoTool /> : null}
-      {open.key === 'paper' ? <PaperTool /> : null}
-      {open.key === 'stack' ? <StackTool /> : null}
-      {open.key === 'spine' ? <SpineTool /> : null}
-      {open.key === 'area' ? <AreaTool /> : null}
-      {open.key === 'scale' ? <ScaleTool /> : null}
+      <Fragment key={`${open.key}-${resetKey}`}>
+        {open.key === 'length' ? <LengthTool /> : null}
+        {open.key === 'pixels' ? <PixelsTool /> : null}
+        {open.key === 'photo' ? <PhotoTool /> : null}
+        {open.key === 'paper' ? <PaperTool /> : null}
+        {open.key === 'stack' ? <StackTool /> : null}
+        {open.key === 'spine' ? <SpineTool /> : null}
+        {open.key === 'area' ? <AreaTool /> : null}
+        {open.key === 'scale' ? <ScaleTool /> : null}
+      </Fragment>
     </Screen>
   );
 }
@@ -219,6 +223,7 @@ function PixelsTool() {
         <KV label={`Ze spadem (${num(f.bw, 1)} × ${num(f.bh, 1)} mm)`} value={`${fmtInt(mmToPx(f.bw, f.dpi))} × ${fmtInt(mmToPx(f.bh, f.dpi))} px`} />
         <KV label="Megapiksele (ze spadem)" value={`${num((mmToPx(f.bw, f.dpi) * mmToPx(f.bh, f.dpi)) / 1e6, 1)} MP`} last />
       </View>
+      <Label style={{ fontSize: 12 }}>Piksele = wymiar w calach × DPI (1 cal = 25,4 mm). 300 DPI to standard dla druku oglądanego z bliska; plakaty i banery oglądane z daleka mogą mieć mniej.</Label>
     </Card>
   );
 }
@@ -298,6 +303,7 @@ function PaperTool() {
         <KV label={`${num(kg, 2)} kg`} value={`${fmtInt(sheetsInKg(kg, sw, sh, gsm))} ark.`} />
         <KV label="Ryza (500 ark.)" value={`${num((sheetG * 500) / 1000, 2)} kg`} last />
       </View>
+      <Label style={{ fontSize: 12 }}>Masa teoretyczna samego papieru: powierzchnia arkusza (m²) × gramatura. Bez opakowania i palety; rzeczywista waga może się różnić o kilka procent (wilgotność, tolerancja producenta).</Label>
     </Card>
   );
 }
@@ -403,7 +409,7 @@ function AreaTool() {
         <NumberField value={step} onChange={(v) => v > 0 && setStep(v)} decimals={0} min={10} max={200} size="sm" width={110} accessibilityLabel="Odstęp oczek w cm" />
       </Field>
       <View>
-        <KV label="1 sztuka" value={`${num(m2, 3)} m²`} />
+        <KV label="1 sztuka" value={`${num(m2, 3)} m² · ${fmtInt(m2 * 10_000)} cm²`} />
         <KV label={`Razem (${fmtInt(qty)} szt.)`} value={`${num(m2 * qty, 2)} m²`} />
         {price > 0 ? <KV label="Koszt" value={`${num(m2 * qty * price, 2)} zł`} /> : null}
         <KV label="Obwód 1 szt. (zgrzew, listwa)" value={`${num(perim, 2)} m`} />

@@ -31,8 +31,10 @@ export interface QuoteInput {
   quantity: number;
   /** Koszt papieru (zł) lub 0. */
   paperCost: number;
-  /** Druk za arkusz (zł). */
+  /** Druk za jedną stronę arkusza (zł) – przelot / klik. */
   printPerSheet: number;
+  /** Liczba zadrukowanych stron arkusza: 1 – jednostronnie, 2 – dwustronnie (awers + rewers). Domyślnie 1. */
+  sides?: 1 | 2;
   /** Przygotowanie (płyty, ustawienie maszyny), zł jednorazowo. */
   setupCost: number;
   /** Obróbka / uszlachetnienie, zł za całe zlecenie. */
@@ -55,7 +57,7 @@ export interface QuoteResult {
 }
 
 export function calculateQuote(q: QuoteInput): QuoteResult {
-  const printCost = q.sheets * Math.max(0, q.printPerSheet);
+  const printCost = q.sheets * (q.sides === 2 ? 2 : 1) * Math.max(0, q.printPerSheet);
   const totalCost = Math.max(0, q.paperCost) + printCost + Math.max(0, q.setupCost) + Math.max(0, q.finishingCost);
   const margin = (totalCost * Math.max(0, q.marginPercent)) / 100;
   const net = totalCost + margin;

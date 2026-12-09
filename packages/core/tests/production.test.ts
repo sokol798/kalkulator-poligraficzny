@@ -28,6 +28,12 @@ describe('wycena', () => {
     expect(q.gross).toBeCloseTo(768.75, 2);
     expect(q.netPerPiece).toBe(0.625);
   });
+  it('druk dwustronny podwaja koszt druku, nie papieru', () => {
+    const base = { sheets: 100, quantity: 1000, paperCost: 50, printPerSheet: 0.5, setupCost: 0, finishingCost: 0, marginPercent: 0, vatPercent: 0 };
+    expect(calculateQuote(base).printCost).toBe(50);
+    expect(calculateQuote({ ...base, sides: 2 }).printCost).toBe(100);
+    expect(calculateQuote({ ...base, sides: 2 }).totalCost).toBe(150);
+  });
   it('zerowy nakład nie dzieli przez zero', () => {
     expect(calculateQuote({ sheets: 0, quantity: 0, paperCost: 0, printPerSheet: 1, setupCost: 10, finishingCost: 0, marginPercent: 0, vatPercent: 23 }).grossPerPiece).toBe(0);
   });

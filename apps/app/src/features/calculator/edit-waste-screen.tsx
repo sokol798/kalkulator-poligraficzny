@@ -26,7 +26,7 @@ export function EditWasteScreen() {
     <Screen
       header={
         <View style={styles.head}>
-          <Text variant="headerTitle" style={{ fontSize: 18 }}>
+          <Text variant="headerTitle" accessibilityRole="header" style={{ fontSize: 18 }}>
             {t.calc.editWaste}
           </Text>
           <IconButton accessibilityLabel={t.common.close} onPress={close} size={36} style={{ backgroundColor: theme.field }}>

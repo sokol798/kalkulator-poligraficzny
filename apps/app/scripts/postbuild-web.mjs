@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const appDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const dist = path.join(appDir, 'dist');
@@ -89,7 +90,11 @@ const PAGE_TITLES = {
   'pick-sheet': 'Wybierz arkusz – DrukStudio',
   'pick-format': 'Wybierz format – DrukStudio',
 };
+/** Poradniki (te same dane co na stronach): tytuł, opis i pytania FAQ dla wyszukiwarek. */
+const GUIDES = JSON.parse(fs.readFileSync(path.join(appDir, 'src/features/guides/guides.json'), 'utf8'));
+for (const g of GUIDES) PAGE_TITLES[g.id] = g.title;
 const PAGE_DESCRIPTIONS = {
+  ...Object.fromEntries(GUIDES.map((g) => [g.id, g.description])),
   poligraficzny:
     'Darmowy kalkulator poligraficzny online: ile użytków zmieści się na arkuszu (z obrotem o 90°, spadami i marginesami), ile arkuszy na nakład z naddatkiem, waga i koszt papieru, podgląd arkusza i karta zlecenia PDF.',
   kalkulator: 'Prosty kalkulator klasyczny online: dodawanie, odejmowanie, mnożenie, dzielenie i procenty, z kolejnością działań i polskim zapisem liczb. Bez reklam i logowania.',
@@ -107,6 +112,43 @@ const PAGE_DESCRIPTIONS = {
 /** Strony pomocnicze (edycja, wybór) nie powinny trafiać do wyszukiwarki jako osobne wyniki. */
 const NOINDEX = /^(card|edit-|pick-|new-|settings|history|library|information|\+not-found|_sitemap)/;
 
+/** Dane strukturalne FAQPage dla poradników (pytania i odpowiedzi widoczne na stronie). */
+function faqJsonLd(route) {
+  const g = GUIDES.find((x) => x.id === route);
+  if (!g) return '';
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: g.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
+/**
+ * Content-Security-Policy (meta – GitHub Pages nie pozwala ustawić nagłówków): skrypty tylko z tej domeny
+ * oraz wbudowane skrypty strony po skrócie SHA-256; style inline potrzebne react-native-web; bez połączeń z zewnątrz.
+ */
+function csp(html) {
+  const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map(
+    (m) => `'sha256-${createHash('sha256').update(m[1], 'utf8').digest('base64')}'`,
+  );
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' ${[...new Set(hashes)].join(' ')}`.trim(),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "frame-src 'self' about:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+  return `<meta http-equiv="Content-Security-Policy" content="${policy}"/>`;
+}
+
 let count = 0;
 function patch(file) {
   let html = fs.readFileSync(file, 'utf8');
@@ -118,11 +160,13 @@ function patch(file) {
   html = html.replace('</head>', `<title>${pageTitle}</title><link rel="canonical" href="${siteUrl}${route}"/>${NOINDEX.test(route) ? '<meta name="robots" content="noindex"/>' : ''}</head>`);
   html = html.replace(/<html lang="[^"]*"/, '<html lang="pl"');
   html = html.replace(/<meta name="viewport" content="[^"]*"\/>/, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>');
-  html = html.replace('</head>', `${headFor(pageTitle, pageDescription, siteUrl + route)}</head>`);
+  html = html.replace('</head>', `${headFor(pageTitle, pageDescription, siteUrl + route)}${faqJsonLd(route)}</head>`);
   html = html.replace(
     /<body>/,
     '<body><noscript><p style="font-family:sans-serif;padding:24px">DrukStudio wymaga włączonej obsługi JavaScript w przeglądarce.</p></noscript>',
   );
+  // CSP na początku <head>, żeby obejmowała wszystkie kolejne elementy strony.
+  html = html.replace(/<head>/, `<head>${csp(html)}`);
   fs.writeFileSync(file, html);
   count++;
 }
@@ -162,7 +206,7 @@ const notFound = path.join(dist, '+not-found.html');
 fs.copyFileSync(fs.existsSync(notFound) ? notFound : path.join(dist, 'index.html'), path.join(dist, '404.html'));
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`);
-const pages = ['', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'drukarnie', 'o-kalkulatorze', 'help', 'regulamin', 'polityka-prywatnosci', 'licencje'];
+const pages = ['', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'drukarnie', ...GUIDES.map((g) => g.id), 'o-kalkulatorze', 'help', 'regulamin', 'polityka-prywatnosci', 'licencje'];
 fs.writeFileSync(
   path.join(dist, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')}\n</urlset>\n`,

@@ -17,11 +17,17 @@ export function companyHeader(): { name: string; contact: string } {
   return { name: (st.companyName ?? '').trim(), contact: (st.companyContact ?? '').trim() };
 }
 
+/** „Druk (209 ark. × 2 str. × 0,50 zł)” – dwustronny liczy obie strony arkusza. */
+export function printLabel(inputs: CalcInputs, sheets: number): string {
+  const sides = inputs.printSides === 2 ? ' × 2 str.' : '';
+  return `Druk (${fmtInt(sheets)} ark.${sides} × ${fmtDec(inputs.printPerSheet ?? 0, 2)} zł)`;
+}
+
 function quoteLines(inputs: CalcInputs, c: Calculation): [string, string][] {
   const q = c.quote;
   if (!q) return [];
   return [
-    [`Druk (${fmtInt(c.grossSheets)} × ${fmtDec(inputs.printPerSheet ?? 0, 2)} zł)`, `${fmtDec(q.printCost, 2)} zł`],
+    [printLabel(inputs, c.grossSheets), `${fmtDec(q.printCost, 2)} zł`],
     ['Przygotowanie + obróbka', `${fmtDec((inputs.setupCost ?? 0) + (inputs.finishingCost ?? 0), 2)} zł`],
     ['Koszt razem', `${fmtDec(q.totalCost, 2)} zł`],
     [`Narzut ${fmtDec(inputs.marginPercent ?? 0, 0)} %`, `${fmtDec(q.margin, 2)} zł`],

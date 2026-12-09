@@ -85,6 +85,8 @@ export interface CalcInputs {
   pricePerSheet: number;
   /** Wycena: druk za arkusz, przygotowanie, obróbka (zł), narzut i VAT (%). */
   printPerSheet: number;
+  /** Druk jedno- (1) lub dwustronny (2); brak = jednostronny (starsze zapisy). */
+  printSides?: 1 | 2;
   setupCost: number;
   finishingCost: number;
   marginPercent: number;
@@ -148,6 +150,7 @@ function inputsFromSettings(s: Settings): CalcInputs {
     wastePercent: s.wastePercent,
     pricePerSheet: s.pricePerSheet,
     printPerSheet: 0,
+    printSides: 1,
     setupCost: 0,
     finishingCost: 0,
     marginPercent: s.marginPercent,

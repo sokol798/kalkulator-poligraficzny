@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { GlobeIcon, MailIcon, PhoneIcon, SearchIcon } from '@/components/icons';
+import { GlobeIcon, MailIcon, PhoneIcon, RefreshIcon, SearchIcon } from '@/components/icons';
 import { SeriesFilter } from '@/components/size-grid';
 import { TextField } from '@/components/text-field';
 import { Card, Label, PillButton, Screen, SectionLabel, Text } from '@/components/ui';
@@ -64,8 +64,21 @@ export function PrintersScreen() {
 
   const report = () => void Linking.openURL(`mailto:${SITE.contactEmail}?subject=${encodeURIComponent('Baza drukarni – zgłoszenie')}`).catch(() => undefined);
 
+  const clearMenu = [
+    {
+      label: 'Wyczyść filtry',
+      icon: <RefreshIcon size={20} color={theme.ink} />,
+      onPress: () => {
+        setQ('');
+        setType(ALL);
+        setRegion(ALL);
+        setShown(PAGE);
+      },
+    },
+  ];
+
   return (
-    <Screen footer header={<ToolHeader active="printers" />}>
+    <Screen footer header={<ToolHeader active="printers" extra={clearMenu} />}>
       <TextField value={q} onChangeText={change(setQ)} placeholder="Szukaj drukarni lub miasta" surface pill icon={<SearchIcon color={theme.muted} />} accessibilityLabel="Szukaj drukarni lub miasta" autoCorrect={false} />
       <View style={{ gap: spacing.sm }}>
         <SeriesFilter options={[{ key: ALL, label: 'Każdy druk' }, ...PRINT_TYPES.map((x) => ({ key: x.key, label: x.label }))]} value={type} onChange={change(setType)} />

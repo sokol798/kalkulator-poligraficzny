@@ -117,6 +117,7 @@ Nawigacja w stylu aplikacji czatu: przycisk z dwiema kreskami w lewym górnym ro
 | `/library`, `/history` | Biblioteka, Historia | Własne i standardowe formaty/arkusze; zapisane obliczenia. |
 | `/settings`, `/settings/[item]` | Ustawienia | Kafelki Biblioteka/Historia, wartości domyślne, motyw, jednostki, dane, dokumenty. |
 | `/regulamin`, `/polityka-prywatnosci`, `/licencje`, `/help` | Dokumenty i pomoc | |
+| `/kalkulator-uzytkow`, `/kalkulator-arkuszy`, `/kalkulator-papieru`, `/kalkulator-grzbietu`, `/kalkulator-dpi`, `/specyfikacja-do-druku`, `/baza-drukarni` | Poradniki (SEO) | Jak liczyć, przykład policzony na żywo silnikiem `@printcalc/core`, pytania i odpowiedzi, przycisk do narzędzia. Treść: `features/guides/guides.json` (z niej również tytuły, opisy, mapa strony i dane FAQPage w `scripts/postbuild-web.mjs`); ekran: `features/guides/guide-screen.tsx`. |
 
 ## 7. Warstwa wizualna – gdzie designer wprowadza zmiany
 
@@ -157,5 +158,5 @@ Tryb offline (od 1.6): `public/app-sw.js` – strony „najpierw sieć”, pliki
 - **Brak zewnętrznych połączeń.** Czcionka Inter jest serwowana z `public/fonts` (woff2, łacina + łacina rozszerzona), bez Google Fonts. Test dymny sprawdza, że strona nie łączy się z żadnym obcym serwerem.
 - **Dokumenty:** `/regulamin` (wymagany przez art. 8 ustawy o świadczeniu usług drogą elektroniczną), `/polityka-prywatnosci`, `/licencje` + `licencje.txt` generowany przy buildzie (`scripts/third-party-licenses.mjs`) i `fonts/OFL.txt`. Linki w stopce i w Ustawieniach.
 - **Brak cookies i analityki.** Dane zapisywane tylko w localStorage (wyjątek „niezbędne do świadczenia usługi”), więc baner zgody nie jest potrzebny.
-- **Build web:** `npm run export:web` = `expo export` + `scripts/postbuild-web.mjs` (lang="pl", meta description, Open Graph/Twitter z `og.png`, manifest PWA i ikony, `robots.txt`, `sitemap.xml`, `404.html`, `.nojekyll`).
+- **Build web:** `npm run export:web` = `expo export` + `scripts/postbuild-web.mjs` (lang="pl", osobny tytuł, meta description i Open Graph/Twitter dla każdej podstrony, `og.png`, manifest PWA i ikony, `robots.txt`, `sitemap.xml`, `404.html`, `.nojekyll`). Każda strona dostaje też meta Content-Security-Policy (skrypty tylko z tej domeny + skrót SHA-256 wbudowanego skryptu hydratacji; bez połączeń z zewnątrz) – nowy skrypt inline w HTML trzeba objąć tą samą funkcją `csp()`.
 - **Odporność:** `ErrorBoundary` w `src/app/_layout.tsx` (ekran awaryjny z opcją wyczyszczenia danych), bezpieczna nawigacja `src/lib/nav.ts` przy wejściu z bezpośredniego linku, sprzątanie starego service workera.

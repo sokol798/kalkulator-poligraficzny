@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { RefreshIcon } from '@/components/icons';
 import { Card, Label, Screen, SectionLabel, Text } from '@/components/ui';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { copyText } from '@/lib/export';
@@ -115,8 +116,21 @@ export function BasicCalculatorScreen() {
     }
   };
 
+  const clearMenu = [
+    {
+      label: 'Wyczyść dane',
+      icon: <RefreshIcon size={20} color={theme.ink} />,
+      onPress: () => {
+        stateRef.current = initialBasicState();
+        setS(stateRef.current);
+        setTape([]);
+        setMsg('');
+      },
+    },
+  ];
+
   return (
-    <Screen footer header={<ToolHeader active="basic" />}>
+    <Screen footer header={<ToolHeader active="basic" extra={clearMenu} />}>
       <Card style={{ gap: spacing.sm }}>
         <Pressable onPress={() => void copyResult()} accessibilityRole="button" accessibilityLabel={`Wynik ${display}. Dotknij, aby skopiować.`} style={styles.display}>
           <Text variant="label" color="muted" numberOfLines={2} style={styles.expr}>

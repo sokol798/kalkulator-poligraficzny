@@ -1,0 +1,137 @@
+[
+  {
+    "id": "kalkulator-uzytkow",
+    "nav": "Ile użytków na arkuszu",
+    "h1": "Kalkulator użytków drukarskich",
+    "title": "Kalkulator użytków drukarskich – ile użytków zmieści się na arkuszu – DrukStudio",
+    "description": "Jak policzyć, ile użytków (ulotek, wizytówek, plakatów) zmieści się na arkuszu drukowym: spady, chwyt maszyny, marginesy i obrót użytków o 90°. Darmowy kalkulator online z podglądem arkusza.",
+    "intro": "Użytek to pojedynczy egzemplarz pracy – np. ulotka albo wizytówka – ułożony na arkuszu drukowym. Kalkulator sprawdza układ w pionie, w poziomie i układ mieszany (część użytków obrócona o 90°) i wybiera ten, w którym mieści się najwięcej użytków.",
+    "steps": [
+      "Wybierz format użytku (np. A5, wizytówka 90 × 50) albo wpisz własny wymiar netto.",
+      "Ustaw spad – zwykle 2–3 mm z każdej strony.",
+      "Wybierz arkusz (SRA3, B2, B1…) i marginesy. Górny margines to chwyt maszyny.",
+      "Wpisz nakład i dotknij „Oblicz”. Zobaczysz liczbę użytków, arkuszy i podgląd arkusza."
+    ],
+    "faq": [
+      ["Czy kalkulator obraca użytki o 90°?", "Tak. Sprawdza obie orientacje oraz układ mieszany i wybiera wariant z największą liczbą użytków na arkuszu."],
+      ["Po co spad?", "Grafika dochodząca do krawędzi musi wychodzić 2–3 mm poza format, żeby po cięciu nie zostały białe paski. Spad powiększa użytek na arkuszu, więc zmniejsza liczbę użytków."],
+      ["Czym jest chwyt maszyny?", "To pas papieru (zwykle 8–12 mm), za który maszyna trzyma arkusz. Nie da się na nim drukować, dlatego odejmujemy go od obszaru zadruku."]
+    ],
+    "cta": { "label": "Otwórz kalkulator poligraficzny", "href": "/poligraficzny" }
+  },
+  {
+    "id": "kalkulator-arkuszy",
+    "nav": "Ile arkuszy na nakład",
+    "h1": "Kalkulator arkuszy drukarskich",
+    "title": "Kalkulator arkuszy drukarskich – ile arkuszy na nakład z naddatkiem – DrukStudio",
+    "description": "Jak policzyć liczbę arkuszy drukowych na nakład: nakład ÷ użytki na arkuszu, zaokrąglenie w górę i naddatek technologiczny na narząd. Przykład obliczenia i darmowy kalkulator online.",
+    "intro": "Liczba arkuszy to nakład podzielony przez liczbę użytków na arkuszu, zaokrąglona w górę. Do tego dochodzi naddatek technologiczny – arkusze na narząd maszyny i straty przy obróbce.",
+    "steps": [
+      "Policz, ile użytków mieści się na arkuszu (kalkulator zrobi to sam).",
+      "Wpisz nakład – liczbę gotowych egzemplarzy.",
+      "Ustaw naddatek: procent od arkuszy netto i minimum w arkuszach (Ustawienia → Naddatek).",
+      "Odczytaj arkusze netto, naddatek i liczbę arkuszy do zakupu."
+    ],
+    "faq": [
+      ["Dlaczego liczbę arkuszy zaokrągla się w górę?", "Nie da się wydrukować części arkusza. Ostatni arkusz bywa niepełny – kalkulator pokazuje, w ilu procentach jest wykorzystany."],
+      ["Jak liczony jest naddatek?", "Jako procent od arkuszy netto, ale nie mniej niż ustawione minimum w arkuszach. Dzięki temu krótkie nakłady też mają zapas na narząd."],
+      ["Czy druk dwustronny zmienia liczbę arkuszy?", "Nie – awers i rewers drukuje się na tym samym arkuszu. W wycenie wybierz „2 strony”, a koszt druku zostanie policzony za obie strony."]
+    ],
+    "cta": { "label": "Policz arkusze w kalkulatorze", "href": "/poligraficzny" }
+  },
+  {
+    "id": "kalkulator-papieru",
+    "nav": "Waga papieru i gramatura",
+    "h1": "Kalkulator papieru i gramatury",
+    "title": "Kalkulator papieru i gramatury – waga arkusza, nakładu i ryzy – DrukStudio",
+    "description": "Ile waży arkusz papieru, nakład i ryza: masa = powierzchnia arkusza w m² × gramatura. Przeliczanie kilogramów papieru na arkusze. Przykłady dla B1 i A4, darmowy kalkulator online.",
+    "intro": "Masa arkusza to jego powierzchnia w metrach kwadratowych pomnożona przez gramaturę (g/m²). Z tego wynika waga nakładu, ryzy (500 arkuszy) i to, ile arkuszy jest w kilogramie papieru.",
+    "steps": [
+      "Wybierz arkusz, np. B1 707 × 1000 mm, albo wpisz własny wymiar.",
+      "Wybierz gramaturę papieru.",
+      "Wpisz liczbę arkuszy albo kilogramów – drugą wartość policzymy od razu."
+    ],
+    "faq": [
+      ["Co to jest gramatura?", "Masa jednego metra kwadratowego papieru w gramach, np. 80 g/m² dla zwykłego papieru biurowego."],
+      ["Ile waży kartka A4 80 g/m²?", "Około 5 g: 0,210 m × 0,297 m = 0,0624 m², a 0,0624 × 80 ≈ 4,99 g."],
+      ["Czy wynik obejmuje opakowanie?", "Nie. To masa teoretyczna samego papieru, bez opakowania i palety. Rzeczywista waga może się różnić o kilka procent (wilgotność, tolerancja producenta)."]
+    ],
+    "cta": { "label": "Otwórz przelicznik wagi papieru", "href": "/przelicznik?k=paper" }
+  },
+  {
+    "id": "kalkulator-grzbietu",
+    "nav": "Grzbiet książki",
+    "h1": "Kalkulator grzbietu książki",
+    "title": "Kalkulator grzbietu książki – grubość grzbietu do projektu okładki – DrukStudio",
+    "description": "Jak obliczyć grubość grzbietu książki lub katalogu: liczba kartek × grubość papieru (gramatura × wolumen). Przykład obliczenia i darmowy kalkulator grzbietu online.",
+    "intro": "Grubość grzbietu to w przybliżeniu liczba kartek pomnożona przez grubość papieru. Kartek jest o połowę mniej niż stron, a grubość kartki to gramatura × wolumen papieru (w mikrometrach).",
+    "steps": [
+      "Wpisz liczbę stron środka (bez okładki).",
+      "Wybierz gramaturę i rodzaj papieru (wolumen).",
+      "Wybierz oprawę – przy zszywanej grzbietu nie ma, przy klejonej dochodzi okładka."
+    ],
+    "faq": [
+      ["Dlaczego wynik jest szacunkowy?", "Grubość zależy od konkretnego papieru, oprawy i kleju. Dokładny grzbiet podaje drukarnia po wyborze papieru – warto go potwierdzić przed wysłaniem okładki."],
+      ["Co to jest wolumen papieru?", "Stosunek grubości papieru do jego gramatury. Papier kredowy jest cienki (wolumen ok. 0,8–1,0), offsetowy grubszy (ok. 1,1–1,3), a objętościowy jeszcze grubszy."],
+      ["Ile stron musi mieć broszura zszywana?", "Wielokrotność 4, bo każda składka to arkusz złożony na pół (4 strony). Kalkulator ostrzega, gdy liczba stron się nie zgadza."]
+    ],
+    "cta": { "label": "Otwórz kalkulator grzbietu", "href": "/przelicznik?k=spine" }
+  },
+  {
+    "id": "kalkulator-dpi",
+    "nav": "DPI, piksele i milimetry",
+    "h1": "Przelicznik DPI na piksele i milimetry",
+    "title": "Przelicznik DPI – piksele na mm i mm na piksele do druku – DrukStudio",
+    "description": "Ile pikseli potrzeba na format A4, A3 czy plakat w 300 DPI: piksele = wymiar w calach × DPI (1 cal = 25,4 mm). Przykłady ze spadem i darmowy przelicznik DPI online.",
+    "intro": "Rozdzielczość DPI mówi, ile pikseli przypada na cal (25,4 mm) wydruku. Liczba pikseli = wymiar w milimetrach ÷ 25,4 × DPI. Działa to w obie strony: z pikseli i DPI policzysz największy format wydruku.",
+    "steps": [
+      "Wybierz format, np. A4, albo wpisz własny wymiar w mm.",
+      "Ustaw spad, jeśli plik ma go zawierać.",
+      "Wybierz rozdzielczość – zwykle 300 DPI."
+    ],
+    "faq": [
+      ["Ile DPI potrzeba do druku?", "300 DPI dla druku oglądanego z bliska (ulotki, katalogi, zdjęcia). Plakatom oglądanym z dalszej odległości zwykle wystarcza 150 DPI, a banerom wielkoformatowym jeszcze mniej."],
+      ["Czy zwiększenie DPI w programie poprawi jakość?", "Nie. Dopisanie pikseli (interpolacja) nie dodaje szczegółów – liczy się rozdzielczość oryginalnego zdjęcia."],
+      ["Jak sprawdzić, czy zdjęcie nada się do druku?", "W przeliczniku wybierz „Zdjęcie do druku”: wpisz rozmiar zdjęcia w pikselach i format, a zobaczysz rozdzielczość, jaką uzyska na wydruku."]
+    ],
+    "cta": { "label": "Otwórz przelicznik DPI", "href": "/przelicznik?k=pixels" }
+  },
+  {
+    "id": "specyfikacja-do-druku",
+    "nav": "Przygotowanie pliku do druku",
+    "h1": "Specyfikacja pliku do druku",
+    "title": "Przygotowanie pliku do druku – spady, CMYK, rozdzielczość, PDF – DrukStudio",
+    "description": "Jak przygotować plik do druku: format netto i brutto, spady, marginesy bezpieczeństwa, CMYK i profil ICC, rozdzielczość, czerń i PDF/X. Generator specyfikacji dla grafika – za darmo.",
+    "intro": "Specyfikacja to lista wymagań dla pliku: format netto i brutto (ze spadami), marginesy bezpieczeństwa, kolory CMYK i profil ICC, rozdzielczość zdjęć, czerń i format PDF. Generator przygotuje ją dla wybranego produktu i drukarni – do skopiowania albo wysłania grafikowi.",
+    "steps": [
+      "Wybierz produkt (ulotka, wizytówka, plakat, katalog…) i format.",
+      "Wybierz technikę druku (offset, cyfrowy, wielki format) i rodzaj papieru.",
+      "Sprawdź spady i marginesy, a potem skopiuj specyfikację, wyślij ją e-mailem lub wydrukuj."
+    ],
+    "faq": [
+      ["Jaki spad zostawić?", "Najczęściej 2–3 mm z każdej strony. Wielki format i opakowania mogą wymagać więcej – zawsze potwierdź to z drukarnią."],
+      ["Jaki profil ICC wybrać?", "Zależy od techniki druku i papieru – inny dla kredy, inny dla papieru niepowlekanego. Generator podpowiada typowy profil, ale ostatecznie wskazuje go drukarnia."],
+      ["Czym jest czerń głęboka?", "To czarny z domieszką innych farb (np. C40 M30 Y30 K100) do dużych czarnych pól. Drobny tekst zostaw w samym K100, żeby nie było przesunięć kolorów."]
+    ],
+    "cta": { "label": "Otwórz generator specyfikacji", "href": "/specyfikacja" }
+  },
+  {
+    "id": "baza-drukarni",
+    "nav": "Baza drukarni w Polsce",
+    "h1": "Baza drukarni w Polsce",
+    "title": "Baza drukarni w Polsce – drukarnie offsetowe, cyfrowe, wielkoformatowe – DrukStudio",
+    "description": "Wyszukiwarka drukarni w Polsce: 800 drukarni ze wszystkich województw z telefonem, e-mailem i stroną. Filtry: województwo, miasto i rodzaj druku – offset, cyfrowy, wielki format, opakowania, etykiety.",
+    "intro": "Baza zbiera drukarnie z całej Polski z danymi kontaktowymi z ich publicznych stron. Możesz szukać po nazwie i mieście oraz filtrować po województwie i rodzaju druku.",
+    "steps": [
+      "Wpisz nazwę drukarni albo miasto.",
+      "Zawęź wyniki: województwo i rodzaj druku (offset, cyfrowy, wielki format, książki, opakowania, etykiety, online).",
+      "Zadzwoń, napisz albo otwórz stronę drukarni jednym dotknięciem."
+    ],
+    "faq": [
+      ["Czy wpisy w bazie są reklamą?", "Nie. Lista ma charakter informacyjny – to nie jest reklama ani rekomendacja. Przed zleceniem potwierdź dane u źródła."],
+      ["Jak dodać lub poprawić drukarnię?", "W bazie dotknij „Zgłoś drukarnię lub poprawkę” albo napisz do nas ze strony „O DrukStudio”."],
+      ["Skąd pochodzą dane?", "Z publicznych stron internetowych drukarni. Przy liście podajemy, z kiedy pochodzą dane."]
+    ],
+    "cta": { "label": "Otwórz bazę drukarni", "href": "/drukarnie" }
+  }
+]

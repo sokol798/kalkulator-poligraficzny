@@ -109,12 +109,23 @@ check(/Potrzebujesz/.test(body) && /arkuszy B1/.test(body), 'wynik po „Oblicz�
 check(/Porównaj nakłady/.test(body) && /2\s?500/.test(body) && /5\s?000/.test(body), 'tabela porównania nakładów');
 await page.getByRole('button', { name: '+ Dodaj wycenę: druk, narzut, VAT' }).click();
 await page.waitForTimeout(500);
-await page.getByLabel('Druk za arkusz').fill('2');
+await page.getByLabel('Druk za stronę arkusza').fill('2');
 await page.getByLabel('Przygotowanie').fill('100');
 await page.getByLabel('Narzut w procentach').fill('20');
 await page.waitForTimeout(200);
 const quote = await page.innerText('body');
 check(/Cena netto/.test(quote) && /Cena brutto/.test(quote) && /VAT 23 %/.test(quote), 'wycena: netto, VAT i brutto');
+const printCost = (txt) => {
+  const m = txt.match(/Druk \(([\d\s]+) ark\.(?: × 2 str\.)? × 2,00 zł\)\s*([\d\s]+,\d\d) zł/);
+  return m ? { sheets: Number(m[1].replace(/\s/g, '')), cost: Number(m[2].replace(/\s/g, '').replace(',', '.')) } : null;
+};
+const simplex = printCost(quote);
+await page.getByRole('button', { name: 'Druk dwustronny (awers i rewers)' }).click();
+await page.waitForTimeout(200);
+const duplex = printCost(await page.innerText('body'));
+check(!!simplex && !!duplex && simplex.cost === simplex.sheets * 2 && duplex.cost === simplex.cost * 2, `wycena: druk dwustronny liczy obie strony (${simplex?.cost} → ${duplex?.cost} zł)`);
+await page.getByRole('button', { name: 'Druk jednostronny' }).click();
+await page.waitForTimeout(200);
 await page.getByRole('button', { name: 'Gotowe' }).last().click();
 await page.waitForTimeout(400);
 const afterQuote = await page.innerText('body');
@@ -272,6 +283,23 @@ for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.tx
 const metaDescriptions = ['index', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'drukarnie', 'help'].map((f) => (fs.readFileSync(path.join(dist, `${f}.html`), 'utf8').match(/<meta name="description" content="([^"]*)"/) ?? [])[1]);
 check(metaDescriptions.every(Boolean) && new Set(metaDescriptions).size === metaDescriptions.length, 'każde narzędzie ma własny opis dla wyszukiwarek');
 check(/Regulamin · Prywatność · Licencje/.test(fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replace(/<[^>]+>/g, '')), 'stopka: odstępy wokół kropek także w tekście strony');
+for (const g of ['kalkulator-uzytkow', 'kalkulator-arkuszy', 'kalkulator-papieru', 'kalkulator-grzbietu', 'kalkulator-dpi', 'specyfikacja-do-druku', 'baza-drukarni']) {
+  const html = fs.readFileSync(path.join(dist, `${g}.html`), 'utf8');
+  check(/FAQPage/.test(html) && /Najczęstsze pytania/.test(html) && fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8').includes(`/${g}<`), `poradnik /${g}: treść w HTML, FAQ i mapa strony`);
+}
+check(/<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/.test(fs.readFileSync(path.join(dist, 'index.html'), 'utf8')), 'polityka CSP na stronie');
+await page.goto(`${url}kalkulator-uzytkow`, { waitUntil: 'networkidle' });
+await page.getByRole('link', { name: 'Otwórz kalkulator poligraficzny' }).click();
+await page.waitForTimeout(500);
+check(page.url().endsWith('/poligraficzny'), 'poradnik prowadzi do kalkulatora');
+await page.goto(`${url}kalkulator-papieru`, { waitUntil: 'networkidle' });
+await page.getByRole('link', { name: 'Otwórz przelicznik wagi papieru' }).click();
+await page.waitForTimeout(600);
+check(/Waga papieru/.test(await page.innerText('body')) && /Masa teoretyczna samego papieru/.test(await page.innerText('body')), 'poradnik otwiera właściwy przelicznik');
+await page.getByRole('button', { name: 'Więcej opcji' }).click();
+await page.getByRole('menuitem', { name: 'Wyczyść dane' }).click();
+await page.waitForTimeout(300);
+check((await page.getByLabel('Liczba arkuszy').inputValue()).replace(/\s/g, '') === '1000', 'przelicznik: „Wyczyść dane” przywraca wartości startowe');
 check(external.size === 0, `brak połączeń z zewnętrznymi serwerami${external.size ? `: ${[...external].join(', ')}` : ''}`);
 check(errors.length === 0, `brak błędów w konsoli${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 

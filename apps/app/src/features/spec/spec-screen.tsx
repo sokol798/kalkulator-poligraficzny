@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icons';
+import { RefreshIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { Card, Chip, KV, Label, PillButton, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
 import { CATEGORY_SPEC, METHODS, PAPERS, colorRules, type PaperKind, type PrintMethod } from '@/features/spec/spec-data';
@@ -168,8 +169,22 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
     router.replace(CALC_ROUTE);
   };
 
+  const reset = () => {
+    const d = CATEGORY_SPEC.leaflets;
+    setCategory('leaflets');
+    setFormatId('f-a5');
+    setW(148);
+    setH(210);
+    setBleed(d.bleed);
+    setSafe(d.safe);
+    setMethod(d.method);
+    setPaper('coated');
+    setMsg('');
+  };
+  const clearMenu = [{ label: 'Wyczyść dane', icon: <RefreshIcon size={20} color={theme.ink} />, onPress: reset }];
+
   return (
-    <Screen footer header={<ToolHeader active="spec" />}>
+    <Screen footer header={<ToolHeader active="spec" extra={clearMenu} />}>
       {/* Produkt */}
       <Card>
         <SectionLabel>1. Produkt</SectionLabel>

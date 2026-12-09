@@ -117,7 +117,7 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
         </Pressable>
         <View style={styles.folderHead}>
           <CategoryIcon category={folder} color={theme.ink} size={26} />
-          <Text variant="screenTitle" style={{ flex: 1 }}>
+          <Text variant="screenTitle" accessibilityRole="header" aria-level={2} style={{ flex: 1 }}>
             {cat?.label ?? t.pickFormat.mine}
           </Text>
         </View>
