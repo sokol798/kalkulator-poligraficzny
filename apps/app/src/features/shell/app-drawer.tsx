@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type PressableInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, SearchIcon } from '@/components/icons';
+import { ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon } from '@/components/icons';
 import { LogoMark } from '@/components/logo-mark';
 import { Hairline, IconButton, Text } from '@/components/ui';
 import { SITE } from '@/config/site';
@@ -61,7 +61,6 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
   const { width: screen } = useWindowDimensions();
   const width = Math.min(340, Math.round(screen * 0.86));
   const history = useAppStore((s) => s.history);
-  const requestSearch = useShell((s) => s.requestSearch);
   const first = useRef<PressableInstance>(null);
 
   // Fokus na pierwszą pozycję – klawiatura i czytnik ekranu zaczynają w menu.
@@ -120,12 +119,6 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
               {SITE.name}
             </Text>
           </Pressable>
-          <IconButton accessibilityLabel="Szukaj narzędzia lub drukarni" onPress={() => {
-              requestSearch();
-              router.navigate('/');
-            }}>
-            <SearchIcon color={theme.ink} size={19} />
-          </IconButton>
         </View>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
