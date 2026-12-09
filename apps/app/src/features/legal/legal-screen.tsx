@@ -16,7 +16,9 @@ function Doc({ title, intro, sections, children }: { title: string; intro?: stri
       {intro ? <Label style={{ marginHorizontal: spacing.xs }}>{intro}</Label> : null}
       {sections.map((s) => (
         <Card key={s.title} style={{ gap: spacing.sm }}>
-          <Text variant="bodySemibold">{s.title}</Text>
+          <Text variant="bodySemibold" accessibilityRole="header" aria-level={2}>
+            {s.title}
+          </Text>
           {s.paragraphs.map((p, i) => (
             <Text key={i} variant="label" style={{ lineHeight: 20 }}>
               {p}
@@ -34,7 +36,7 @@ export function TermsScreen() {
 }
 
 export function PrivacyScreen() {
-  return <Doc title="Polityka prywatności" intro="Krótko: nie zbieramy Twoich danych. Wszystko, co wpisujesz, zostaje na Twoim urządzeniu." sections={privacySections()} />;
+  return <Doc title="Polityka prywatności" intro="Krótko: nie zbieramy danych o Tobie – wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm)." sections={privacySections()} />;
 }
 
 const LICENSES: LegalSection[] = [
