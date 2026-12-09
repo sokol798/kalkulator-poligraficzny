@@ -8,7 +8,7 @@ https://sokol798.github.io/kalkulator-poligraficzny/?w=90&h=50&b=2&q=5000&s=sh-s
 ## Lista kontrolna przed publikacją
 
 - [ ] Otwórz stronę na telefonie w oknie prywatnym i kliknij „Oblicz” (wymusza najnowszą wersję).
-- [ ] Wyślij próbną wiadomość na kontakt.kalkulator@gmail.com i sprawdź, że dochodzi – ten adres jest w Regulaminie i Polityce prywatności.
+- [ ] Wyślij próbną wiadomość na kontakt.drukstudio@gmail.com i sprawdź, że dochodzi – ten adres jest w Regulaminie i Polityce prywatności.
 - [ ] Sprawdź podgląd linku: wklej adres w wiadomości do siebie na Messengerze lub w debuggerze udostępniania Facebooka – powinien pojawić się obrazek z ikoną i tytułem.
 - [ ] Przeczytaj Regulamin i Politykę prywatności (Ustawienia › Informacje prawne). Jeśli działasz jako firma, warto, by przejrzał je prawnik.
 - [ ] Zajrzyj czasem do zakładki Issues na GitHubie – tam też mogą trafiać zgłoszenia.
@@ -42,7 +42,7 @@ DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia w przeglądarce: 
 >
 > Działa w przeglądarce na telefonie i komputerze, bez logowania, także offline po pierwszym otwarciu. Nic nie zbiera – dane zostają na Twoim urządzeniu.
 >
-> Wyniki są orientacyjne, zawsze warto potwierdzić je z drukarnią. Chętnie przyjmę uwagi i propozycje: kontakt.kalkulator@gmail.com
+> Wyniki są orientacyjne, zawsze warto potwierdzić je z drukarnią. Chętnie przyjmę uwagi i propozycje: kontakt.drukstudio@gmail.com
 
 ## Post na Facebooka (krótki)
 
