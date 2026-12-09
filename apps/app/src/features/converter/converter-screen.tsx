@@ -77,7 +77,7 @@ export function ConverterScreen() {
       </Pressable>
       <View style={styles.folderHead}>
         <ConverterIcon k={open.key} color={theme.ink} size={26} />
-        <Text variant="screenTitle" style={{ flex: 1 }} accessibilityRole="header">
+        <Text variant="screenTitle" style={{ flex: 1 }} accessibilityRole="header" aria-level={2}>
           {open.label}
         </Text>
       </View>

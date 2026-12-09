@@ -79,9 +79,10 @@ export function PickSheetScreen() {
 
   return (
     <Screen
+      wide="medium"
       header={
         <View style={styles.head}>
-          <Text variant="headerTitle" accessibilityRole="header" style={{ fontSize: 18 }}>
+          <Text variant="headerTitle" accessibilityRole="header" aria-level={1} style={{ fontSize: 18 }}>
             {t.pickSheet.title}
           </Text>
           <IconButton accessibilityLabel={t.common.close} onPress={() => goBack()} size={36} style={{ backgroundColor: theme.field }}>

@@ -7,6 +7,7 @@ import { GlobeIcon, MailIcon, PhoneIcon, RefreshIcon, SearchIcon } from '@/compo
 import { SeriesFilter } from '@/components/size-grid';
 import { TextField } from '@/components/text-field';
 import { Card, Label, PillButton, Screen, SectionLabel, Text } from '@/components/ui';
+import { useWide } from '@/hooks/use-wide';
 import { SITE } from '@/config/site';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { plural } from '@/lib/format';
@@ -36,6 +37,7 @@ const VOIVODESHIPS = [...new Set(PRINTERS.map((p) => p.voivodeship))].sort(colla
 const SORTED = [...PRINTERS].sort((a, b) => collator.compare(a.voivodeship, b.voivodeship) || collator.compare(a.city, b.city) || collator.compare(a.name, b.name));
 
 export function PrintersScreen() {
+  const wide = useWide();
   const [q, setQ] = useState('');
   const [type, setType] = useState<string>(ALL);
   const [region, setRegion] = useState<string>(ALL);
@@ -78,7 +80,7 @@ export function PrintersScreen() {
   ];
 
   return (
-    <Screen footer header={<ToolHeader active="printers" extra={clearMenu} />}>
+    <Screen footer wide header={<ToolHeader active="printers" extra={clearMenu} />}>
       <TextField value={q} onChangeText={change(setQ)} placeholder="Szukaj drukarni lub miasta" surface pill icon={<SearchIcon color={theme.muted} />} accessibilityLabel="Szukaj drukarni lub miasta" autoCorrect={false} />
       <View style={{ gap: spacing.sm }}>
         <SeriesFilter options={[{ key: ALL, label: 'Każdy druk' }, ...PRINT_TYPES.map((x) => ({ key: x.key, label: x.label }))]} value={type} onChange={change(setType)} />
@@ -99,9 +101,13 @@ export function PrintersScreen() {
       {sections.map((s) => (
         <View key={s.key} style={{ gap: spacing.sm }}>
           <SectionLabel>{`${s.key} · ${s.total}`}</SectionLabel>
-          {s.items.map((p) => (
-            <PrinterCard key={`${p.name}-${p.city}`} printer={p} />
-          ))}
+          <View style={wide ? styles.grid : { gap: spacing.sm }}>
+            {s.items.map((p) => (
+              <View key={`${p.name}-${p.city}`} style={wide ? styles.gridItem : undefined}>
+                <PrinterCard printer={p} />
+              </View>
+            ))}
+          </View>
         </View>
       ))}
       {rest > 0 ? <PillButton kind="secondary" title={`Pokaż kolejne (${Math.min(PAGE, rest)} z ${rest})`} onPress={() => setShown((n) => n + PAGE)} /> : null}
@@ -117,7 +123,7 @@ export function PrintersScreen() {
 function PrinterCard({ printer: p }: { printer: Printer }) {
   const theme = useTheme();
   return (
-    <Card style={{ gap: spacing.sm }}>
+    <Card style={{ gap: spacing.sm, flexGrow: 1 }}>
       <View style={{ gap: 2 }}>
         <Text variant="item" accessibilityRole="header" aria-level={2}>
           {p.name}
@@ -162,6 +168,8 @@ function ContactLink({ icon, label, url, external, accessibilityLabel }: { icon:
 }
 
 const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  gridItem: { width: 'calc(50% - 3px)' as unknown as number },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 2 },
   link: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40, maxWidth: '100%', paddingHorizontal: 12, borderRadius: radius.pill },
 });

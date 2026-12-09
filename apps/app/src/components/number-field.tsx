@@ -27,6 +27,8 @@ export interface NumberFieldProps {
   surface?: boolean;
   /** Stała szerokość (zamiast flex: 1). */
   width?: number;
+  /** Wyróżnienie jak wybrany chip (np. własna wartość w rzędzie chipów). */
+  on?: boolean;
 }
 
 export function parseNumber(text: string): number | null {
@@ -38,7 +40,7 @@ export function parseNumber(text: string): number | null {
 
 const defaultFormat = (n: number) => (Number.isFinite(n) ? String(Math.round(n * 1000) / 1000).replace('.', ',') : '');
 
-export function NumberField({ value, onChange, min = 0, max, decimals = 2, placeholder, accessibilityLabel, size = 'lg', pill, style, caption, format = defaultFormat, surface, width }: NumberFieldProps) {
+export function NumberField({ value, onChange, min = 0, max, decimals = 2, placeholder, accessibilityLabel, size = 'lg', pill, style, caption, format = defaultFormat, surface, width, on }: NumberFieldProps) {
   const theme = useTheme();
   const [text, setText] = useState(format(value));
   const [focused, setFocused] = useState(false);
@@ -84,9 +86,9 @@ export function NumberField({ value, onChange, min = 0, max, decimals = 2, place
           {
             height,
             borderRadius: pill ? radius.pill : radius.md,
-            backgroundColor: surface ? theme.surface : theme.field,
-            borderColor: invalid ? theme.danger : focused ? theme.ink : surface ? theme.surface : theme.field,
-            color: theme.ink,
+            backgroundColor: on && !focused ? theme.ink : surface ? theme.surface : theme.field,
+            borderColor: invalid ? theme.danger : focused || on ? theme.ink : surface ? theme.surface : theme.field,
+            color: on && !focused ? theme.onInk : theme.ink,
           },
           Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
         ]}

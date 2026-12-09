@@ -2,7 +2,7 @@
  * Siatka kafelków z wymiarami (formaty / arkusze) w kolumnach.
  * Liczba kolumn zależy od szerokości: 2 (wąski telefon), 3 (telefon), 4–5 (tablet, komputer).
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { CheckIcon } from '@/components/icons';
@@ -58,7 +58,7 @@ export function SizeGrid({ sections, onPress, onLongPress, accessibilityPrefix }
             <SectionLabel>{`${s.title} · ${s.items.length}`}</SectionLabel>
             <View style={styles.grid}>
               {s.items.map((it) => {
-                const label = `${accessibilityPrefix ? `${accessibilityPrefix} ` : ''}${it.title}, ${it.size}${it.extra ? `, ${it.extra.replace('\n', ', ')}` : ''}`;
+                const label = `${accessibilityPrefix ? `${accessibilityPrefix} ` : ''}${it.title}${it.size ? `, ${it.size}` : ''}${it.extra ? `, ${it.extra.replace('\n', ', ')}` : ''}`;
                 const rich = it.preview !== undefined;
                 const inverse = !!it.selected && !rich;
                 return (
@@ -96,9 +96,11 @@ export function SizeGrid({ sections, onPress, onLongPress, accessibilityPrefix }
                       </Text>
                       {rich ? null : <FormatThumb width={it.width} height={it.height} max={22} />}
                     </View>
-                    <Text variant="small" color={inverse ? 'onInk' : 'muted'} numberOfLines={1}>
-                      {it.size}
-                    </Text>
+                    {it.size ? (
+                      <Text variant="small" color={inverse ? 'onInk' : 'muted'} numberOfLines={1}>
+                        {it.size}
+                      </Text>
+                    ) : null}
                     {it.extra ? (
                       <Text variant="label" color={inverse ? 'onInk' : 'ink'} numberOfLines={2}>
                         {it.extra}
@@ -122,13 +124,24 @@ export function SizeGrid({ sections, onPress, onLongPress, accessibilityPrefix }
 /** Poziomy pasek filtrów serii: Wszystkie · A · B · … */
 export function SeriesFilter({ options, value, onChange }: { options: { key: string; label: string }[]; value: string; onChange: (key: string) => void }) {
   const theme = useTheme();
+  // Wybrany filtr zawsze widoczny (np. folder otwarty z siatki może być daleko na liście).
+  const scroller = useRef<{ scrollTo: (o: { x: number; animated?: boolean }) => void } | null>(null);
+  const xs = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const x = xs.current[value];
+    if (x != null) scroller.current?.scrollTo({ x: Math.max(0, x - 24), animated: true });
+  }, [value]);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingVertical: 2 }}>
+    <ScrollView ref={scroller as never} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingVertical: 2 }}>
       {options.map((o) => {
         const on = o.key === value;
         return (
           <Pressable
             key={o.key}
+            onLayout={(e) => {
+              xs.current[o.key] = e.nativeEvent.layout.x;
+              if (o.key === value && e.nativeEvent.layout.x > 0) scroller.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false });
+            }}
             onPress={() => onChange(o.key)}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}

@@ -38,7 +38,7 @@ export function EditQuoteScreen() {
     <Screen
       header={
         <View style={styles.head}>
-          <Text variant="headerTitle" accessibilityRole="header" style={{ fontSize: 18 }}>
+          <Text variant="headerTitle" accessibilityRole="header" aria-level={1} style={{ fontSize: 18 }}>
             Wycena zlecenia
           </Text>
           <IconButton accessibilityLabel="Zamknij" onPress={close} size={36} style={{ backgroundColor: theme.field }}>

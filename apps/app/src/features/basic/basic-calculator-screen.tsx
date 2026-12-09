@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { RefreshIcon } from '@/components/icons';
-import { Card, Label, Screen, SectionLabel, Text } from '@/components/ui';
+import { Card, Screen, SectionLabel, Text } from '@/components/ui';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { copyText } from '@/lib/export';
 import { radius, spacing } from '@/theme/tokens';
@@ -176,7 +176,6 @@ export function BasicCalculatorScreen() {
             </View>
           ))}
         </View>
-        {Platform.OS === 'web' ? <Label style={{ textAlign: 'center', fontSize: 12 }}>Na komputerze działa też klawiatura: cyfry, + − * /, Enter, Backspace, Esc.</Label> : null}
       </Card>
 
       {tape.length ? (

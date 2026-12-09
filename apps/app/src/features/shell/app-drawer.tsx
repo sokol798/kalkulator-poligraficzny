@@ -13,6 +13,7 @@ import { Hairline, IconButton, Text } from '@/components/ui';
 import { SITE } from '@/config/site';
 import { TOOLS, ToolIcon } from '@/features/calculator/functions-menu';
 import { t } from '@/i18n/pl';
+import { SIDE_NAV_WIDTH, useDockedNav } from '@/hooks/use-wide';
 import { useAppStore, type HistoryEntry } from '@/store/app-store';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -21,8 +22,15 @@ import { useShell } from './shell-store';
 
 const RECENT = 8;
 
+/** Stałe menu po lewej stronie na komputerze (ta sama zawartość co szuflada). */
+export function SideNav() {
+  const pathname = usePathname();
+  return <Panel pathname={pathname} onClose={() => undefined} docked />;
+}
+
 export function AppDrawer() {
-  const open = useShell((s) => s.drawer);
+  const docked = useDockedNav();
+  const open = useShell((s) => s.drawer) && !docked;
   const close = useShell((s) => s.closeDrawer);
   const pathname = usePathname();
   const anim = useRef(new Animated.Value(0)).current;
@@ -55,7 +63,7 @@ export function AppDrawer() {
   return <Panel anim={anim} pathname={pathname} onClose={close} />;
 }
 
-function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: string; onClose: () => void }) {
+function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pathname: string; onClose: () => void; docked?: boolean }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width: screen } = useWindowDimensions();
@@ -65,8 +73,8 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
 
   // Fokus na pierwszą pozycję – klawiatura i czytnik ekranu zaczynają w menu.
   useEffect(() => {
-    if (Platform.OS === 'web') (first.current as unknown as HTMLElement | null)?.focus?.();
-  }, []);
+    if (Platform.OS === 'web' && !docked) (first.current as unknown as HTMLElement | null)?.focus?.();
+  }, [docked]);
 
   const go = (path: Parameters<typeof router.navigate>[0]) => () => {
     onClose();
@@ -100,25 +108,8 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
   ];
   const recent = history.slice(0, RECENT);
 
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim, opacity: anim }]}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Zamknij menu" accessibilityRole="button" />
-      </Animated.View>
-      <Animated.View
-        role="dialog"
-        aria-modal
-        aria-label="Menu"
-        style={[
-          styles.panel,
-          {
-            width,
-            backgroundColor: theme.surface,
-            paddingTop: insets.top + spacing.xl,
-            paddingBottom: insets.bottom + spacing.lg,
-            transform: [{ translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
-          },
-        ]}>
+  const content = (
+    <>
         <View style={styles.head}>
           <Pressable onPress={go('/')} accessibilityRole="link" accessibilityLabel={`${SITE.name} – ekran główny`} style={({ pressed }) => [styles.brand, pressed && { opacity: 0.7 }]}>
             <LogoMark size={30} />
@@ -212,12 +203,44 @@ function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: st
             <GearIcon color={theme.ink} size={22} />
           </IconButton>
         </View>
+    </>
+  );
+
+  if (docked || !anim) {
+    return (
+      <View role="navigation" aria-label="Menu" style={[styles.docked, { backgroundColor: theme.surface, borderRightColor: theme.border, paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.lg }]}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim, opacity: anim }]}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Zamknij menu" accessibilityRole="button" />
+      </Animated.View>
+      <Animated.View
+        role="dialog"
+        aria-modal
+        aria-label="Menu"
+        style={[
+          styles.panel,
+          {
+            width,
+            backgroundColor: theme.surface,
+            paddingTop: insets.top + spacing.xl,
+            paddingBottom: insets.bottom + spacing.lg,
+            transform: [{ translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
+          },
+        ]}>
+        {content}
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  docked: { width: SIDE_NAV_WIDTH, height: '100%', paddingHorizontal: spacing.lg, borderRightWidth: StyleSheet.hairlineWidth },
   panel: { position: 'absolute', top: 0, bottom: 0, left: 0, paddingHorizontal: spacing.lg, borderTopRightRadius: 28, borderBottomRightRadius: 28 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg, paddingHorizontal: 4 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },

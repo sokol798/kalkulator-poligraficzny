@@ -25,7 +25,7 @@ export function EditPriceScreen() {
     <Screen
       header={
         <View style={styles.head}>
-          <Text variant="headerTitle" accessibilityRole="header" style={{ fontSize: 18 }}>
+          <Text variant="headerTitle" accessibilityRole="header" aria-level={1} style={{ fontSize: 18 }}>
             {t.calc.editPrice}
           </Text>
           <IconButton accessibilityLabel={t.common.close} onPress={close} size={36} style={{ backgroundColor: theme.field }}>

@@ -96,27 +96,29 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.10)
+## 6. Ekrany i narzędzia (wersja 1.19)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
 Nawigacja w stylu aplikacji czatu: przycisk z dwiema kreskami w lewym górnym rogu otwiera menu boczne (`features/shell/app-drawer.tsx`, stan w `features/shell/shell-store.ts`) – ekran główny, 5 narzędzi, biblioteka, historia, ostatnie obliczenia, na dole „Nowe obliczenie” i ustawienia. Nagłówek narzędzia: menu · nazwa · „⋯” (funkcje narzędzia, historia, biblioteka, ustawienia, pomoc, kontakt) (`features/tools/tool-header.tsx`, `components/app-header.tsx`). Ustawienia: zaokrąglone grupy z ikonami, „✕” i „i” w nagłówku.
 
+Komputer (`hooks/use-wide.ts`): od 1100 px szerokości okna menu boczne jest stale widoczne po lewej (`SideNav` w `app-drawer.tsx`, przycisk menu znika). Gdy obszar treści ma ≥ 900 px, narzędzia układają się w dwie kolumny (`components/columns.tsx`: dane po lewej, wynik po prawej), a `<Screen wide>` poszerza treść do 1160 px (`wide="medium"` – 860 px: karta zlecenia, wybór formatu i arkusza). Pierwszy render zawsze zakłada telefon (gotowy HTML jest budowany bez ekranu), więc nie ma błędów hydratacji.
+
 | Trasa | Ekran | Zawartość |
 |---|---|---|
 | `/` | Ekran główny | U góry menu boczne i przełącznik trybu ciemnego; na środku „Co dziś liczymy?”; na dole 5 narzędzi. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
 | `/o-kalkulatorze` | O kalkulatorze | Opis serwisu i narzędzi, wersja, kontakt. `features/about/about-screen.tsx`. |
-| `/poligraficzny` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
+| `/poligraficzny` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; kliknięcie wyniku otwiera kartę zlecenia; zapis, „Zresetuj”. Enter = „Oblicz” na komputerze; tam wynik stoi obok danych. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
 | `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |
 | `/kalkulator` | Kalkulator klasyczny | + − × ÷ z kolejnością działań, %, ±, ⌫, C/AC, taśma wyników, klawiatura. Logika: `packages/core/src/basic-calculator.ts`. |
 | `/przelicznik` | Przelicznik | Foldery z ikonami (`?k=` w adresie): jednostki długości, piksele i DPI, zdjęcie do druku, waga papieru (kg ↔ arkusze, ryza), grubość arkusza i stosu, grzbiet książki, powierzchnia m² (koszt, obwód, oczka), skalowanie. Logika: `packages/core/src/units.ts`, `production.ts`; ikony: `features/converter/converter-icons.tsx`. |
-| `/specyfikacja` | Specyfikacja do druku | Produkt (17 folderów), format, spady, margines bezpieczeństwa, offset/cyfra/wielki format, papier → profil ICC, TAC, DPI, czerń, PDF/X, nazwa pliku, uwagi do produktu; kopiuj / PDF / link (`?c=&w=&h=&b=&s=&m=&p=&f=`) / e-mail / „Policz arkusze”. Reguły: `features/spec/spec-data.ts`. |
+| `/specyfikacja` | Specyfikacja do druku | 1. Produkt (6 popularnych + „Więcej”, „Własny” z nazwą), 2. Format (spad, margines bezpieczeństwa), 3. Druk (technika, papier, kolory: kolor / czarno-biały / + Pantone, jedno- lub dwustronnie → kolorystyka 4+4, 1+0…). Wynik: rysunek i trzy wymiary, grupy Wymiary / Kolor / Plik, uwagi do produktu; PDF / kopiuj / link (`?c=&n=&w=&h=&b=&s=&m=&p=&k=&d=&f=`) / e-mail / „Policz arkusze”. Reguły: `features/spec/spec-data.ts`. |
 | `/drukarnie` | Baza drukarni | Wbudowana lista kilkuset drukarni z Polski, po 30 na stronę („Pokaż kolejne”) (nazwa, miasto, rodzaj druku, telefon, e-mail, strona) z wyszukiwarką oraz filtrem rodzaju druku i województwa. Dane: `features/printers/printers-data.ts` (zebrane z oficjalnych stron firm, data w `PRINTERS_UPDATED`); ekran: `features/printers/printers-screen.tsx`. Odnośniki to zwykłe linki `tel:` / `mailto:` / strona w nowej karcie – serwis sam z niczym się nie łączy. |
-| `/pick-format`, `/pick-sheet` | Wybór formatu / arkusza | Foldery produktów z ikonami (`lib/product-formats.ts`, ~200 formatów) i kafelki; arkusze w seriach A, B, RA, SRA, handlowe, długie. |
-| `/card` | Karta zlecenia | Rozkład użytków, szczegóły, szacunkowe cięcia gilotyną, wycena, dane firmy (z ustawień), PDF, udostępnianie, kopiowanie linku. |
+| `/pick-format`, `/pick-sheet` | Wybór formatu / arkusza | Foldery produktów z ikonami (`lib/product-formats.ts`, ~200 formatów); w folderze pasek filtrów i kafelki z rysunkiem produktu (`components/product-thumb.tsx`: bigi folderów, koło naklejek, klapka koperty, grzbiet książki…) w grupach; arkusze w seriach A, B, RA, SRA, handlowe, długie. |
+| `/card` | Karta zlecenia | Dokument: nazwa i data, cztery najważniejsze liczby, rozkład użytków, sekcje Produkt / Arkusz i układ / Arkusze i papier / Koszt lub Wycena (`cardSections` w `lib/export.ts` – te same w PDF i tekście), dane firmy (z ustawień), PDF, udostępnianie, kopiowanie linku. |
 | `/library`, `/history` | Biblioteka, Historia | Własne i standardowe formaty/arkusze; zapisane obliczenia. |
 | `/settings`, `/settings/[item]` | Ustawienia | Kafelki Biblioteka/Historia, wartości domyślne, motyw, jednostki, dane, dokumenty. |
-| `/regulamin`, `/polityka-prywatnosci`, `/licencje`, `/help` | Dokumenty i pomoc | |
+| `/regulamin`, `/polityka-prywatnosci`, `/polityka-cookies`, `/licencje`, `/help` | Dokumenty i pomoc | |
 | `/kalkulator-uzytkow`, `/kalkulator-arkuszy`, `/kalkulator-papieru`, `/kalkulator-grzbietu`, `/kalkulator-dpi`, `/specyfikacja-do-druku`, `/baza-drukarni` | Poradniki (SEO) | Jak liczyć, przykład policzony na żywo silnikiem `@printcalc/core`, pytania i odpowiedzi, przycisk do narzędzia. Treść: `features/guides/guides.json` (z niej również tytuły, opisy, mapa strony i dane FAQPage w `scripts/postbuild-web.mjs`); ekran: `features/guides/guide-screen.tsx`. |
 
 ## 7. Warstwa wizualna – gdzie designer wprowadza zmiany

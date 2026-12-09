@@ -1,20 +1,27 @@
-/** Generator specyfikacji pliku do druku: produkt, format, spady, margines, kolor, rozdzielczość. */
+/**
+ * Generator specyfikacji pliku do druku w trzech krokach: produkt (także własny), format i druk.
+ * Wynik: rysunek spadu i pola bezpiecznego, trzy najważniejsze wymiary oraz krótkie grupy
+ * „Wymiary”, „Kolor” i „Plik” – do skopiowania, wydruku, linku lub e-maila.
+ */
 import { mmToPx } from '@printcalc/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icons';
-import { RefreshIcon } from '@/components/icons';
+import { Columns } from '@/components/columns';
+import { ChevronDown, PlusIcon, RefreshIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
-import { Card, Chip, KV, Label, PillButton, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
-import { CATEGORY_SPEC, METHODS, PAPERS, colorRules, type PaperKind, type PrintMethod } from '@/features/spec/spec-data';
-import { ToolHeader } from '@/features/tools/tool-header';
+import { TextField } from '@/components/text-field';
+import { Card, Chip, Label, PillButton, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
 import { SITE } from '@/config/site';
-import { CALC_ROUTE } from '@/lib/nav';
+import { COLORS, CATEGORY_SPEC, CUSTOM_SPEC, METHODS, PAPERS, SIDES, colorCode, colorRules, type ColorKind, type PaperKind, type PrintMethod, type Sides } from '@/features/spec/spec-data';
+import { ToolHeader } from '@/features/tools/tool-header';
+import { useWide } from '@/hooks/use-wide';
 import { companyHeader, companyHtml, copyText, printHtml } from '@/lib/export';
 import { fmtInt, fmtNum } from '@/lib/format';
 import { BUILTIN_FORMATS, type LibraryFormat } from '@/lib/library-data';
+import { CALC_ROUTE } from '@/lib/nav';
 import { PRODUCT_CATEGORIES, type ProductCategory } from '@/lib/product-formats';
 import { useAppStore } from '@/store/app-store';
 import { radius, spacing } from '@/theme/tokens';
@@ -22,54 +29,80 @@ import { useTheme } from '@/theme/use-theme';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+type ProductKey = ProductCategory | 'custom';
+/** Najczęściej zamawiane – widoczne od razu; reszta po „Więcej”. */
+const POPULAR: ProductCategory[] = ['leaflets', 'cards', 'posters', 'folded', 'books', 'labels'];
+const FORMATS_SHOWN = 8;
+
+interface SpecRow {
+  label: string;
+  value: string;
+}
+interface SpecGroup {
+  title: string;
+  rows: SpecRow[];
+}
+
 export function SpecScreen() {
   const theme = useTheme();
-  const [category, setCategory] = useState<ProductCategory>('leaflets');
-  const formats = useMemo(() => BUILTIN_FORMATS.filter((f) => f.category === category), [category]);
+  const wide = useWide();
+  const [category, setCategory] = useState<ProductKey>('leaflets');
+  const [customName, setCustomName] = useState('');
+  const formats = useMemo(() => (category === 'custom' ? [] : BUILTIN_FORMATS.filter((f) => f.category === category)), [category]);
   const [formatId, setFormatId] = useState<string | null>('f-a5');
   const [w, setW] = useState(148);
   const [h, setH] = useState(210);
-  const cs = CATEGORY_SPEC[category];
+  const cs = category === 'custom' ? CUSTOM_SPEC : CATEGORY_SPEC[category];
   const [bleed, setBleed] = useState(cs.bleed);
   const [safe, setSafe] = useState(cs.safe);
   const [method, setMethod] = useState<PrintMethod>(cs.method);
   const [paper, setPaper] = useState<PaperKind>('coated');
+  const [colors, setColors] = useState<ColorKind>('cmyk');
+  const [sides, setSides] = useState<Sides>(2);
+  const [allProducts, setAllProducts] = useState(false);
+  const [allFormats, setAllFormats] = useState(false);
   const [msg, setMsg] = useState('');
 
   // Otwarcie linku do specyfikacji: ustawiamy produkt, format, spady, margines i druk z adresu.
-  const params = useLocalSearchParams<{ c?: string; w?: string; h?: string; b?: string; s?: string; m?: string; p?: string; f?: string }>();
+  const params = useLocalSearchParams<{ c?: string; n?: string; w?: string; h?: string; b?: string; s?: string; m?: string; p?: string; f?: string; k?: string; d?: string }>();
   useEffect(() => {
-    const c = params.c as ProductCategory | undefined;
-    if (!c || !PRODUCT_CATEGORIES.some((x) => x.key === c)) return;
+    const c = params.c as ProductKey | undefined;
+    if (!c || !(c === 'custom' || PRODUCT_CATEGORIES.some((x) => x.key === c))) return;
     const n = (v: string | undefined, min: number, max: number, def: number) => {
       const x = Number(v);
       return Number.isFinite(x) && x >= min && x <= max ? x : def;
     };
+    const d = c === 'custom' ? CUSTOM_SPEC : CATEGORY_SPEC[c];
     setCategory(c);
+    if (c === 'custom') setCustomName(String(params.n ?? '').slice(0, 60));
     setW(n(params.w, 1, 10000, 148));
     setH(n(params.h, 1, 10000, 210));
-    setBleed(n(params.b, 0, 50, CATEGORY_SPEC[c].bleed));
-    setSafe(n(params.s, 0, 200, CATEGORY_SPEC[c].safe));
+    setBleed(n(params.b, 0, 50, d.bleed));
+    setSafe(n(params.s, 0, 200, d.safe));
     if (params.m === 'offset' || params.m === 'digital' || params.m === 'large') setMethod(params.m);
     if (params.p === 'coated' || params.p === 'uncoated') setPaper(params.p);
+    if (params.k === 'cmyk' || params.k === 'bw' || params.k === 'pantone') setColors(params.k);
+    if (params.d === '1' || params.d === '2') setSides(Number(params.d) as Sides);
     const f = BUILTIN_FORMATS.find((x) => x.id === params.f && x.category === c);
     setFormatId(f ? f.id : null);
-    router.setParams({ c: undefined, w: undefined, h: undefined, b: undefined, s: undefined, m: undefined, p: undefined, f: undefined } as never);
+    if (c !== 'custom' && !POPULAR.includes(c)) setAllProducts(true);
+    router.setParams({ c: undefined, n: undefined, w: undefined, h: undefined, b: undefined, s: undefined, m: undefined, p: undefined, f: undefined, k: undefined, d: undefined } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selected = formats.find((f) => f.id === formatId);
-  const productName = PRODUCT_CATEGORIES.find((c) => c.key === category)?.label ?? '';
-  const formatName = selected ? `${selected.name}${selected.round ? '' : ''}` : 'Własny';
-  const rules = colorRules(method, paper);
+  const productName = category === 'custom' ? customName.trim() || 'Produkt własny' : (PRODUCT_CATEGORIES.find((c) => c.key === category)?.label ?? '');
+  const formatName = selected ? selected.name : 'własny wymiar';
+  const rules = colorRules(method, paper, colors);
 
-  const pickCategory = (c: ProductCategory) => {
+  const pickCategory = (c: ProductKey) => {
     setCategory(c);
-    const d = CATEGORY_SPEC[c];
+    setAllFormats(false);
+    const d = c === 'custom' ? CUSTOM_SPEC : CATEGORY_SPEC[c];
     setBleed(d.bleed);
     setSafe(d.safe);
     setMethod(d.method);
-    const first = BUILTIN_FORMATS.find((f) => f.category === c);
+    const first = c === 'custom' ? undefined : BUILTIN_FORMATS.find((f) => f.category === c);
     if (first) pickFormat(first);
     else setFormatId(null);
   };
@@ -84,46 +117,84 @@ export function SpecScreen() {
   const sw = Math.max(0, w - 2 * safe);
   const sh = Math.max(0, h - 2 * safe);
   // Nazwa pliku bez polskich znaków i spacji – bezpieczna dla systemów drukarni.
-  const ascii = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
-  const fileName = `${ascii(productName.split(' ')[0]!.toLowerCase())}_${String(w).replace('.', '-')}x${String(h).replace('.', '-')}mm_spad${String(bleed).replace('.', '-')}_CMYK.pdf`;
+  const ascii = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
+  const slug = ascii(productName.split(' ')[0]!.toLowerCase()).replace(/[^a-z0-9]+/g, '') || 'produkt';
+  const fileName = `${slug}_${String(w).replace('.', '-')}x${String(h).replace('.', '-')}mm_spad${String(bleed).replace('.', '-')}_${colors === 'bw' ? 'K' : 'CMYK'}.pdf`;
+  const methodLabel = METHODS.find((m) => m.value === method)!.label;
+  const paperLabel = method !== 'large' ? PAPERS.find((p) => p.value === paper)!.label.toLowerCase() : '';
+  const code = colorCode(colors, sides);
+  const pagesText =
+    sides === 1
+      ? '1 strona'
+      : category === 'folded'
+        ? '2 strony: zewnętrzna i wewnętrzna'
+        : category === 'books'
+          ? 'osobno wnętrze (strony po kolei) i okładka (rozkładówka)'
+          : '2 strony w jednym PDF: awers, rewers';
 
-  const rows: [string, string][] = [
-    ['Produkt', `${productName} · ${formatName}`],
-    ['Format netto (po obcięciu)', `${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm${selected?.round ? ' (okrągły)' : ''}`],
-    ...(selected?.folded ? ([['Po złożeniu', `${fmtNum(selected.folded.width, 1)} × ${fmtNum(selected.folded.height, 1)} mm`]] as [string, string][]) : []),
-    ['Spady', bleed > 0 ? `${fmtNum(bleed, 1)} mm z każdej strony` : 'bez spadów'],
-    ['Format pliku (brutto)', `${fmtNum(bw, 1)} × ${fmtNum(bh, 1)} mm`],
-    ['Margines bezpieczeństwa', `${fmtNum(safe, 1)} mm od cięcia`],
-    ['Pole bezpieczne', `${fmtNum(sw, 1)} × ${fmtNum(sh, 1)} mm`],
-    ['Druk', `${METHODS.find((m) => m.value === method)!.label}${method !== 'large' ? ` · ${PAPERS.find((p) => p.value === paper)!.label.toLowerCase()}` : ''}`],
-    ['Kolory', rules.colorMode],
-    ['Profil ICC', rules.profile],
-    ['Limit farby (TAC)', rules.tac],
-    ['Rozdzielczość', rules.dpiText],
-    [`Plik w ${rules.dpi} dpi`, `${fmtInt(mmToPx(bw, rules.dpi))} × ${fmtInt(mmToPx(bh, rules.dpi))} px`],
-    ['Czerń', `${rules.blackText}; ${rules.richBlack}`],
-    ['Format pliku', rules.pdf],
-    ['Nazwa pliku (propozycja)', fileName],
+  const groups: SpecGroup[] = [
+    {
+      title: 'Wymiary',
+      rows: [
+        { label: 'Format netto (po obcięciu)', value: `${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm${selected?.round ? ' (okrągły)' : ''}` },
+        ...(selected?.folded ? [{ label: 'Po złożeniu', value: `${fmtNum(selected.folded.width, 1)} × ${fmtNum(selected.folded.height, 1)} mm` }] : []),
+        { label: 'Spad', value: bleed > 0 ? `${fmtNum(bleed, 1)} mm z każdej strony` : 'bez spadu' },
+        { label: 'Format pliku (ze spadem)', value: `${fmtNum(bw, 1)} × ${fmtNum(bh, 1)} mm` },
+        { label: 'Pole bezpieczne', value: `${fmtNum(sw, 1)} × ${fmtNum(sh, 1)} mm (${fmtNum(safe, 1)} mm od cięcia)` },
+      ],
+    },
+    {
+      title: 'Kolor',
+      rows: [
+        { label: 'Druk', value: `${methodLabel}${paperLabel ? ` · ${paperLabel}` : ''} · ${code}` },
+        { label: 'Tryb koloru', value: rules.colorMode },
+        { label: 'Profil ICC', value: rules.profile },
+        { label: 'Limit farby (TAC)', value: rules.tac },
+        { label: 'Czerń', value: `${rules.blackText}; ${rules.richBlack}` },
+      ],
+    },
+    {
+      title: 'Plik',
+      rows: [
+        { label: 'Rozdzielczość', value: rules.dpiText },
+        { label: `Wymiar w ${rules.dpi} dpi`, value: `${fmtInt(mmToPx(bw, rules.dpi))} × ${fmtInt(mmToPx(bh, rules.dpi))} px` },
+        { label: 'Strony w pliku', value: pagesText },
+        { label: 'Format', value: rules.pdf },
+        { label: 'Nazwa pliku (propozycja)', value: fileName },
+      ],
+    },
   ];
+  const allRows = groups.flatMap((g) => g.rows);
+
+  /** Link otwierający tę samą specyfikację (np. dla grafika). */
+  const specLink = () => {
+    const p = new URLSearchParams({ c: category, w: String(w), h: String(h), b: String(bleed), s: String(safe), m: method, p: paper, k: colors, d: String(sides) });
+    if (category === 'custom' && customName.trim()) p.set('n', customName.trim());
+    if (formatId) p.set('f', formatId);
+    return `${SITE.url}specyfikacja?${p.toString()}`;
+  };
 
   const asText = () =>
     [
       ...(companyHeader().name ? [[companyHeader().name, companyHeader().contact].filter(Boolean).join(' · ')] : []),
-      `SPECYFIKACJA PLIKU DO DRUKU – ${productName.toUpperCase()}`,
-      '',
-      ...rows.map(([k, v]) => `${k}: ${v}`),
-      ...(cs.notes.length ? ['', 'Uwagi:', ...cs.notes.map((n) => `- ${n}`)] : []),
+      `SPECYFIKACJA PLIKU DO DRUKU – ${productName.toUpperCase()} (${formatName})`,
+      ...groups.flatMap((g) => ['', g.title.toUpperCase(), ...g.rows.map((r) => `${r.label}: ${r.value}`)]),
+      ...(cs.notes.length ? ['', 'UWAGI', ...cs.notes.map((n) => `- ${n}`)] : []),
       '',
       'Wartości typowe – potwierdź profil, spady i limit farby z drukarnią.',
       `Link do specyfikacji: ${specLink()}`,
     ].join('\n');
 
   const asHtml = () => `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Specyfikacja – ${esc(productName)}</title>
-<style>body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:20px;margin:0 0 4px}.sub{color:#5c6670;margin-bottom:18px}table{border-collapse:collapse;width:100%}td{padding:6px 0;border-bottom:1px solid #dbe0e5;vertical-align:top}td:first-child{color:#5c6670;width:38%;padding-right:12px}h2{font-size:14px;margin:20px 0 6px}li{margin:4px 0}</style></head><body>
-${companyHtml()}<h1>Specyfikacja pliku do druku</h1><div class="sub">${esc(productName)} · ${esc(formatName)} · DrukStudio</div>
-<table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
-${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-<p style="color:#5c6670;margin-top:18px">Wartości typowe – potwierdź profil ICC, spady i limit farby z drukarnią.</p></body></html>`;
+<style>*{box-sizing:border-box}body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:28px;font-size:13px;line-height:1.4}
+.head{border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:16px}.kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5c6670;font-weight:600}h1{font-size:21px;margin:2px 0 0}
+.figs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}.fig{border:1px solid #dbe0e5;border-radius:10px;padding:10px 12px}.fig b{display:block;font-size:19px;margin-top:2px}.lbl{color:#5c6670;font-size:11px}
+h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5c6670;margin:16px 0 4px}table{border-collapse:collapse;width:100%}td{padding:6px 0;border-bottom:1px solid #e6e9ed;vertical-align:top}td:first-child{color:#5c6670;width:36%;padding-right:12px}li{margin:4px 0}section{break-inside:avoid}</style></head><body>
+${companyHtml()}<div class="head"><div class="kicker">Specyfikacja pliku do druku</div><h1>${esc(productName)} · ${esc(formatName)}</h1></div>
+<div class="figs"><div class="fig"><span class="lbl">Plik ze spadem</span><b>${fmtNum(bw, 1)} × ${fmtNum(bh, 1)} mm</b></div><div class="fig"><span class="lbl">Format netto</span><b>${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm</b></div><div class="fig"><span class="lbl">Druk</span><b>${esc(methodLabel)} · ${esc(code)}</b></div></div>
+${groups.map((g) => `<section><h2>${esc(g.title)}</h2><table>${g.rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${esc(r.value)}</td></tr>`).join('')}</table></section>`).join('')}
+${cs.notes.length ? `<section><h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}
+<p style="color:#5c6670;margin-top:18px">Wartości typowe – potwierdź profil ICC, spady i limit farby z drukarnią. DrukStudio</p></body></html>`;
 
   const copy = async () => {
     setMsg('');
@@ -142,12 +213,6 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
       setMsg('Nie udało się otworzyć druku. Spróbuj w Safari lub Chrome.');
     }
   };
-  /** Link otwierający tę samą specyfikację (np. dla grafika). */
-  const specLink = () => {
-    const p = new URLSearchParams({ c: category, w: String(w), h: String(h), b: String(bleed), s: String(safe), m: method, p: paper });
-    if (formatId) p.set('f', formatId);
-    return `${SITE.url}specyfikacja?${p.toString()}`;
-  };
   const copyLink = async () => {
     setMsg('');
     try {
@@ -158,9 +223,9 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
     }
   };
   const mail = () => {
-    const body = [...rows.map(([k, v]) => `${k}: ${v}`), '', `Pełna specyfikacja: ${specLink()}`].join('\n');
+    const body = [...allRows.map((r) => `${r.label}: ${r.value}`), '', `Pełna specyfikacja: ${specLink()}`].join('\n');
     const url = `mailto:?subject=${encodeURIComponent(`Specyfikacja pliku do druku – ${productName} ${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm`)}&body=${encodeURIComponent(body)}`;
-    void Linking.openURL(url).catch(() => setMsg('Brak programu pocztowego – użyj „Kopiuj specyfikację”.'));
+    void Linking.openURL(url).catch(() => setMsg('Brak programu pocztowego – użyj „Kopiuj tekst”.'));
   };
 
   const toCalculator = () => {
@@ -172,6 +237,7 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
   const reset = () => {
     const d = CATEGORY_SPEC.leaflets;
     setCategory('leaflets');
+    setCustomName('');
     setFormatId('f-a5');
     setW(148);
     setH(210);
@@ -179,103 +245,250 @@ ${cs.notes.length ? `<h2>Uwagi</h2><ul>${cs.notes.map((n) => `<li>${esc(n)}</li>
     setSafe(d.safe);
     setMethod(d.method);
     setPaper('coated');
+    setColors('cmyk');
+    setSides(2);
+    setAllProducts(false);
+    setAllFormats(false);
     setMsg('');
   };
   const clearMenu = [{ label: 'Wyczyść dane', icon: <RefreshIcon size={20} color={theme.ink} />, onPress: reset }];
 
-  return (
-    <Screen footer header={<ToolHeader active="spec" extra={clearMenu} />}>
-      {/* Produkt */}
-      <Card>
-        <SectionLabel>1. Produkt</SectionLabel>
-        <View style={styles.cats} role="radiogroup" aria-label="Produkt">
-          {PRODUCT_CATEGORIES.map((c) => {
-            const on = c.key === category;
-            return (
-              <Pressable
-                key={c.key}
-                onPress={() => pickCategory(c.key)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                aria-checked={on}
-                style={({ pressed }) => [styles.cat, { backgroundColor: on ? theme.ink : theme.surface, borderColor: on ? theme.ink : theme.border, opacity: pressed ? 0.7 : 1 }]}>
-                <CategoryIcon category={c.key} color={on ? theme.onInk : theme.muted} size={18} />
-                <Text variant="label" color={on ? 'onInk' : 'ink'} numberOfLines={1}>
-                  {c.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Card>
+  // Produkty: popularne + wybrany (jeśli spoza listy) albo wszystkie.
+  const shownProducts = allProducts ? PRODUCT_CATEGORIES : PRODUCT_CATEGORIES.filter((c) => POPULAR.includes(c.key) || c.key === category);
+  const hiddenCount = PRODUCT_CATEGORIES.length - shownProducts.length;
+  const selIndex = formats.findIndex((f) => f.id === formatId);
+  const shownFormats = allFormats || formats.length <= FORMATS_SHOWN + 1 ? formats : formats.filter((_, i) => i < FORMATS_SHOWN || i === selIndex);
 
-      {/* Format */}
-      <Card>
-        <SectionLabel>2. Format</SectionLabel>
-        {formats.length ? (
-          <View style={styles.chips}>
-            {formats.map((f) => (
-              <Chip key={f.id} small label={f.name} on={f.id === formatId} onPress={() => pickFormat(f)} />
-            ))}
-            <Chip small label="Własny" on={!formatId} onPress={() => setFormatId(null)} />
-          </View>
-        ) : (
-          <Label>Wpisz format rozłożonego wykroju.</Label>
-        )}
-        <View style={styles.sizeRow}>
-          <NumberField value={w} onChange={(v) => { setW(v); setFormatId(null); }} min={1} max={10000} decimals={1} caption="szerokość mm" accessibilityLabel="Szerokość netto w mm" />
-          <Text variant="value" color="muted" style={{ marginTop: 13 }}>
-            ×
+  const productStep = (
+    <Card>
+      <SectionLabel>1. Produkt</SectionLabel>
+      <View style={styles.cats} role="radiogroup" aria-label="Produkt">
+        {shownProducts.map((c) => (
+          <ProductChip key={c.key} label={c.label} icon={(col) => <CategoryIcon category={c.key} color={col} size={18} />} on={c.key === category} onPress={() => pickCategory(c.key)} />
+        ))}
+        <ProductChip label="Własny" icon={(col) => <PlusIcon color={col} size={16} />} on={category === 'custom'} onPress={() => pickCategory('custom')} />
+        {hiddenCount > 0 ? <Chip small dashed label={`Więcej (${hiddenCount})`} icon={<ChevronDown color={theme.ink} />} onPress={() => setAllProducts(true)} /> : null}
+      </View>
+      {category === 'custom' ? (
+        <View style={{ gap: spacing.xs }}>
+          <TextField value={customName} onChangeText={setCustomName} placeholder="Nazwa, np. naklejka na słoik, zawieszka" accessibilityLabel="Nazwa własnego produktu" maxLength={60} />
+          <Label>Wpisz poniżej wymiar netto. Spad i margines ustawiliśmy na typowe 3 mm – zmień, jeśli drukarnia podała inne.</Label>
+        </View>
+      ) : null}
+    </Card>
+  );
+
+  const formatStep = (
+    <Card>
+      <SectionLabel>2. Format</SectionLabel>
+      {formats.length ? (
+        <View style={styles.chips}>
+          {shownFormats.map((f) => (
+            <Chip key={f.id} small label={f.name} on={f.id === formatId} onPress={() => pickFormat(f)} />
+          ))}
+          {shownFormats.length < formats.length ? <Chip small dashed label={`Więcej (${formats.length - shownFormats.length})`} icon={<ChevronDown color={theme.ink} />} onPress={() => setAllFormats(true)} /> : null}
+          <Chip small label="Własny" on={!formatId} onPress={() => setFormatId(null)} />
+        </View>
+      ) : category === 'packaging' ? (
+        <Label>Wpisz format rozłożonego wykroju.</Label>
+      ) : null}
+      <View style={styles.sizeRow}>
+        <NumberField
+          value={w}
+          onChange={(v) => {
+            setW(v);
+            setFormatId(null);
+          }}
+          min={1}
+          max={10000}
+          decimals={1}
+          caption="szerokość mm"
+          accessibilityLabel="Szerokość netto w mm"
+        />
+        <Text variant="value" color="muted" style={{ marginTop: 13 }}>
+          ×
+        </Text>
+        <NumberField
+          value={h}
+          onChange={(v) => {
+            setH(v);
+            setFormatId(null);
+          }}
+          min={1}
+          max={10000}
+          decimals={1}
+          caption="wysokość mm"
+          accessibilityLabel="Wysokość netto w mm"
+        />
+      </View>
+      <View style={styles.sizeRow}>
+        <NumberField value={bleed} onChange={setBleed} decimals={1} max={50} size="md" caption="spad mm" accessibilityLabel="Spad w mm z każdej strony" />
+        <NumberField value={safe} onChange={setSafe} decimals={1} max={200} size="md" caption="margines bezpieczeństwa mm" accessibilityLabel="Margines bezpieczeństwa w mm" />
+      </View>
+    </Card>
+  );
+
+  const printStep = (
+    <Card>
+      <SectionLabel>3. Druk</SectionLabel>
+      <View style={styles.methods} role="radiogroup" aria-label="Technika druku">
+        {METHODS.map((m) => {
+          const on = m.value === method;
+          return (
+            <Pressable
+              key={m.value}
+              onPress={() => setMethod(m.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              aria-checked={on}
+              accessibilityLabel={`${m.label}: ${m.hint}`}
+              style={({ pressed }) => [styles.method, { borderColor: on ? theme.ink : theme.border, backgroundColor: on ? theme.ink : theme.surface, opacity: pressed ? 0.8 : 1 }]}>
+              <Text variant="bodySemibold" color={on ? 'onInk' : 'ink'}>
+                {m.label}
+              </Text>
+              <Text variant="small" color={on ? 'onInk' : 'muted'}>
+                {m.hint}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {method !== 'large' ? (
+        <View style={styles.option}>
+          <Label>Papier</Label>
+          <Segmented<PaperKind> value={paper} onChange={setPaper} options={PAPERS} />
+          <Text variant="small" color="muted">
+            {PAPERS.find((p) => p.value === paper)!.hint}
           </Text>
-          <NumberField value={h} onChange={(v) => { setH(v); setFormatId(null); }} min={1} max={10000} decimals={1} caption="wysokość mm" accessibilityLabel="Wysokość netto w mm" />
         </View>
-        <View style={styles.between}>
-          <Label>Spad (mm z każdej strony)</Label>
-          <NumberField value={bleed} onChange={setBleed} decimals={1} max={50} size="sm" width={72} accessibilityLabel="Spad w mm" />
+      ) : null}
+      <View style={styles.twoOptions}>
+        <View style={[styles.option, { flexGrow: 1, flexBasis: 280 }]}>
+          <Label>Kolory</Label>
+          <Segmented<ColorKind> value={colors} onChange={setColors} options={COLORS} />
         </View>
-        <View style={styles.between}>
-          <Label>Margines bezpieczeństwa (mm)</Label>
-          <NumberField value={safe} onChange={setSafe} decimals={1} max={200} size="sm" width={72} accessibilityLabel="Margines bezpieczeństwa w mm" />
+        <View style={[styles.option, { flexGrow: 1, flexBasis: 280 }]}>
+          <Label>Zadruk</Label>
+          <Segmented<'1' | '2'> value={String(sides) as '1' | '2'} onChange={(v) => setSides(Number(v) as Sides)} options={SIDES} />
         </View>
-      </Card>
+      </View>
+      <Text variant="small" color="muted">{`Kolorystyka w drukarni: ${code} (${colors === 'bw' ? 'czarny' : colors === 'pantone' ? 'CMYK + Pantone' : 'CMYK'}${sides === 2 ? ' z obu stron' : ' z jednej strony'}).`}</Text>
+    </Card>
+  );
 
-      {/* Druk */}
-      <Card>
-        <SectionLabel>3. Druk</SectionLabel>
-        <Segmented<PrintMethod> value={method} onChange={setMethod} options={METHODS} />
-        {method !== 'large' ? <Segmented<PaperKind> value={paper} onChange={setPaper} options={PAPERS} /> : null}
-      </Card>
-
-      {/* Specyfikacja */}
-      <Card style={{ gap: 0 }}>
-        <SectionLabel>Specyfikacja</SectionLabel>
-        <SafeAreaPreview w={w} h={h} bleed={bleed} safe={safe} />
-        {rows.map(([k, v], i) => (
-          <KV key={k} label={k} value={v} last={i === rows.length - 1} />
+  const result = (
+    <>
+      <Card style={{ gap: spacing.lg }}>
+        <View style={styles.between}>
+          <SectionLabel style={styles.flatLabel}>Specyfikacja</SectionLabel>
+          <Text variant="small" color="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {`${productName} · ${formatName}`}
+          </Text>
+        </View>
+        <View style={styles.summary}>
+          <SafeAreaPreview w={w} h={h} bleed={bleed} safe={safe} />
+          <View style={{ flex: 1, minWidth: 0, gap: spacing.md }}>
+            <Big label="Plik ze spadem" value={`${fmtNum(bw, 1)} × ${fmtNum(bh, 1)} mm`} kind="bleed" />
+            <Big label="Format netto (linia cięcia)" value={`${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm`} kind="trim" />
+            <Big label="Pole bezpieczne (tekst, logo)" value={`${fmtNum(sw, 1)} × ${fmtNum(sh, 1)} mm`} kind="safe" />
+          </View>
+        </View>
+        {groups.map((g) => (
+          <View key={g.title} style={{ gap: 2 }}>
+            <SectionLabel style={[styles.flatLabel, { marginBottom: spacing.xs }]}>{g.title}</SectionLabel>
+            <View style={styles.grid}>
+              {g.rows.map((r) => (
+                <View key={r.label} style={[styles.cell, { borderTopColor: theme.border }, wide ? { flexBasis: '46%' } : { flexBasis: '100%' }]}>
+                  <Text variant="small" color="muted">
+                    {r.label}
+                  </Text>
+                  <Text variant="body" selectable style={Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : undefined}>
+                    {r.value}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
         ))}
       </Card>
 
       {cs.notes.length ? (
         <Card>
-          <SectionLabel>Uwagi dla tego produktu</SectionLabel>
+          <SectionLabel style={styles.flatLabel}>Uwagi dla tego produktu</SectionLabel>
           {cs.notes.map((n) => (
             <Text key={n} variant="label">{`• ${n}`}</Text>
           ))}
         </Card>
       ) : null}
 
-      {msg ? <Text variant="label" accessibilityLiveRegion="polite">{msg}</Text> : null}
+      {msg ? (
+        <Text variant="label" accessibilityLiveRegion="polite">
+          {msg}
+        </Text>
+      ) : null}
+      <PillButton title="Drukuj / PDF" onPress={() => void print()} />
       <View style={styles.actions}>
-        <PillButton kind="secondary" title="Kopiuj specyfikację" onPress={() => void copy()} style={{ flex: 1 }} />
-        <PillButton kind="secondary" title="Drukuj / PDF" onPress={() => void print()} style={{ flex: 1 }} />
+        <PillButton kind="secondary" title="Kopiuj tekst" onPress={() => void copy()} style={styles.action} />
+        <PillButton kind="secondary" title="Kopiuj link" onPress={() => void copyLink()} style={styles.action} />
+        <PillButton kind="secondary" title="Wyślij e-mailem" onPress={mail} style={styles.action} />
       </View>
-      <View style={styles.actions}>
-        <PillButton kind="secondary" title="Kopiuj link" onPress={() => void copyLink()} style={{ flex: 1 }} />
-        <PillButton kind="secondary" title="Wyślij e-mailem" onPress={mail} style={{ flex: 1 }} />
-      </View>
-      <PillButton title="Policz arkusze dla tego formatu" onPress={toCalculator} />
+      <PillButton kind="secondary" title="Policz arkusze dla tego formatu" onPress={toCalculator} />
       <Label style={{ textAlign: 'center' }}>Wartości typowe dla polskich drukarni – potwierdź profil ICC, spady i limit farby z wybraną drukarnią.</Label>
+    </>
+  );
+
+  return (
+    <Screen footer wide header={<ToolHeader active="spec" extra={clearMenu} />}>
+      <Columns
+        leftFlex={1}
+        sticky={false}
+        left={
+          <>
+            {productStep}
+            {formatStep}
+            {printStep}
+          </>
+        }
+        right={result}
+      />
     </Screen>
+  );
+}
+
+function ProductChip({ label, icon, on, onPress }: { label: string; icon: (color: string) => ReactNode; on: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      aria-checked={on}
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.cat, { backgroundColor: on ? theme.ink : theme.surface, borderColor: on ? theme.ink : theme.border, opacity: pressed ? 0.7 : 1 }]}>
+      {icon(on ? theme.onInk : theme.muted)}
+      <Text variant="label" color={on ? 'onInk' : 'ink'} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Wymiar z kwadracikiem w stylu rysunku obok (spad / linia cięcia / pole bezpieczne). */
+function Big({ label, value, kind }: { label: string; value: string; kind: 'bleed' | 'trim' | 'safe' }) {
+  const theme = useTheme();
+  const swatch = kind === 'bleed' ? { backgroundColor: theme.field, borderColor: theme.border } : kind === 'trim' ? { backgroundColor: theme.surface, borderColor: theme.ink } : { backgroundColor: 'transparent', borderColor: theme.muted, borderStyle: 'dashed' as const };
+  return (
+    <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
+      <View style={[{ width: 12, height: 12, marginTop: 3, borderRadius: 2, borderWidth: 1 }, swatch]} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="small" color="muted">
+          {label}
+        </Text>
+        <Text variant={kind === 'bleed' ? 'value' : 'bodySemibold'} style={kind === 'bleed' ? { fontSize: 20, lineHeight: 26 } : undefined}>
+          {value}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -284,38 +497,32 @@ function SafeAreaPreview({ w, h, bleed, safe }: { w: number; h: number; bleed: n
   const theme = useTheme();
   const bw = w + 2 * bleed;
   const bh = h + 2 * bleed;
-  const scale = Math.min(150 / bw, 150 / bh);
+  const scale = Math.min(120 / bw, 140 / bh);
   return (
-    <View style={styles.previewRow}>
-      <View style={{ width: bw * scale, height: bh * scale, backgroundColor: theme.field, borderRadius: 3, alignItems: 'center', justifyContent: 'center' }}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: Math.max(bw * scale, 40), alignItems: 'center' }}>
+      <View style={{ width: bw * scale, height: bh * scale, backgroundColor: theme.field, borderRadius: 3, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}>
         <View style={{ width: w * scale, height: h * scale, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.ink, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: Math.max(0, (w - 2 * safe) * scale), height: Math.max(0, (h - 2 * safe) * scale), borderWidth: 1, borderStyle: 'dashed', borderColor: theme.muted }} />
         </View>
       </View>
-      <View style={{ gap: 6, flex: 1 }}>
-        <Legend color={theme.field} label="spad – tło do krawędzi" border={theme.border} />
-        <Legend color={theme.surface} label="format netto – linia cięcia" border={theme.ink} />
-        <Legend color="transparent" label="pole bezpieczne – tekst i logo" border={theme.muted} dashed />
-      </View>
-    </View>
-  );
-}
-
-function Legend({ color, label, border, dashed }: { color: string; label: string; border: string; dashed?: boolean }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <View style={{ width: 14, height: 14, backgroundColor: color, borderWidth: 1, borderColor: border, borderStyle: dashed ? 'dashed' : 'solid', borderRadius: 2 }} />
-      <Label style={{ flex: 1 }}>{label}</Label>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  cats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  cats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   cat: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 38 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   sizeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  previewRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.md },
+  flatLabel: { marginHorizontal: 0, marginTop: 0, marginBottom: 0 },
+  methods: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  method: { flexGrow: 1, flexBasis: 90, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  option: { gap: spacing.sm },
+  twoOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg },
+  cell: { flexGrow: 1, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 2, minWidth: 0 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  action: { flexGrow: 1, flexBasis: 150 },
 });

@@ -70,4 +70,4 @@ export const typography = {
   listNumber: { fontSize: 26, lineHeight: 30, ...w('600'), letterSpacing: -0.8 },
 } as const;
 
-export const layout = { maxContentWidth: 560, control: 44, controlSm: 36, pagePadding: 16 } as const;
+export const layout = { maxContentWidth: 560, maxMediumWidth: 860, maxWideWidth: 1160, control: 44, controlSm: 36, pagePadding: 16 } as const;

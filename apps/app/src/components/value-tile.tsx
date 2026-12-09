@@ -1,4 +1,5 @@
 /** Kwadratowy kafelek z wartością; dotknięcie otwiera edycję. */
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ChevronRight } from '@/components/icons';
@@ -20,8 +21,10 @@ interface Props {
 
 export function ValueTile({ label, value, unit, muted, sub, onPress, accessibilityLabel }: Props) {
   const theme = useTheme();
+  const [width, setWidth] = useState(0);
   return (
     <Pressable
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityHint={accessibilityLabel}
@@ -32,7 +35,7 @@ export function ValueTile({ label, value, unit, muted, sub, onPress, accessibili
         <ChevronRight color={theme.muted} size={12} />
       </View>
       <View style={styles.valueRow}>
-        <Text variant="heroSmall" color={muted ? 'muted' : 'ink'} numberOfLines={1} style={{ flexShrink: 1, ...fitFont(value) }}>
+        <Text variant="heroSmall" color={muted ? 'muted' : 'ink'} numberOfLines={1} style={{ flexShrink: 1, ...fitFont(value, unit, width) }}>
           {value}
         </Text>
         {unit ? (
@@ -48,17 +51,21 @@ export function ValueTile({ label, value, unit, muted, sub, onPress, accessibili
   );
 }
 
-/** Pełna liczba zawsze widoczna: im dłuższa wartość, tym mniejsza czcionka (zamiast ucinania „35…”). */
-function fitFont(value: string): { fontSize: number; lineHeight: number; letterSpacing: number } {
-  const n = value.length;
-  if (n <= 4) return { fontSize: 48, lineHeight: 52, letterSpacing: -1.9 };
-  if (n <= 5) return { fontSize: 40, lineHeight: 46, letterSpacing: -1.5 };
-  if (n <= 6) return { fontSize: 34, lineHeight: 40, letterSpacing: -1.2 };
-  return { fontSize: 28, lineHeight: 34, letterSpacing: -0.8 };
+/**
+ * Pełna liczba zawsze widoczna: czcionka dopasowana do szerokości kafelka i długości wartości (z jednostką),
+ * zamiast ucinania „50…”. Do pomiaru (pierwszy render) – ostrożne rozmiary wg liczby znaków.
+ */
+function fitFont(value: string, unit: string | undefined, tileWidth: number): { fontSize: number; lineHeight: number; letterSpacing: number } {
+  const n = Math.max(1, value.length);
+  const unitW = unit ? unit.length * 7.4 + 6 : 0;
+  const avail = tileWidth > 0 ? tileWidth - 2 * spacing.lg - unitW - 2 : 140 - unitW;
+  // Średnia szerokość znaku Inter 600 z ciasnym odstępem ≈ 0,6 wysokości czcionki.
+  const size = Math.round(Math.max(20, Math.min(48, avail / (n * 0.6))));
+  return { fontSize: size, lineHeight: Math.round(size * 1.1), letterSpacing: -size * 0.04 };
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, minWidth: 0, aspectRatio: 1.15, borderRadius: radius.lg, padding: spacing.lg, justifyContent: 'space-between' },
+  tile: { flex: 1, minWidth: 0, minHeight: 148, maxHeight: 190, gap: spacing.md, borderRadius: radius.lg, padding: spacing.lg, justifyContent: 'space-between' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
 });

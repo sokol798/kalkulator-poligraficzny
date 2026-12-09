@@ -107,7 +107,7 @@ export function SettingsScreen() {
           <IconButton accessibilityLabel="Zamknij ustawienia" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
             <CloseIcon color={theme.ink} />
           </IconButton>
-          <Text variant="headerTitle" accessibilityRole="header" style={styles.headerTitle}>
+          <Text variant="headerTitle" accessibilityRole="header" aria-level={1} style={styles.headerTitle}>
             {t.settings.title}
           </Text>
           <IconButton accessibilityLabel={`O ${SITE.name}`} onPress={() => router.push('/o-kalkulatorze')}>

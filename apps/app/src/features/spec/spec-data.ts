@@ -7,15 +7,33 @@ import type { ProductCategory } from '@/lib/product-formats';
 export type PrintMethod = 'offset' | 'digital' | 'large';
 export type PaperKind = 'coated' | 'uncoated';
 
-export const METHODS: { value: PrintMethod; label: string }[] = [
-  { value: 'offset', label: 'Offset' },
-  { value: 'digital', label: 'Cyfra' },
-  { value: 'large', label: 'Wielki format' },
+export type ColorKind = 'cmyk' | 'bw' | 'pantone';
+export type Sides = 1 | 2;
+
+export const METHODS: { value: PrintMethod; label: string; hint: string }[] = [
+  { value: 'digital', label: 'Cyfra', hint: 'małe nakłady' },
+  { value: 'offset', label: 'Offset', hint: 'duże nakłady' },
+  { value: 'large', label: 'Wielki format', hint: 'banery, roll-upy' },
 ];
-export const PAPERS: { value: PaperKind; label: string }[] = [
-  { value: 'coated', label: 'Powlekany (kreda)' },
-  { value: 'uncoated', label: 'Niepowlekany (offset)' },
+export const PAPERS: { value: PaperKind; label: string; hint: string }[] = [
+  { value: 'coated', label: 'Kreda', hint: 'papier powlekany (błysk lub mat) – żywe kolory' },
+  { value: 'uncoated', label: 'Offsetowy', hint: 'papier niepowlekany – do pisania, kolory spokojniejsze' },
 ];
+export const COLORS: { value: ColorKind; label: string }[] = [
+  { value: 'cmyk', label: 'Kolor' },
+  { value: 'bw', label: 'Czarno-biały' },
+  { value: 'pantone', label: '+ Pantone' },
+];
+export const SIDES: { value: '1' | '2'; label: string }[] = [
+  { value: '1', label: 'Jednostronnie' },
+  { value: '2', label: 'Dwustronnie' },
+];
+
+/** Oznaczenie kolorystyki jak w drukarni: 4+0, 4+4, 1+1… */
+export function colorCode(colors: ColorKind, sides: Sides): string {
+  const n = colors === 'bw' ? 1 : colors === 'pantone' ? 5 : 4;
+  return `${n}+${sides === 2 ? n : 0}`;
+}
 
 export interface CategorySpec {
   bleed: number;
@@ -24,6 +42,9 @@ export interface CategorySpec {
   /** Uwagi specyficzne dla produktu. */
   notes: string[];
 }
+
+/** Produkt spoza listy – wartości ogólne. */
+export const CUSTOM_SPEC: CategorySpec = { bleed: 3, safe: 3, method: 'digital', notes: ['Produkt nietypowy: potwierdź z drukarnią spad, margines i ewentualny wykrojnik.'] };
 
 export const CATEGORY_SPEC: Record<ProductCategory, CategorySpec> = {
   leaflets: { bleed: 3, safe: 3, method: 'offset', notes: [] },
@@ -56,28 +77,35 @@ export interface ColorRules {
   pdf: string;
 }
 
-export function colorRules(method: PrintMethod, paper: PaperKind): ColorRules {
+export function colorRules(method: PrintMethod, paper: PaperKind, colors: ColorKind = 'cmyk'): ColorRules {
+  const base = baseRules(method, paper);
+  if (colors === 'bw') return { ...base, colorMode: 'skala szarości lub sam kolor czarny (K)', tac: 'max 100 % K (bez CMY)', richBlack: 'aple: 100 % K' };
+  if (colors === 'pantone') return { ...base, colorMode: 'CMYK + kolory Pantone jako kolory dodatkowe (spot) o nazwach z wzornika' };
+  return base;
+}
+
+function baseRules(method: PrintMethod, paper: PaperKind): ColorRules {
   if (method === 'large') {
     return {
-      colorMode: 'CMYK (część drukarni akceptuje RGB – zapytaj)',
+      colorMode: 'CMYK (część drukarni przyjmie RGB – zapytaj)',
       profile: 'wg drukarni (np. ISO Coated v2 / FOGRA39)',
       tac: 'do ok. 300 %',
       dpi: 150,
-      dpiText: '100–150 dpi w skali 1:1 (baner oglądany z daleka: nawet 72–100 dpi)',
-      blackText: 'tekst czarny: 100 % K',
-      richBlack: 'duże czarne pola: C40 M30 Y30 K100',
+      dpiText: '100–150 dpi w skali 1:1 (z daleka wystarczy 72–100)',
+      blackText: 'tekst: 100 % K',
+      richBlack: 'aple: C40 M30 Y30 K100',
       pdf: 'PDF/X-4 lub PDF/X-1a, ewentualnie TIFF bez warstw',
     };
   }
   const coated = paper === 'coated';
   return {
-    colorMode: 'CMYK (bez RGB i kolorów dodatkowych, chyba że zamawiasz Pantone)',
+    colorMode: 'CMYK – bez RGB i kolorów dodatkowych',
     profile: coated ? 'ISO Coated v2 300% (FOGRA39) lub PSO Coated v3 (FOGRA51)' : 'PSO Uncoated ISO12647 (FOGRA47) lub PSO Uncoated v3 (FOGRA52)',
     tac: coated ? 'max 300 %' : 'max 260–280 %',
     dpi: 300,
-    dpiText: 'zdjęcia 300 dpi w skali 1:1 (min. 250 dpi), grafika kreskowa 1200 dpi',
-    blackText: 'tekst czarny: 100 % K z nadrukiem (overprint), bez składowych CMY',
-    richBlack: coated ? 'duże czarne pola: C50 M40 Y40 K100' : 'duże czarne pola: C40 M30 Y30 K100',
+    dpiText: 'zdjęcia 300 dpi w skali 1:1 (min. 250), grafika kreskowa 1200 dpi',
+    blackText: 'tekst: 100 % K z nadrukiem (overprint)',
+    richBlack: coated ? 'aple: C50 M40 Y40 K100' : 'aple: C40 M30 Y30 K100',
     pdf: method === 'offset' ? 'PDF/X-1a:2001 lub PDF/X-4' : 'PDF/X-4 lub PDF/X-1a (wysoka jakość)',
   };
 }

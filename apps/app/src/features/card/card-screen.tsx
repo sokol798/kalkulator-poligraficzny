@@ -1,27 +1,31 @@
+/**
+ * Karta zlecenia: elegancki „dokument” z wynikiem obliczenia – nazwa i data, najważniejsze liczby,
+ * rozkład na arkuszu oraz sekcje: produkt, arkusz i układ, arkusze i papier, koszt / wycena.
+ * Te same sekcje trafiają do PDF i do tekstu do skopiowania.
+ */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { BookmarkIcon, DownloadIcon, LinkIcon, ShareIcon } from '@/components/icons';
 import { SheetPreview } from '@/components/sheet-preview';
 import { TextField } from '@/components/text-field';
-import { Card, IconButton, KV, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
-import { layoutLabel } from '@/features/calculator/calculator-screen';
+import { Card, IconButton, Label, PillButton, Screen, SectionLabel, StackHeader, Text } from '@/components/ui';
 import { summaryOf } from '@/features/calculator/use-auto-save';
 import { computeCalculation, useCalculation } from '@/hooks/use-calculation';
-import { useUnit } from '@/hooks/use-unit';
+import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
 import { calcLink } from '@/lib/calc-link';
-import { cardText, copyCalcLink, exportCardPdf, shareCard } from '@/lib/export';
-import { goHome } from '@/lib/nav';
-import { fmtDate, fmtDec, fmtInt } from '@/lib/format';
+import { cardKeyFigures, cardSections, cardText, copyCalcLink, exportCardPdf, layoutText, shareCard, companyHeader, type CardSection } from '@/lib/export';
+import { CALC_ROUTE, goHome } from '@/lib/nav';
+import { fmtDate } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export function CardScreen() {
   const theme = useTheme();
-  const unit = useUnit();
+  const wide = useWide();
   const currentInputs = useAppStore((s) => s.inputs);
   const { saveCurrent, toggleStar, renameEntry, newCalculation } = useAppStore();
   const entry = useAppStore((s) => (s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId) : undefined));
@@ -29,11 +33,19 @@ export function CardScreen() {
   const liveCalc = useCalculation();
   const settings = useAppStore((s) => s.settings);
   const sheets = useAppStore((s) => s.sheets);
-  const calc = entry ? computeCalculation(entry.inputs, {
-    ...settings,
-    rounding: entry.summary.rounding ?? settings.rounding,
-    wasteMinSheets: entry.summary.wasteMinSheets ?? settings.wasteMinSheets,
-  }, sheets, entry.summary.formatName, entry.summary.sheet) : liveCalc;
+  const calc = entry
+    ? computeCalculation(
+        entry.inputs,
+        {
+          ...settings,
+          rounding: entry.summary.rounding ?? settings.rounding,
+          wasteMinSheets: entry.summary.wasteMinSheets ?? settings.wasteMinSheets,
+        },
+        sheets,
+        entry.summary.formatName,
+        entry.summary.sheet,
+      )
+    : liveCalc;
   const [exportMessage, setExportMessage] = useState('');
   const [shareText, setShareText] = useState('');
   const [name, setName] = useState(entry?.name ?? '');
@@ -41,6 +53,7 @@ export function CardScreen() {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now()), []);
   const when = entry?.createdAt ?? now ?? undefined;
+  const company = companyHeader();
 
   const persistName = () => {
     if (entry) renameEntry(entry.id, name);
@@ -51,8 +64,11 @@ export function CardScreen() {
   };
   const print = async () => {
     setExportMessage('');
-    try { await exportCardPdf(name, inputs, calc, when); }
-    catch { setExportMessage('Nie udało się otworzyć druku. Otwórz kalkulator w Safari lub Chrome i spróbuj ponownie.'); }
+    try {
+      await exportCardPdf(name, inputs, calc, when);
+    } catch {
+      setExportMessage('Nie udało się otworzyć druku. Otwórz kalkulator w Safari lub Chrome i spróbuj ponownie.');
+    }
   };
   const share = async () => {
     setExportMessage('');
@@ -65,7 +81,6 @@ export function CardScreen() {
       setShareText(cardText(name, inputs, calc, when));
     }
   };
-
   const copyLink = async () => {
     setExportMessage('');
     setShareText('');
@@ -77,89 +92,157 @@ export function CardScreen() {
     }
   };
 
-  const best = calc.imposition.best;
-  const layoutText = best ? (best.strategy === 'mixed' ? `${calc.ups} · ${layoutLabel(best.strategy)}` : `${calc.ups} · ${best.columns} × ${best.rows} · ${layoutLabel(best.strategy)}`) : '—';
+  const figures = cardKeyFigures(inputs, calc);
+  const sections = cardSections(inputs, calc);
+
+  const preview = (
+    <View style={[styles.previewBox, { backgroundColor: theme.field }]}>
+      <SheetPreview result={calc.imposition} maxWidth={wide ? 300 : 240} maxHeight={wide ? 300 : 220} numbered accessibilityLabel={t.calc.preview} />
+      <Text variant="label" color="muted" style={{ textAlign: 'center' }}>
+        {`${calc.sheet.name} · ${layoutText(calc)} · ${calc.utilization} %`}
+      </Text>
+    </View>
+  );
 
   return (
     <Screen
+      wide="medium"
       header={
         <StackHeader
           title={t.card.title}
           right={
-            <IconButton accessibilityLabel={t.calc.save} onPress={onStar}>
+            <IconButton accessibilityLabel={entry?.starred ? t.calc.saved : t.calc.save} onPress={onStar}>
               <BookmarkIcon color={theme.ink} filled={!!entry?.starred} />
             </IconButton>
           }
         />
       }>
-      <Card style={{ gap: 14 }}>
-        <View style={{ gap: spacing.xs }}>
-          <Label>{t.card.name}</Label>
-          <TextField value={name} onChangeText={setName} onBlur={persistName} placeholder={t.history.untitled(calc.formatName)} accessibilityLabel={t.card.name} />
-        </View>
-        <View style={styles.top}>
-          <SheetPreview result={calc.imposition} maxWidth={150} maxHeight={210} numbered />
-          <View style={{ flex: 1, gap: spacing.md }}>
-            <View>
-              <Label>{t.card.sheets(calc.sheet.name)}</Label>
-              <Text variant="heroSmall">{calc.ups ? fmtInt(calc.grossSheets) : '—'}</Text>
-            </View>
-            <Stat label={t.card.quantity} value={`${fmtInt(inputs.quantity)} ${t.common.pcs}`} />
-            <Stat label={t.card.lastSheet} value={calc.ups ? `${calc.lastSheetPercent} %${calc.roundingExtra ? ` · +${calc.roundingExtra} ${t.card.spare}` : ''}` : '—'} />
-            <Stat label={t.card.paper} value={`${inputs.grammage} g/m² · ${fmtDec(calc.totalWeightKg, 1)} kg`} />
-            {calc.cost != null ? <Stat label={t.card.cost} value={`${fmtDec(calc.cost, 2)} zł`} /> : null}
+      {/* Dokument */}
+      <View style={[styles.doc, { backgroundColor: theme.surface }, Platform.OS === 'web' && ({ boxShadow: '0 1px 2px rgba(17,17,17,0.04), 0 8px 28px rgba(17,17,17,0.06)' } as object)]}>
+        <View style={[styles.docHead, { borderBottomColor: theme.ink }]}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text variant="section" color="muted">
+              {company.name ? `${company.name} · karta zlecenia` : 'Karta zlecenia'}
+            </Text>
+            <TextField value={name} onChangeText={setName} onBlur={persistName} placeholder={t.history.untitled(calc.formatName)} accessibilityLabel={t.card.name} />
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <Text variant="small" color="muted">
+              {t.card.date}
+            </Text>
+            <Text variant="bodySemibold">{when ? fmtDate(when) : '—'}</Text>
           </View>
         </View>
-      </Card>
 
-      <Card style={{ paddingVertical: 4, gap: 0 }}>
-        <KV label={t.card.netFormat} value={`${unit.fmtSize(inputs.width, inputs.height)} (${calc.formatName})`} />
-        <KV label={t.card.withBleed(unit.fmtWithUnit(inputs.bleed))} value={unit.fmtSize(calc.itemWithBleed.width, calc.itemWithBleed.height)} />
-        <KV label={t.card.sheetMargins} value={`${calc.sheet.name} ${unit.fmtSize(calc.sheet.size.width, calc.sheet.size.height, false)} · ${unit.fmt(calc.sheet.marginTop)} / ${unit.fmtWithUnit(calc.sheet.marginSides)}`} />
-        <KV label={t.card.layout} value={layoutText} />
-        <KV label={t.card.utilization} value={`${calc.utilization} %`} />
-        {calc.wasteSheets > 0 ? <KV label={`${t.card.waste} (${inputs.wastePercent} %)`} value={`${fmtInt(calc.sheets)} + ${fmtInt(calc.wasteSheets)} = ${fmtInt(calc.grossSheets)} ark.`} /> : null}
-        <KV label={t.card.sheetsWeight(calc.grossSheets, fmtDec(calc.sheetWeightG, 1))} value={`${fmtDec(calc.totalWeightKg, 1)} kg`} />
-        {calc.cost != null ? <KV label={`${t.card.cost} (${fmtInt(calc.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`} value={`${fmtDec(calc.cost, 2)} zł`} /> : null}
-        {calc.costPerPiece != null ? <KV label={t.card.costPerPiece} value={`${fmtDec(calc.costPerPiece, calc.costPerPiece < 0.1 ? 4 : 2)} zł`} /> : null}
-        <KV label="Cięcia gilotyną (szac.)" value={`${calc.cuts} na arkusz`} />
-        {calc.quote ? <KV label="Cena netto / brutto" value={`${fmtDec(calc.quote.net, 2)} / ${fmtDec(calc.quote.gross, 2)} zł`} /> : null}
-        {calc.quote ? <KV label="Za sztukę netto / brutto" value={`${fmtDec(calc.quote.netPerPiece, 4)} / ${fmtDec(calc.quote.grossPerPiece, 4)} zł`} /> : null}
-        <KV label={t.card.pieceWeight} value={`${fmtDec(calc.pieceWeightG, 1)} g / ${fmtDec(calc.runWeightKg, 1)} kg`} />
-        <KV label={t.card.date} value={when ? fmtDate(when) : "—"} last />
-      </Card>
+        <View style={styles.figures}>
+          {figures.map((f, i) => (
+            <View key={f.label} style={[styles.figure, { borderColor: i === 0 ? theme.ink : theme.border, backgroundColor: i === 0 ? theme.ink : 'transparent' }, wide ? { flexBasis: '22%' } : { flexBasis: '45%' }]}>
+              <Text variant="small" color={i === 0 ? 'onInk' : 'muted'} numberOfLines={1}>
+                {f.label}
+              </Text>
+              <Text variant="heroSmall" color={i === 0 ? 'onInk' : 'ink'} numberOfLines={1} adjustsFontSizeToFit style={styles.figureValue}>
+                {f.value}
+                {f.unit ? (
+                  <Text variant="label" color={i === 0 ? 'onInk' : 'muted'}>
+                    {` ${f.unit}`}
+                  </Text>
+                ) : null}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {wide ? (
+          <View style={styles.body}>
+            <View style={{ width: 320, gap: spacing.lg }}>
+              {preview}
+              {sections.slice(0, 1).map((sec) => (
+                <Section key={sec.title} section={sec} />
+              ))}
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: spacing.lg }}>
+              {sections.slice(1).map((sec) => (
+                <Section key={sec.title} section={sec} />
+              ))}
+            </View>
+          </View>
+        ) : (
+          <View style={{ gap: spacing.lg }}>
+            {preview}
+            {sections.map((sec) => (
+              <Section key={sec.title} section={sec} />
+            ))}
+          </View>
+        )}
+        <Text variant="small" color="muted">
+          Wyliczenie orientacyjne – przed zamówieniem potwierdź z drukarnią arkusz, marginesy i naddatek.
+        </Text>
+      </View>
 
       {entry && !entry.summary.sheet ? <Label>Starszy wpis. Szczegóły obliczono ponownie z bieżącymi ustawieniami.</Label> : null}
       {exportMessage ? <Text accessibilityLiveRegion="polite">{exportMessage}</Text> : null}
-      {shareText ? <Card><Label>Skopiuj tekst wyniku</Label><Text selectable>{shareText}</Text></Card> : null}
-      <View style={styles.actions}>
-        <PillButton kind="secondary" title={t.card.pdf} icon={<DownloadIcon color={theme.ink} />} style={{ flex: 1 }} disabled={!calc.ups} onPress={() => void print()} />
-        <PillButton kind="secondary" title={t.card.share} icon={<ShareIcon color={theme.ink} />} style={{ flex: 1 }} disabled={!calc.ups} onPress={() => void share()} />
-      </View>
-      <PillButton kind="secondary" title={t.card.copyLink} icon={<LinkIcon color={theme.ink} />} disabled={!calc.ups} onPress={() => void copyLink()} />
+      {shareText ? (
+        <Card>
+          <Label>Skopiuj tekst wyniku</Label>
+          <Text selectable>{shareText}</Text>
+        </Card>
+      ) : null}
 
-      <PillButton
-        title={t.card.newCalc}
-        onPress={() => {
-          newCalculation();
-          goHome();
-        }}
-        style={{ marginTop: spacing.md }}
-      />
+      <View style={[styles.actions, wide && { maxWidth: 860 }]}>
+        <PillButton title={t.card.pdf} icon={<DownloadIcon color={theme.onInk} />} style={styles.action} disabled={!calc.ups} onPress={() => void print()} />
+        <PillButton kind="secondary" title={t.card.share} icon={<ShareIcon color={theme.ink} />} style={styles.action} disabled={!calc.ups} onPress={() => void share()} />
+        <PillButton kind="secondary" title={t.card.copyLink} icon={<LinkIcon color={theme.ink} />} style={styles.action} disabled={!calc.ups} onPress={() => void copyLink()} />
+      </View>
+      <View style={styles.actions}>
+        <PillButton kind="secondary" title="Zmień dane" onPress={() => (router.canGoBack() ? router.back() : router.replace(CALC_ROUTE))} style={styles.action} />
+        <PillButton
+          kind="secondary"
+          title={t.card.newCalc}
+          onPress={() => {
+            newCalculation();
+            goHome();
+          }}
+          style={styles.action}
+        />
+      </View>
     </Screen>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Section({ section }: { section: CardSection }) {
+  const theme = useTheme();
   return (
     <View>
-      <Label>{label}</Label>
-      <Text variant="value">{value}</Text>
+      <SectionLabel style={{ marginBottom: spacing.xs, marginHorizontal: 0, marginTop: 0 }}>{section.title}</SectionLabel>
+      {section.rows.map((r, i) => (
+        <View
+          key={r.label}
+          style={[
+            styles.row,
+            { borderBottomColor: r.strong ? theme.ink : theme.border, borderBottomWidth: r.strong ? 1.5 : i === section.rows.length - 1 ? 0 : StyleSheet.hairlineWidth },
+          ]}>
+          <Text variant={r.strong ? 'bodySemibold' : 'label'} color={r.strong ? 'ink' : 'muted'} style={{ flex: 1 }}>
+            {r.label}
+          </Text>
+          <Text variant={r.strong ? 'bodySemibold' : 'body'} style={[styles.rowValue, Platform.OS === 'web' && ({ overflowWrap: 'anywhere' } as object)]}>
+            {r.value}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', gap: spacing.lg, alignItems: 'flex-start' },
-  actions: { flexDirection: 'row', gap: spacing.sm },
+  doc: { borderRadius: radius.xl, padding: 20, gap: spacing.lg },
+  docHead: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.lg, borderBottomWidth: 2, paddingBottom: spacing.md },
+  figures: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  figure: { flexGrow: 1, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, gap: 2, minWidth: 0 },
+  figureValue: { fontSize: 26, lineHeight: 32, letterSpacing: -0.8 },
+  previewBox: { borderRadius: radius.md, padding: spacing.lg, alignItems: 'center', gap: spacing.sm },
+  body: { flexDirection: 'row', gap: spacing.xl, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md, paddingVertical: 8 },
+  rowValue: { textAlign: 'right', flexShrink: 1, maxWidth: '62%' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  action: { flexGrow: 1, flexBasis: 160 },
 });

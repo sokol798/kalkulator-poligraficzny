@@ -4,12 +4,13 @@
  */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { CategoryGrid, type FolderItem } from '@/components/category-grid';
 import { CategoryIcon } from '@/components/category-icons';
-import { BackIcon, PlusIcon, SearchIcon } from '@/components/icons';
-import { SizeGrid, type GridItem, type GridSection } from '@/components/size-grid';
+import { PlusIcon, SearchIcon } from '@/components/icons';
+import { ProductThumb } from '@/components/product-thumb';
+import { SeriesFilter, SizeGrid, type GridItem, type GridSection } from '@/components/size-grid';
 import { TextField } from '@/components/text-field';
 import { Label, PillButton, Text } from '@/components/ui';
 import { useUnit } from '@/hooks/use-unit';
@@ -21,6 +22,43 @@ import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 type FolderKey = ProductCategory | 'mine';
+const ALL = 'all';
+
+/** Podział zawartości folderu na czytelne grupy (np. naklejki prostokątne i okrągłe). */
+function groupsOf(folder: FolderKey, items: LibraryFormat[]): { key: string; title: string; items: LibraryFormat[] }[] {
+  const by = (pairs: [string, (f: LibraryFormat) => boolean][]) => {
+    const rest = new Set(items);
+    const out = pairs.map(([title, test]) => {
+      const list = items.filter((f) => rest.has(f) && test(f));
+      list.forEach((f) => rest.delete(f));
+      return { key: `${folder}-${title}`, title, items: list };
+    });
+    if (rest.size) out.push({ key: `${folder}-inne`, title: 'Pozostałe', items: [...rest] });
+    return out;
+  };
+  const square = (f: LibraryFormat) => f.width === f.height;
+  switch (folder) {
+    case 'labels':
+      return by([['Prostokątne', (f) => !f.round], ['Okrągłe', (f) => !!f.round]]);
+    case 'tickets':
+      return by([['Bilety', (f) => f.name.startsWith('Bilet')], ['Vouchery', () => true]]);
+    case 'banners':
+      return by([['Roll-upy i X-bannery', (f) => /roll|x-banner/i.test(f.name)], ['Banery', () => true]]);
+    case 'calendars':
+      return by([['Ścienne dzielone', (f) => /dzieln/i.test(f.name)], ['Biurkowe', (f) => /biurk/i.test(f.name)], ['Plakatowe i arkuszowe', () => true]]);
+    case 'leaflets':
+    case 'invitations':
+    case 'menus':
+    case 'books':
+      return by([['Standardowe', (f) => !square(f) && !/prostok|album/i.test(f.name)], ['Kwadratowe', square], ['Inne proporcje', () => true]]);
+    case 'posters':
+      return by([['Seria A', (f) => /^A\d/.test(f.name)], ['Seria B', (f) => /^B\d/.test(f.name)], ['Ramowe (cm)', () => true]]);
+    case 'envelopes':
+      return by([['Seria C', (f) => /^C\d/.test(f.name) && !f.name.includes('/')], ['DL i C6/C5', (f) => /DL|\//.test(f.name)], ['Seria B', () => true]]);
+    default:
+      return [{ key: folder, title: t.formats.formatsIn(items.length), items }];
+  }
+}
 
 interface Props {
   onPick: (f: LibraryFormat) => void;
@@ -40,15 +78,32 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
   const [q, setQ] = useState('');
   const [folder, setFolder] = useState<FolderKey | null>(null);
 
-  const tile = (f: LibraryFormat): GridItem => ({
-    id: f.id,
-    title: f.name,
-    size: f.round ? `Ø ${unit.fmtWithUnit(f.width)}` : unit.fmtSize(f.width, f.height),
-    width: f.width,
-    height: f.height,
-    extra: f.folded ? `${t.formats.folded} ${unit.fmtSize(f.folded.width, f.folded.height, false)}` : f.bleed != null ? `${t.library.bleed} ${unit.fmtWithUnit(f.bleed)}` : undefined,
-    selected: f.id === selectedId,
+  /** Kafelek z rysunkiem produktu; wielkość rysunku względem największego formatu w grupie. */
+  const tile = (f: LibraryFormat, longest = Math.max(f.width, f.height)): GridItem => ({
+    ...plainTile(f),
+    preview: <ProductThumb width={f.width} height={f.height} category={f.category} round={f.round} folded={f.folded} size={Math.round(Math.max(26, 62 * Math.pow(Math.max(f.width, f.height) / Math.max(1, longest), 0.5)))} />,
   });
+  const section = (key: string, title: string, list: LibraryFormat[]): GridSection => {
+    const longest = Math.max(1, ...list.map((f) => Math.max(f.width, f.height)));
+    return { key, title, items: list.map((f) => tile(f, longest)) };
+  };
+  const plainTile = (f: LibraryFormat): GridItem => {
+    const size = f.round ? `Ø ${unit.fmtWithUnit(f.width)}` : unit.fmtSize(f.width, f.height);
+    // Nazwa „50 × 30” już mówi o wymiarze – nie powtarzamy go w drugiej linii.
+    const digits = (x: string) => x.replace(/[^0-9]+/g, ' ').trim();
+    const sameAsName = digits(f.name) !== '' && digits(f.name) === digits(size);
+    return {
+      id: f.id,
+      title: f.name,
+      size: sameAsName ? '' : size,
+      width: f.width,
+      height: f.height,
+      // Spad własnych formatów pokazujemy przy kafelku; spad folderu – raz, w opisie folderu.
+      extra: f.folded ? `${t.formats.folded} ${unit.fmtSize(f.folded.width, f.folded.height, false)}` : !f.builtin && f.bleed != null ? `${t.library.bleed} ${unit.fmtWithUnit(f.bleed)}` : undefined,
+      selected: f.id === selectedId,
+    };
+  };
+
 
   const mine = formats.filter((f) => !f.builtin);
   const query = q.trim().toLowerCase().replace(',', '.');
@@ -59,8 +114,8 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
     const match = (f: LibraryFormat) =>
       f.name.toLowerCase().includes(query) || `${f.width}×${f.height}`.includes(nq) || `${f.width}`.startsWith(query) || `${f.height}`.startsWith(query);
     const out: GridSection[] = [];
-    if (withRecentAndMine) out.push({ key: 'mine', title: t.pickFormat.mine, items: mine.filter(match).map(tile) });
-    for (const c of PRODUCT_CATEGORIES) out.push({ key: c.key, title: c.label, items: formats.filter((f) => f.builtin && f.category === c.key && match(f)).map(tile) });
+    if (withRecentAndMine) out.push(section('mine', t.pickFormat.mine, mine.filter(match)));
+    for (const c of PRODUCT_CATEGORIES) out.push(section(c.key, c.label, formats.filter((f) => f.builtin && f.category === c.key && match(f))));
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, formats, selectedId, unit.unit]);
@@ -109,20 +164,18 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
   if (folder) {
     const cat = PRODUCT_CATEGORIES.find((c) => c.key === folder);
     const items = folder === 'mine' ? mine : formats.filter((f) => f.builtin && f.category === folder);
+    const filters = [{ key: ALL, label: t.pickFormat.all }, ...folders.map((f) => ({ key: f.key, label: f.label }))];
     return (
       <View style={styles.col}>
-        <Pressable onPress={() => setFolder(null)} accessibilityRole="button" style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
-          <BackIcon color={theme.ink} size={14} />
-          <Text variant="label">{t.formats.allFolders}</Text>
-        </Pressable>
+        <SeriesFilter options={filters} value={folder} onChange={(k) => setFolder(k === ALL ? null : (k as FolderKey))} />
         <View style={styles.folderHead}>
           <CategoryIcon category={folder} color={theme.ink} size={26} />
           <Text variant="screenTitle" accessibilityRole="header" aria-level={2} style={{ flex: 1 }}>
             {cat?.label ?? t.pickFormat.mine}
           </Text>
         </View>
-        {cat?.hint ? <Label>{cat.hint}</Label> : null}
-        <SizeGrid sections={[{ key: folder, title: t.formats.formatsIn(items.length), items: items.map(tile) }]} onPress={pickId} />
+        {cat?.hint || cat?.bleed != null ? <Label>{[cat?.bleed != null ? `Spad ${unit.fmtWithUnit(cat.bleed)} z każdej strony.` : '', cat?.hint ?? ''].filter(Boolean).join(' ')}</Label> : null}
+        <SizeGrid sections={groupsOf(folder, items).map((g) => section(g.key, g.title, g.items))} onPress={pickId} />
         <PillButton kind="dashed" title={t.pickFormat.custom} icon={<PlusIcon color={theme.ink} />} onPress={() => custom(false)} />
         {folder === 'labels' ? <PillButton kind="dashed" title={t.formats.customDiameter} icon={<PlusIcon color={theme.ink} />} onPress={() => custom(true)} /> : null}
       </View>
@@ -132,7 +185,7 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
   return (
     <View style={styles.col}>
       {search}
-      {recent.length ? <SizeGrid sections={[{ key: 'recent', title: t.pickFormat.recent, items: recent.map(tile) }]} onPress={pickId} /> : null}
+      {recent.length ? <SizeGrid sections={[section('recent', t.pickFormat.recent, recent)]} onPress={pickId} /> : null}
       <Label style={{ marginHorizontal: spacing.xs }}>{t.formats.foldersHint}</Label>
       <CategoryGrid folders={folders} onOpen={(k) => setFolder(k as FolderKey)} />
       <PillButton kind="dashed" title={t.pickFormat.custom} icon={<PlusIcon color={theme.ink} />} onPress={() => custom(false)} />
@@ -142,6 +195,5 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
 
 const styles = StyleSheet.create({
   col: { gap: spacing.md },
-  back: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'flex-start', minHeight: 36 },
   folderHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

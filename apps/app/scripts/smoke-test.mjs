@@ -133,7 +133,7 @@ check(/Netto/.test(afterQuote) && /Brutto \(VAT 23 %\)/.test(afterQuote) && /Cen
 await page.getByRole('button', { name: 'Karta zlecenia' }).click();
 await page.waitForTimeout(400);
 const card = await page.innerText('body');
-check(card.includes('Format netto') && card.includes('Cięcia gilotyną') && card.includes('Cena netto / brutto'), 'karta zlecenia z cięciami i wyceną');
+check(card.includes('Format netto') && card.includes('Cięcia gilotyną') && card.includes('Cena netto') && card.includes('Cena brutto') && card.includes('Razem do zamówienia'), 'karta zlecenia: sekcje, cięcia i wycena');
 await page.goto(calc, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: /^Nakład \(szt\.\)/ }).click();
 await page.waitForTimeout(400);
@@ -300,6 +300,33 @@ await page.getByRole('button', { name: 'Więcej opcji' }).click();
 await page.getByRole('menuitem', { name: 'Wyczyść dane' }).click();
 await page.waitForTimeout(300);
 check((await page.getByLabel('Liczba arkuszy').inputValue()).replace(/\s/g, '') === '1000', 'przelicznik: „Wyczyść dane” przywraca wartości startowe');
+// Wynik w kalkulatorze otwiera kartę zlecenia; foldery formatów z filtrami i rysunkami; specyfikacja z produktem własnym.
+await page.goto(`${url}poligraficzny?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+await page.getByRole('button', { name: /Otwórz kartę zlecenia/ }).click();
+await page.waitForTimeout(500);
+const card2 = await page.innerText('body');
+check(page.url().endsWith('/card') && /Arkusz i układ/i.test(card2) && /Arkusze i papier/i.test(card2) && /Razem do zamówienia/.test(card2), 'kliknięcie wyniku otwiera kartę zlecenia z sekcjami');
+await page.goto(`${url}pick-format`, { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: /^Etykiety i naklejki,/ }).click();
+await page.waitForTimeout(400);
+const labels = await page.innerText('body');
+check(/PROSTOKĄTNE/i.test(labels) && /OKRĄGŁE/i.test(labels) && (await page.getByRole('button', { name: 'Foldery', exact: true }).count()) === 1, 'folder formatów: grupy i pasek filtrów jak przy arkuszach');
+await page.goto(`${url}specyfikacja`, { waitUntil: 'networkidle' });
+await page.getByRole('radio', { name: 'Własny', exact: true }).click();
+await page.getByLabel('Nazwa własnego produktu').fill('Zawieszka');
+await page.getByRole('radio', { name: 'Czarno-biały' }).click();
+await page.getByRole('radio', { name: 'Jednostronnie' }).click();
+await page.waitForTimeout(300);
+const specCustom = await page.innerText('body');
+check(/Zawieszka/.test(specCustom) && /1\+0/.test(specCustom) && /zawieszka_148x210mm_spad3_K\.pdf/.test(specCustom), 'specyfikacja: produkt własny, kolorystyka 1+0, nazwa pliku');
+// Komputer: stałe menu boczne i dwie kolumny w kalkulatorze.
+const desk = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+desk.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+await desk.goto(`${url}poligraficzny`, { waitUntil: 'networkidle' });
+await desk.waitForTimeout(600);
+check((await desk.getByRole('navigation', { name: 'Menu' }).count()) === 1 && (await desk.getByRole('button', { name: 'Otwórz menu' }).count()) === 0 && /Wynik pojawi się tutaj/.test(await desk.innerText('body')), 'komputer: stałe menu boczne i miejsce na wynik obok danych');
+await desk.close();
 check(external.size === 0, `brak połączeń z zewnętrznymi serwerami${external.size ? `: ${[...external].join(', ')}` : ''}`);
 check(errors.length === 0, `brak błędów w konsoli${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 

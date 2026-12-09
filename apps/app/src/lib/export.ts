@@ -23,37 +23,101 @@ export function printLabel(inputs: CalcInputs, sheets: number): string {
   return `Druk (${fmtInt(sheets)} ark.${sides} × ${fmtDec(inputs.printPerSheet ?? 0, 2)} zł)`;
 }
 
-function quoteLines(inputs: CalcInputs, c: Calculation): [string, string][] {
-  const q = c.quote;
-  if (!q) return [];
+export interface CardRow {
+  label: string;
+  value: string;
+  /** Wiersz podsumowania (pogrubiony). */
+  strong?: boolean;
+}
+export interface CardSection {
+  title: string;
+  rows: CardRow[];
+}
+
+/** Opis układu: „9 szt. · 3 × 3 · pion”. */
+export function layoutText(c: Calculation): string {
+  const b = c.imposition.best;
+  if (!b || !c.ups) return '—';
+  return b.strategy === 'mixed' ? `${c.ups} szt. · ${strategyLabel(c)}` : `${c.ups} szt. · ${b.columns} × ${b.rows} · ${strategyLabel(c)}`;
+}
+
+/** Najważniejsze liczby na górze karty zlecenia. */
+export function cardKeyFigures(inputs: CalcInputs, c: Calculation): { label: string; value: string; unit?: string }[] {
+  const money = c.quote ? { label: 'Cena brutto', value: fmtDec(c.quote.gross, 2), unit: 'zł' } : c.cost != null ? { label: 'Koszt papieru', value: fmtDec(c.cost, 2), unit: 'zł' } : { label: 'Papier', value: fmtDec(c.totalWeightKg, 1), unit: 'kg' };
   return [
-    [printLabel(inputs, c.grossSheets), `${fmtDec(q.printCost, 2)} zł`],
-    ['Przygotowanie + obróbka', `${fmtDec((inputs.setupCost ?? 0) + (inputs.finishingCost ?? 0), 2)} zł`],
-    ['Koszt razem', `${fmtDec(q.totalCost, 2)} zł`],
-    [`Narzut ${fmtDec(inputs.marginPercent ?? 0, 0)} %`, `${fmtDec(q.margin, 2)} zł`],
-    ['Cena netto', `${fmtDec(q.net, 2)} zł`],
-    [`VAT ${inputs.vatPercent ?? 23} %`, `${fmtDec(q.vat, 2)} zł`],
-    ['Cena brutto', `${fmtDec(q.gross, 2)} zł`],
-    ['Za sztukę netto / brutto', `${fmtDec(q.netPerPiece, 4)} / ${fmtDec(q.grossPerPiece, 4)} zł`],
+    { label: `Arkuszy ${c.sheet.name}`, value: c.ups ? fmtInt(c.grossSheets) : '—', unit: 'ark.' },
+    { label: 'Nakład', value: fmtInt(inputs.quantity), unit: 'szt.' },
+    { label: 'Użytków na arkuszu', value: c.ups ? String(c.ups) : '—', unit: 'szt.' },
+    money,
   ];
+}
+
+/** Karta zlecenia ułożona w sekcje – ta sama na ekranie, w PDF i w tekście do skopiowania. */
+export function cardSections(inputs: CalcInputs, c: Calculation): CardSection[] {
+  const size = (w: number, h: number) => `${fmtNum(w)} × ${fmtNum(h)} mm`;
+  const named = c.formatName && !/×/.test(c.formatName) ? ` · ${c.formatName}` : '';
+  const out: CardSection[] = [
+    {
+      title: 'Produkt',
+      rows: [
+        { label: 'Format netto', value: `${size(inputs.width, inputs.height)}${named}` },
+        { label: `Ze spadami ${fmtNum(inputs.bleed)} mm`, value: size(c.itemWithBleed.width, c.itemWithBleed.height) },
+        { label: 'Nakład', value: `${fmtInt(inputs.quantity)} szt.` },
+        { label: 'Papier', value: `${inputs.grammage} g/m²` },
+      ],
+    },
+    {
+      title: 'Arkusz i układ',
+      rows: [
+        { label: 'Arkusz', value: `${c.sheet.name} · ${size(c.sheet.size.width, c.sheet.size.height)}` },
+        { label: 'Marginesy (chwyt / boki)', value: `${fmtNum(c.sheet.marginTop)} / ${fmtNum(c.sheet.marginSides)} mm` },
+        { label: 'Użytki na arkuszu', value: layoutText(c) },
+        { label: 'Wykorzystanie arkusza', value: `${c.utilization} %` },
+        { label: 'Ostatni arkusz nakładu', value: c.ups ? `${c.lastSheetUps} z ${c.ups} szt.` : '—' },
+        { label: 'Cięcia gilotyną (szac.)', value: `${c.cuts} na arkusz` },
+      ],
+    },
+    {
+      title: 'Arkusze i papier',
+      rows: [
+        { label: 'Arkusze na nakład', value: `${fmtInt(c.sheets)} ark.${c.roundingExtra ? ` (w tym ${c.roundingExtra} zapasu)` : ''}` },
+        ...(c.wasteSheets > 0 ? [{ label: `Naddatek ${fmtNum(inputs.wastePercent, 1)} %`, value: `+ ${fmtInt(c.wasteSheets)} ark.` }] : []),
+        { label: 'Razem do zamówienia', value: `${fmtInt(c.grossSheets)} ark. ${c.sheet.name}`, strong: true },
+        { label: 'Masa arkusza', value: `${fmtDec(c.sheetWeightG, 1)} g` },
+        { label: 'Masa papieru', value: `${fmtDec(c.totalWeightKg, 1)} kg` },
+        { label: 'Masa 1 szt. / nakładu', value: `${fmtDec(c.pieceWeightG, 1)} g / ${fmtDec(c.runWeightKg, 1)} kg` },
+      ],
+    },
+  ];
+  const costs: CardRow[] = [];
+  if (c.cost != null) {
+    costs.push({ label: `Papier (${fmtInt(c.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`, value: `${fmtDec(c.cost, 2)} zł` });
+    if (!c.quote) costs.push({ label: 'Papier na 1 szt.', value: `${fmtDec(c.costPerPiece ?? 0, (c.costPerPiece ?? 0) < 0.1 ? 4 : 2)} zł`, strong: true });
+  }
+  const q = c.quote;
+  if (q) {
+    if ((inputs.printPerSheet ?? 0) > 0) costs.push({ label: printLabel(inputs, c.grossSheets), value: `${fmtDec(q.printCost, 2)} zł` });
+    const extra = (inputs.setupCost ?? 0) + (inputs.finishingCost ?? 0);
+    if (extra > 0) costs.push({ label: 'Przygotowanie i obróbka', value: `${fmtDec(extra, 2)} zł` });
+    costs.push({ label: 'Koszt razem', value: `${fmtDec(q.totalCost, 2)} zł` });
+    if (q.margin > 0) costs.push({ label: `Narzut ${fmtDec(inputs.marginPercent ?? 0, 0)} %`, value: `${fmtDec(q.margin, 2)} zł` });
+    costs.push({ label: 'Cena netto', value: `${fmtDec(q.net, 2)} zł` });
+    costs.push({ label: `VAT ${inputs.vatPercent ?? 23} %`, value: `${fmtDec(q.vat, 2)} zł` });
+    costs.push({ label: 'Cena brutto', value: `${fmtDec(q.gross, 2)} zł`, strong: true });
+    costs.push({ label: 'Za sztukę netto / brutto', value: `${fmtDec(q.netPerPiece, 4)} / ${fmtDec(q.grossPerPiece, 4)} zł` });
+  }
+  if (costs.length) out.push({ title: q ? 'Wycena' : 'Koszt', rows: costs });
+  return out;
 }
 
 export function cardText(name: string, inputs: CalcInputs, c: Calculation, when = Date.now()): string {
   const co = companyHeader();
   return [
     ...(co.name ? [[co.name, co.contact].filter(Boolean).join(' · ')] : []),
-    name || `Obliczenie ${c.formatName}`,
-    `Arkuszy ${c.sheet.name}: ${fmtInt(c.grossSheets)}${c.wasteSheets ? ` (${fmtInt(c.sheets)} + naddatek ${fmtInt(c.wasteSheets)})` : ''}`,
-    `Nakład: ${fmtInt(inputs.quantity)} szt.`,
-    `Układ: ${c.ups} na arkuszu (${strategyLabel(c)}), ostatni arkusz nakładu ${c.lastSheetUps} z ${c.ups} szt.`,
-    `Format netto: ${fmtNum(inputs.width)} × ${fmtNum(inputs.height)} mm, spady ${fmtNum(inputs.bleed)} mm (${fmtNum(c.itemWithBleed.width)} × ${fmtNum(c.itemWithBleed.height)} mm)`,
-    `Arkusz: ${c.sheet.name} ${fmtNum(c.sheet.size.width)} × ${fmtNum(c.sheet.size.height)} mm, marginesy ${fmtNum(c.sheet.marginTop)} / ${fmtNum(c.sheet.marginSides)} mm`,
-    `Wykorzystanie arkusza: ${c.utilization} %`,
-    `Papier: ${inputs.grammage} g/m², ${fmtDec(c.totalWeightKg, 1)} kg (${fmtInt(c.grossSheets)} × ${fmtDec(c.sheetWeightG, 1)} g)`,
-    ...(c.cost != null ? [`Koszt papieru: ${fmtDec(c.cost, 2)} zł (${fmtInt(c.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`] : []),
-    `Cięcia gilotyną (szac.): ${c.cuts} na arkusz`,
-    ...quoteLines(inputs, c).map(([k, v]) => `${k}: ${v}`),
+    `KARTA ZLECENIA – ${name || `Obliczenie ${c.formatName}`}`,
     `Data: ${fmtDate(when)}`,
+    ...cardSections(inputs, c).flatMap((sec) => ['', sec.title.toUpperCase(), ...sec.rows.map((r) => `${r.label}: ${r.value}`)]),
+    '',
     `Link do obliczenia: ${calcLink(inputs)}`,
   ].join('\n');
 }
@@ -78,28 +142,29 @@ function previewSvg(c: Calculation): string {
 }
 
 export function cardHtml(name: string, inputs: CalcInputs, c: Calculation, when = Date.now()): string {
-  const rows: [string, string][] = [
-    ['Format netto', `${fmtNum(inputs.width)} × ${fmtNum(inputs.height)} mm (${c.formatName})`],
-    [`Ze spadami ${fmtNum(inputs.bleed)} mm`, `${fmtNum(c.itemWithBleed.width)} × ${fmtNum(c.itemWithBleed.height)} mm`],
-    ['Arkusz · marginesy', `${c.sheet.name} ${fmtNum(c.sheet.size.width)} × ${fmtNum(c.sheet.size.height)} · ${fmtNum(c.sheet.marginTop)} / ${fmtNum(c.sheet.marginSides)} mm`],
-    ['Użytki na arkuszu', `${c.ups} szt. · ${strategyLabel(c)}`],
-    ['Ostatni arkusz nakładu', `${c.lastSheetUps} z ${c.ups} szt.`],
-    ['Wykorzystanie pola zadruku', `${c.utilization} %`],
-    ...(c.wasteSheets ? ([[`Naddatek (${fmtNum(inputs.wastePercent, 1)} %)`, `${fmtInt(c.sheets)} + ${fmtInt(c.wasteSheets)} = ${fmtInt(c.grossSheets)} ark.`]] as [string, string][]) : []),
-    [`Waga arkuszy (${fmtInt(c.grossSheets)} × ${fmtDec(c.sheetWeightG, 1)} g)`, `${fmtDec(c.totalWeightKg, 1)} kg`],
-    ...(c.cost != null ? ([['Koszt papieru', `${fmtDec(c.cost, 2)} zł`], ['Koszt papieru na 1 szt.', `${fmtDec(c.costPerPiece ?? 0, (c.costPerPiece ?? 0) < 0.1 ? 4 : 2)} zł`]] as [string, string][]) : []),
-    ['Cięcia gilotyną (szac.)', `${c.cuts} na arkusz`],
-    ...quoteLines(inputs, c),
-    ['Data', fmtDate(when)],
-  ];
-  return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${esc(name || 'Karta zlecenia')}</title>
-<style>body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:32px;font-size:14px}h1{font-size:22px;margin:0 0 4px}.sub{color:#5c6670;margin-bottom:24px}.top{display:flex;gap:28px;align-items:flex-start}.big{font-size:56px;font-weight:600;letter-spacing:-2px;line-height:1}.lbl{color:#5c6670;font-size:12px}.kv{display:grid;grid-template-columns:1fr auto;gap:8px 24px;margin-top:24px;border-top:1px solid #dbe0e5}.kv div{padding:8px 0;border-bottom:1px solid #dbe0e5}.stat{margin-top:10px}.stat b{font-size:16px}</style></head><body>
-${companyHtml()}<h1>${esc(name || `Obliczenie ${c.formatName}`)}</h1><div class="sub">Karta zlecenia</div>
-<div class="top">${previewSvg(c)}<div><div class="lbl">Arkuszy ${esc(c.sheet.name)}</div><div class="big">${fmtInt(c.grossSheets)}</div>
-<div class="stat"><div class="lbl">Nakład</div><b>${fmtInt(inputs.quantity)} szt.</b></div>
-<div class="stat"><div class="lbl">Użytki na arkuszu</div><b>${c.ups} szt.</b></div>
-<div class="stat"><div class="lbl">Papier</div><b>${inputs.grammage} g/m² · ${fmtDec(c.totalWeightKg, 1)} kg</b></div></div></div>
-<div class="kv">${rows.map(([k, v]) => `<div class="lbl">${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
+  const title = name || `Obliczenie ${c.formatName}`;
+  const figures = cardKeyFigures(inputs, c)
+    .map((f) => `<div class="fig"><div class="lbl">${esc(f.label)}</div><div class="num">${esc(f.value)}${f.unit ? ` <small>${esc(f.unit)}</small>` : ''}</div></div>`)
+    .join('');
+  const sections = cardSections(inputs, c)
+    .map((sec) => `<section><h2>${esc(sec.title)}</h2><table>${sec.rows.map((r) => `<tr${r.strong ? ' class="strong"' : ''}><td>${esc(r.label)}</td><td>${esc(r.value)}</td></tr>`).join('')}</table></section>`)
+    .join('');
+  return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>
+*{box-sizing:border-box}body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:32px;font-size:13px;line-height:1.4}
+.head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:18px}
+.kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5c6670;font-weight:600}h1{font-size:22px;margin:2px 0 0;letter-spacing:-.3px}
+.date{color:#5c6670;text-align:right}.figs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.fig{border:1px solid #dbe0e5;border-radius:10px;padding:10px 12px}.lbl{color:#5c6670;font-size:11px}.num{font-size:24px;font-weight:600;letter-spacing:-.6px;margin-top:2px}.num small{font-size:12px;color:#5c6670;font-weight:500;letter-spacing:0}
+.body{display:grid;grid-template-columns:240px 1fr;gap:24px;align-items:start}.prev{text-align:center;color:#5c6670;font-size:11px}.prev svg{display:block;margin:0 auto 6px}
+section{break-inside:avoid;margin-bottom:14px}h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5c6670;margin:0 0 4px;font-weight:600}
+table{border-collapse:collapse;width:100%}td{padding:5px 0;border-bottom:1px solid #e6e9ed;vertical-align:top}td:last-child{text-align:right;padding-left:12px}tr.strong td{font-weight:700;border-bottom:1.5px solid #111}
+.foot{margin-top:18px;color:#5c6670;font-size:11px}
+</style></head><body>
+${companyHtml()}<div class="head"><div><div class="kicker">Karta zlecenia</div><h1>${esc(title)}</h1></div><div class="date">${esc(fmtDate(when))}</div></div>
+<div class="figs">${figures}</div>
+<div class="body"><div class="prev">${previewSvg(c)}${esc(c.sheet.name)} · ${esc(layoutText(c))}</div><div>${sections}</div></div>
+<div class="foot">Wyliczenie orientacyjne – przed zamówieniem potwierdź z drukarnią arkusz, marginesy i naddatek.</div>
 </body></html>`;
 }
 

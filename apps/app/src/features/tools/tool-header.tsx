@@ -22,7 +22,7 @@ export function ToolHeader({ active, extra = [] }: { active: ToolKey; extra?: Me
   return (
     <AppHeader
       center={
-        <Text variant="headerTitle" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+        <Text variant="headerTitle" accessibilityRole="header" aria-level={1} numberOfLines={1} style={styles.title}>
           {title}
         </Text>
       }

@@ -2,15 +2,17 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { BookmarkIcon, ChevronDown, ChevronRight, DocumentIcon, RefreshIcon } from '@/components/icons';
+import { BookmarkIcon, ChevronDown, ChevronRight, DocumentIcon, RefreshIcon, SheetIcon } from '@/components/icons';
+import { Columns } from '@/components/columns';
 import { NumberField } from '@/components/number-field';
 import { SheetPreview } from '@/components/sheet-preview';
 import { ValueTile } from '@/components/value-tile';
-import { Card, Chip, IconButton, Label, PillButton, Screen, TabHeader, Text } from '@/components/ui';
+import { Card, Chip, IconButton, Label, PillButton, Screen, Text } from '@/components/ui';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { summaryOf } from '@/features/calculator/use-auto-save';
 import { computeCalculation, suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
+import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
 import { parseCalcLink } from '@/lib/calc-link';
 import { cardText, copyText } from '@/lib/export';
@@ -30,6 +32,7 @@ export function CalculatorScreen() {
   const currentEntryId = useAppStore((s) => s.currentEntryId);
   const starred = useAppStore((s) => (s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId)?.starred : false)) ?? false;
   const calc = useCalculation();
+  const wide = useWide();
   const allSheets = useAllSheets();
   const [computed, setComputed] = useState(false);
   const [note, setNote] = useState('');
@@ -134,6 +137,7 @@ export function CalculatorScreen() {
       accessibilityLabel={`${opts.label}: ${t.calc.otherPl}`}
       format={(n) => (opts.isCustom && n > 0 ? String(Math.round(n * 100) / 100).replace('.', ',') : '')}
       width={opts.width ?? 64}
+      on={opts.isCustom}
     />
   );
 
@@ -150,26 +154,29 @@ export function CalculatorScreen() {
     { label: 'Wyczyść dane', icon: <RefreshIcon size={20} color={theme.ink} />, onPress: () => useAppStore.getState().newCalculation() },
   ];
 
-  return (
-    <Screen footer="note" header={<ToolHeader active="calc" extra={toolMenu} />}>
-      {/* Format użytku */}
-      <Card>
-        <Label>{t.calc.format}</Label>
-        <View style={styles.chips}>
-          {quickFormats.map((f) => (
-            <Chip key={f.id} label={f.name} on={inputs.formatId === f.id} onPress={() => applyFormat(f)} />
-          ))}
-          {showExtraFormat && selectedFormat ? <Chip label={selectedFormat.name} on onPress={() => router.push('/pick-format')} /> : null}
-          <Chip label={t.calc.more} dashed onPress={() => router.push('/pick-format')} icon={<ChevronDown color={theme.ink} />} style={{ marginLeft: 'auto' }} />
-        </View>
-        <View style={styles.sizeRow}>
-          <NumberField min={unit.toDisplay(1)} max={unit.toDisplay(10000)} value={unit.toDisplay(inputs.width)} onChange={(v) => setSize(unit.fromDisplay(v), inputs.height)} decimals={unit.digits} accessibilityLabel={`${t.calc.width} ${unit.unit}`} caption={`${t.calc.width} ${unit.unit}`} />
-          <Text variant="value" color="muted" style={styles.times}>
-            ×
-          </Text>
-          <NumberField min={unit.toDisplay(1)} max={unit.toDisplay(10000)} value={unit.toDisplay(inputs.height)} onChange={(v) => setSize(inputs.width, unit.fromDisplay(v))} decimals={unit.digits} accessibilityLabel={`${t.calc.height} ${unit.unit}`} caption={`${t.calc.height} ${unit.unit}`} />
-        </View>
-      </Card>
+  const formatCard = (
+    <Card>
+      <Label>{t.calc.format}</Label>
+      <View style={styles.chips}>
+        {quickFormats.map((f) => (
+          <Chip key={f.id} label={f.name} on={inputs.formatId === f.id} onPress={() => applyFormat(f)} />
+        ))}
+        {showExtraFormat && selectedFormat ? <Chip label={selectedFormat.name} on onPress={() => router.push('/pick-format')} /> : null}
+        <Chip label={t.calc.more} dashed onPress={() => router.push('/pick-format')} icon={<ChevronDown color={theme.ink} />} />
+      </View>
+      <View style={styles.sizeRow}>
+        <NumberField min={unit.toDisplay(1)} max={unit.toDisplay(10000)} value={unit.toDisplay(inputs.width)} onChange={(v) => setSize(unit.fromDisplay(v), inputs.height)} decimals={unit.digits} accessibilityLabel={`${t.calc.width} ${unit.unit}`} caption={`${t.calc.width} ${unit.unit}`} />
+        <Text variant="value" color="muted" style={styles.times}>
+          ×
+        </Text>
+        <NumberField min={unit.toDisplay(1)} max={unit.toDisplay(10000)} value={unit.toDisplay(inputs.height)} onChange={(v) => setSize(inputs.width, unit.fromDisplay(v))} decimals={unit.digits} accessibilityLabel={`${t.calc.height} ${unit.unit}`} caption={`${t.calc.height} ${unit.unit}`} />
+      </View>
+    </Card>
+  );
+
+  const inputsColumn = (
+    <>
+      {formatCard}
 
       {/* Nakład | Arkusz – kafelki, dotknięcie otwiera edycję / listę */}
       <View style={styles.twoCol}>
@@ -206,10 +213,9 @@ export function CalculatorScreen() {
           {QUICK_GRAMMAGES.map((g) => (
             <Chip key={g} label={String(g)} on={inputs.grammage === g} onPress={() => setInput('grammage', g)} />
           ))}
-          {customGrammage ? <Chip label={String(inputs.grammage)} on style={{ marginLeft: 'auto' }} /> : null}
           {otherField({
             value: inputs.grammage,
-            isCustom: false,
+            isCustom: customGrammage,
             onChange: (v) => setInput('grammage', v),
             decimals: 0,
             max: 1000,
@@ -255,50 +261,79 @@ export function CalculatorScreen() {
           <Label style={{ fontSize: 12 }}>{t.calc.marginsSides(unit.fmtWithUnit(calc.sheet.marginSides))}</Label>
         </Card>
       </View>
+    </>
+  );
 
-      {/* Wynik – po kliknięciu „Oblicz” */}
+  const openCard = () => router.push('/card');
+
+  const resultColumn = (
+    <>
+      {/* Wynik – po kliknięciu „Oblicz”; całość otwiera kartę zlecenia */}
       {computed ? (
-        <Card>
-          <View style={styles.resultRow}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Label>{t.calc.youNeed}</Label>
-              <Text variant="hero" color={calc.issue ? 'muted' : 'ink'}>
-                {calc.issue ? '—' : fmtInt(calc.grossSheets)}
-              </Text>
-              {!calc.issue ? (
-                <>
-                  <Text variant="body">
-                    {t.calc.sheetsOf(calc.sheet.name, calc.grossSheets)} <Label>{t.calc.perSheet(calc.ups, calc.utilization)}</Label>
-                  </Text>
-                  <Text variant="body">
-                    {t.calc.paperWeight(fmtDec(calc.totalWeightKg, 1))} <Label>{t.calc.perPiece(fmtDec(calc.pieceWeightG, 1), fmtDec(calc.runWeightKg, 1))}</Label>
-                  </Text>
-                  {calc.cost != null ? (
-                    <Text variant="body">
-                      {t.calc.cost(fmtDec(calc.cost, 2))} <Label>{t.calc.costPerPiece(fmtDec(calc.costPerPiece ?? 0, calc.costPerPiece != null && calc.costPerPiece < 0.1 ? 4 : 2))}</Label>
-                    </Text>
-                  ) : null}
+        calc.issue ? (
+          <Card>
+            <Label>{t.calc.youNeed}</Label>
+            <Text variant="hero" color="muted">
+              —
+            </Text>
+            <Text variant="label" color="danger">
+              {t.calc.issues[calc.issue]}
+            </Text>
+          </Card>
+        ) : (
+          <Pressable
+            onPress={openCard}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.calc.youNeed} ${fmtInt(calc.grossSheets)} ${t.calc.sheetsOf(calc.sheet.name, calc.grossSheets)}. Otwórz kartę zlecenia.`}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.resultPress, { borderColor: hovered ? theme.border : 'transparent', opacity: pressed ? 0.85 : 1 }]}>
+            <Card>
+              <View style={styles.resultRow}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Label>{t.calc.youNeed}</Label>
+                  <Text variant="hero">{fmtInt(calc.grossSheets)}</Text>
+                  <ResultLine main={t.calc.sheetsOf(calc.sheet.name, calc.grossSheets)} sub={t.calc.perSheet(calc.ups, calc.utilization).replace(/^\s*·\s*/, '')} />
+                  <ResultLine main={t.calc.paperWeight(fmtDec(calc.totalWeightKg, 1))} sub={t.calc.perPiece(fmtDec(calc.pieceWeightG, 1), fmtDec(calc.runWeightKg, 1)).replace(/^\s*·\s*/, '')} />
+                  {calc.cost != null ? <ResultLine main={t.calc.cost(fmtDec(calc.cost, 2))} sub={t.calc.costPerPiece(fmtDec(calc.costPerPiece ?? 0, calc.costPerPiece != null && calc.costPerPiece < 0.1 ? 4 : 2)).replace(/^\s*·\s*/, '')} /> : null}
                   {calc.wasteSheets > 0 ? <Label>{t.calc.plusWaste(fmtInt(calc.wasteSheets))}</Label> : null}
-                  <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
-                    <Text variant="label" color="muted" style={{ textDecorationLine: 'underline' }}>
-                      Jak to policzono?
-                    </Text>
-                  </Pressable>
-                  {note ? (
-                    <Label accessibilityLiveRegion="polite" aria-live="polite">
-                      {note}
-                    </Label>
-                  ) : null}
-                </>
-              ) : (
-                <Text variant="label" color="danger">
-                  {t.calc.issues[calc.issue]}
+                </View>
+                <SheetPreview result={calc.imposition} maxWidth={wide ? 150 : 86} maxHeight={wide ? 190 : 120} />
+              </View>
+              <View style={[styles.openCard, { borderTopColor: theme.border }]}>
+                <DocumentIcon size={18} color={theme.ink} />
+                <Text variant="bodySemibold" style={{ flex: 1 }}>
+                  {t.calc.card}
                 </Text>
-              )}
-            </View>
-            <SheetPreview result={calc.imposition} maxWidth={86} maxHeight={120} onPress={calc.ups ? () => router.push('/card') : undefined} accessibilityLabel={t.calc.preview} />
-          </View>
+                <Text variant="label" color="muted">
+                  szczegóły, druk, PDF
+                </Text>
+                <ChevronRight color={theme.muted} size={12} />
+              </View>
+            </Card>
+          </Pressable>
+        )
+      ) : wide ? (
+        <Card style={styles.placeholder}>
+          <SheetIcon color={theme.muted} size={40} />
+          <Text variant="bodySemibold" style={{ textAlign: 'center' }}>
+            Wynik pojawi się tutaj
+          </Text>
+          <Label style={{ textAlign: 'center' }}>Ustaw format, nakład i arkusz po lewej, potem kliknij „Oblicz” albo naciśnij Enter.</Label>
         </Card>
+      ) : null}
+
+      {computed && !calc.issue ? (
+        <View style={styles.links}>
+          <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}>
+            <Text variant="label" color="muted" style={{ textDecorationLine: 'underline' }}>
+              Jak to policzono?
+            </Text>
+          </Pressable>
+          {note ? (
+            <Label accessibilityLiveRegion="polite" aria-live="polite">
+              {note}
+            </Label>
+          ) : null}
+        </View>
       ) : null}
 
       {computed && suggestion ? (
@@ -344,7 +379,7 @@ export function CalculatorScreen() {
       <View style={styles.actions}>
         {computed ? (
           <>
-            <PillButton title={t.calc.card} onPress={() => router.push('/card')} icon={<ChevronRight color={theme.onInk} />} style={{ flex: 1 }} disabled={!!calc.issue} />
+            <PillButton title={t.calc.card} onPress={openCard} icon={<ChevronRight color={theme.onInk} />} style={{ flex: 1 }} disabled={!!calc.issue} />
             <IconButton accessibilityLabel={starred ? t.calc.saved : t.calc.save} onPress={!calc.issue ? onSave : undefined} bordered size={50}>
               <BookmarkIcon color={theme.ink} filled={starred} />
             </IconButton>
@@ -363,14 +398,26 @@ export function CalculatorScreen() {
           }}
         />
       ) : null}
+    </>
+  );
+
+  return (
+    <Screen footer="note" wide header={<ToolHeader active="calc" extra={toolMenu} />}>
+      <Columns left={inputsColumn} right={resultColumn} />
     </Screen>
   );
 }
 
-/** Opis układu najlepszego wariantu (do karty zlecenia). */
-export function layoutLabel(strategy: 'grid-portrait' | 'grid-landscape' | 'mixed'): string {
-  return strategy === 'mixed' ? t.calc.layoutMixed : strategy === 'grid-portrait' ? t.calc.layoutPortrait : t.calc.layoutLandscape;
+/** Linia wyniku: wartość i pod nią szczegóły (bez łamania w pół opisu). */
+function ResultLine({ main, sub }: { main: string; sub: string }) {
+  return (
+    <View style={{ marginTop: 4 }}>
+      <Text variant="bodySemibold">{main}</Text>
+      <Label>{sub}</Label>
+    </View>
+  );
 }
+
 
 /** Porównanie nakładów: arkusze, cena (lub papier) i cena za sztukę dla kilku wielkości nakładu. */
 function QuantityTiers() {
@@ -477,4 +524,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  resultPress: { borderRadius: 18, borderWidth: 2, margin: -2 },
+  openCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  placeholder: { alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: 48, paddingHorizontal: 32 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xs },
 });

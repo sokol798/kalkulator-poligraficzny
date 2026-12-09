@@ -13,6 +13,7 @@ import { Footer, IconButton, Text } from '@/components/ui';
 import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
 import { parseCalcLink } from '@/lib/calc-link';
 import { CALC_ROUTE } from '@/lib/nav';
+import { useWide } from '@/hooks/use-wide';
 import { useAppStore } from '@/store/app-store';
 import { layout, spacing } from '@/theme/tokens';
 import { useAppColorScheme, useTheme } from '@/theme/use-theme';
@@ -39,6 +40,7 @@ export function WelcomeScreen() {
   const dark = useAppColorScheme() === 'dark';
   const setSetting = useAppStore((s) => s.setSetting);
   const params = useLocalSearchParams();
+  const wide = useWide();
 
   // Starsze linki do obliczeń (…/?w=90&h=50…) prowadziły na adres główny – przekazujemy je do kalkulatora.
   useEffect(() => {
@@ -54,7 +56,7 @@ export function WelcomeScreen() {
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.sm }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
-        <View style={styles.col}>
+        <View style={[styles.col, wide && { maxWidth: 980 }]}>
           <View role="banner" style={{ gap: spacing.md }}>
             <View style={styles.top}>
               <MenuButton />
@@ -66,25 +68,45 @@ export function WelcomeScreen() {
           </View>
 
           <View role="main" style={styles.main}>
-            <View style={styles.hero}>
+            <View style={[styles.hero, wide && styles.heroWide]}>
               <Text variant="screenTitle" accessibilityRole="header" aria-level={1} style={styles.h1}>
                 Co dziś liczymy?
               </Text>
             </View>
 
-            <View style={styles.list}>
-              {rows.map((r) => (
-                <Pressable key={r.key} onPress={r.open} accessibilityRole="link" accessibilityLabel={`${r.label}: ${r.hint}`} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}>
-                  {r.icon(theme.muted)}
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="item" style={styles.rowLabel} numberOfLines={1}>
+            {wide ? (
+              <View style={styles.cards}>
+                {rows.map((r) => (
+                  <Pressable
+                    key={r.key}
+                    onPress={r.open}
+                    accessibilityRole="link"
+                    accessibilityLabel={`${r.label}: ${r.hint}`}
+                    style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.card, { backgroundColor: theme.surface, borderColor: hovered ? theme.ink : theme.surface, opacity: pressed ? 0.7 : 1 }]}>
+                    <View style={[styles.cardIcon, { backgroundColor: theme.field }]}>{r.icon(theme.ink)}</View>
+                    <Text variant="item" style={styles.rowLabel}>
                       {r.label}
                     </Text>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-
+                    <Text variant="label" color="muted">
+                      {r.hint}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.list}>
+                {rows.map((r) => (
+                  <Pressable key={r.key} onPress={r.open} accessibilityRole="link" accessibilityLabel={`${r.label}: ${r.hint}`} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}>
+                    {r.icon(theme.muted)}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text variant="item" style={styles.rowLabel} numberOfLines={1}>
+                        {r.label}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </View>
 
           <Footer />
@@ -105,4 +127,8 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.sm, paddingBottom: spacing.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 52, paddingVertical: 6 },
   rowLabel: { fontSize: 17, lineHeight: 23 },
+  heroWide: { flex: 0, minHeight: 0, paddingTop: 72, paddingBottom: 32 },
+  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingBottom: spacing.xl },
+  card: { width: 'calc((100% - 20px) / 3)' as unknown as number, borderWidth: 1, borderRadius: 20, padding: 20, gap: 6, minHeight: 150 },
+  cardIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
 });

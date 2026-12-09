@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackIcon } from '@/components/icons';
 import { t } from '@/i18n/pl';
 import { layout, radius, spacing, typography, type ColorToken } from '@/theme/tokens';
+import { useWide } from '@/hooks/use-wide';
 import { useTheme } from '@/theme/use-theme';
 
 type Variant = keyof typeof typography;
@@ -20,11 +21,13 @@ export function Text({ variant = 'body', color = 'ink', style, ...rest }: TextPr
 }
 
 /** Ekran z przewijaniem; `bottomInset` zostawia miejsce na pływający pasek zakładek. */
-export function Screen({ children, header, bottomInset = 0, scroll = true, style, footer }: PropsWithChildren<{ header?: ReactNode; bottomInset?: number; scroll?: boolean; style?: StyleProp<ViewStyle>; /** true = linki do dokumentów; 'note' = dodatkowo uwaga, że wyniki są orientacyjne. */ footer?: boolean | 'note' }>) {
+export function Screen({ children, header, bottomInset = 0, scroll = true, style, footer, wide }: PropsWithChildren<{ header?: ReactNode; bottomInset?: number; scroll?: boolean; style?: StyleProp<ViewStyle>; /** true = linki do dokumentów; 'note' = dodatkowo uwaga, że wyniki są orientacyjne. */ footer?: boolean | 'note'; /** Szerszy obszar na komputerze (narzędzia w dwóch kolumnach). */ wide?: boolean | 'medium' }>) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const big = useWide();
+  const maxWidth = big && wide ? (wide === 'medium' ? layout.maxMediumWidth : layout.maxWideWidth) : layout.maxContentWidth;
   const body = (
-    <View style={[styles.content, style]}>
+    <View style={[styles.content, { maxWidth }, style]}>
       {header ? <View role="banner">{header}</View> : null}
       <View role="main" style={styles.main}>
         {children}
@@ -67,7 +70,7 @@ export function StackHeader({ title, right, onBack, backLabel }: { title: string
       <IconButton accessibilityLabel={backLabel ?? t.common.back} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}>
         <BackIcon color={theme.ink} />
       </IconButton>
-      <Text variant="headerTitle" accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>
+      <Text variant="headerTitle" accessibilityRole="header" aria-level={1} numberOfLines={1} style={styles.headerTitle}>
         {title}
       </Text>
       {right ?? <View style={{ width: layout.control }} />}

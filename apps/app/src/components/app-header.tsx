@@ -5,12 +5,15 @@ import { StyleSheet, View } from 'react-native';
 import { MenuLinesIcon } from '@/components/icons';
 import { IconButton } from '@/components/ui';
 import { useShell } from '@/features/shell/shell-store';
+import { useDockedNav } from '@/hooks/use-wide';
 import { layout, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export function MenuButton() {
   const theme = useTheme();
   const open = useShell((s) => s.openDrawer);
+  // Na komputerze menu jest stale widoczne po lewej – zostawiamy tylko odstęp (tytuł nadal na środku).
+  if (useDockedNav()) return <View style={{ width: layout.control }} />;
   return (
     <IconButton accessibilityLabel="Otwórz menu" onPress={open}>
       <MenuLinesIcon color={theme.ink} />
