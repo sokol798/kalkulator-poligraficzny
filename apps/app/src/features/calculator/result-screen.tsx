@@ -1,6 +1,6 @@
 /**
  * Wynik kalkulatora poligraficznego na osobnej stronie (/wynik): liczba arkuszy z podglądem rozkładu,
- * dane obliczenia, propozycja tańszego arkusza, wycena, porównanie nakładów i przejście do karty zlecenia.
+ * dane obliczenia, propozycja tańszego arkusza, wycena i przejście do karty zlecenia.
  * Wynik liczy się na bieżąco z danych w pamięci, więc odświeżenie strony go nie gubi.
  */
 import { router } from 'expo-router';
@@ -12,7 +12,7 @@ import { Columns } from '@/components/columns';
 import { SheetPreview } from '@/components/sheet-preview';
 import { Card, Chip, IconButton, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
 import { summaryOf } from '@/features/calculator/use-auto-save';
-import { computeCalculation, suggestSheet, useCalculation } from '@/hooks/use-calculation';
+import { suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
@@ -170,7 +170,6 @@ export function ResultScreen() {
           <Chip small label={t.library.use} onPress={() => applySheet(suggestion.sheet.id)} accessibilityLabel={`${t.library.use}: ${suggestion.sheet.name}`} />
         </Card>
       ) : null}
-      {dataCard}
     </>
   );
 
@@ -201,20 +200,20 @@ export function ResultScreen() {
       ) : (
         <PillButton kind="dashed" title="+ Dodaj wycenę: druk, narzut, VAT" onPress={() => router.push('/edit-quote')} />
       )}
-      <QuantityTiers />
+      {dataCard}
       <PillButton title={t.calc.card} onPress={openCard} icon={<ChevronRight color={theme.onInk} />} />
       <View style={styles.actions}>
         <PillButton kind="secondary" title="Kopiuj wynik" onPress={copyResult} style={styles.action} />
-        <PillButton kind="secondary" title="Zmień dane" onPress={backToInputs} style={styles.action} />
+        <PillButton
+          kind="secondary"
+          title={t.card.newCalc}
+          onPress={() => {
+            newCalculation();
+            goHome();
+          }}
+          style={styles.action}
+        />
       </View>
-      <PillButton
-        kind="secondary"
-        title={t.card.newCalc}
-        onPress={() => {
-          newCalculation();
-          goHome();
-        }}
-      />
     </>
   );
 
@@ -246,71 +245,6 @@ function ResultLine({ main, sub }: { main: string; sub: string }) {
   );
 }
 
-/** Porównanie nakładów: arkusze, cena (lub papier) i cena za sztukę dla kilku wielkości nakładu. */
-function QuantityTiers() {
-  const theme = useTheme();
-  const inputs = useAppStore((s) => s.inputs);
-  const settings = useAppStore((s) => s.settings);
-  const mySheets = useAppStore((s) => s.sheets);
-  const rows = useMemo(() => {
-    const STD = [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000];
-    const q = inputs.quantity;
-    const set = new Set<number>([q]);
-    for (const n of STD) if (n >= q / 4 && n <= q * 10 && n !== q) set.add(n);
-    const list = [...set].sort((a, b) => a - b);
-    const i = list.indexOf(q);
-    const pick = list.slice(Math.max(0, i - 2), Math.max(0, i - 2) + 5);
-    return pick.map((n) => ({
-      n,
-      c: computeCalculation({ ...inputs, quantity: n }, settings, mySheets, ''),
-    }));
-  }, [inputs, settings, mySheets]);
-  const withPrice = rows.some((r) => r.c.quote || r.c.cost != null);
-  return (
-    <Card style={{ gap: 0 }}>
-      <Label>Porównaj nakłady</Label>
-      <View style={[styles.tierRow, { borderBottomColor: theme.border }]}>
-        <Text variant="small" color="muted" style={styles.tierCell}>
-          Nakład
-        </Text>
-        <Text variant="small" color="muted" style={styles.tierCell}>
-          Arkusze
-        </Text>
-        <Text variant="small" color="muted" style={styles.tierCell}>
-          {withPrice ? 'Cena zł' : 'Papier kg'}
-        </Text>
-        <Text variant="small" color="muted" style={styles.tierCell}>
-          {withPrice ? 'Za szt. zł' : 'Za szt. g'}
-        </Text>
-      </View>
-      {rows.map(({ n, c }) => {
-        const price = c.quote ? c.quote.gross : c.cost;
-        const per = c.quote ? c.quote.grossPerPiece : c.costPerPiece;
-        const current = n === inputs.quantity;
-        return (
-          <View key={n} style={[styles.tierRow, { borderBottomColor: theme.border, backgroundColor: current ? theme.field : 'transparent' }]}>
-            <Text variant={current ? 'bodySemibold' : 'body'} style={styles.tierCell}>
-              {fmtInt(n)}
-            </Text>
-            <Text variant="body" style={styles.tierCell}>
-              {fmtInt(c.grossSheets)}
-            </Text>
-            <Text variant="body" style={styles.tierCell}>
-              {withPrice ? (price != null ? fmtDec(price, 2) : '—') : fmtDec(c.totalWeightKg, 1)}
-            </Text>
-            <Text variant="body" style={styles.tierCell}>
-              {withPrice ? (per != null ? fmtDec(per, 3) : '—') : fmtDec(c.pieceWeightG, 1)}
-            </Text>
-          </View>
-        );
-      })}
-      <Text variant="small" color="muted" style={{ marginTop: spacing.sm }}>
-        {withPrice ? (rows.some((r) => r.c.quote) ? 'Cena brutto z wyceny.' : 'Koszt papieru.') : 'Dodaj cenę papieru lub wycenę, aby porównać ceny.'}
-      </Text>
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
   resultPress: { borderRadius: 18, borderWidth: 2, margin: -2 },
@@ -324,6 +258,4 @@ const styles = StyleSheet.create({
   quoteRow: { flexDirection: 'row', gap: spacing.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   action: { flexGrow: 1, flexBasis: 140 },
-  tierRow: { flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 6 },
-  tierCell: { flex: 1, textAlign: 'right' },
 });

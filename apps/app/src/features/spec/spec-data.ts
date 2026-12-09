@@ -29,10 +29,70 @@ export const SIDES: { value: '1' | '2'; label: string }[] = [
   { value: '2', label: 'Dwustronnie' },
 ];
 
-/** Oznaczenie kolorystyki jak w drukarni: 4+0, 4+4, 1+1… */
-export function colorCode(colors: ColorKind, sides: Sides): string {
-  const n = colors === 'bw' ? 1 : colors === 'pantone' ? 5 : 4;
+/** Oznaczenie kolorystyki jak w drukarni: 4+0, 4+4, 1+1, 5+5 (CMYK + 1 Pantone)… */
+export function colorCode(colors: ColorKind, sides: Sides, pantones = 1): string {
+  const n = colors === 'bw' ? 1 : colors === 'pantone' ? 4 + pantones : 4;
   return `${n}+${sides === 2 ? n : 0}`;
+}
+
+/* ——— Wykończenie i dodatki (krok 3) ——— */
+
+export type Lamination = 'none' | 'matt' | 'gloss' | 'soft';
+export const LAMINATIONS: { value: Lamination; label: string }[] = [
+  { value: 'none', label: 'Bez folii' },
+  { value: 'matt', label: 'Mat' },
+  { value: 'gloss', label: 'Błysk' },
+  { value: 'soft', label: 'Soft touch' },
+];
+export const LAMINATION_NOTES: Record<Lamination, string | null> = {
+  none: null,
+  matt: 'Folia matowa przyciemnia kolory i obniża kontrast – lekko rozjaśnij bardzo ciemne zdjęcia.',
+  gloss: 'Folia błyszcząca podbija kolory, ale odbija światło i nie da się na niej pisać długopisem.',
+  soft: 'Soft touch mocno przyciemnia – unikaj dużych ciemnych apli z drobnym jasnym tekstem.',
+};
+
+export type Extra = 'uv' | 'foil' | 'diecut' | 'corners' | 'numbering' | 'white' | 'crease';
+export const EXTRAS: { value: Extra; label: string; note: string; spot?: string }[] = [
+  { value: 'uv', label: 'Lakier UV wybiórczy', spot: 'UV', note: 'Lakier UV: osobna strona lub kolor dodatkowy „UV” w 100 %, tylko wektor, linie min. 0,3 mm, w trybie nadruku.' },
+  { value: 'foil', label: 'Złocenie / srebrzenie', spot: 'Foil', note: 'Złocenie: kolor dodatkowy „Foil” w 100 %, tylko wektor, elementy min. 0,3 mm, odstępy min. 0,5 mm, bez spadu.' },
+  { value: 'diecut', label: 'Wykrojnik (kształt)', spot: 'CutContour', note: 'Wykrojnik: linia cięcia jako kolor dodatkowy „CutContour” w nadruku, w osobnej warstwie; tło wyprowadź poza linię o spad.' },
+  { value: 'corners', label: 'Zaokrąglone rogi', note: 'Zaokrąglone rogi: zwykle promień 3–5 mm (zapytaj drukarnię) – nie umieszczaj treści w samych rogach.' },
+  { value: 'numbering', label: 'Numeracja / personalizacja', note: 'Numeracja / personalizacja: zostaw pole na dane i dołącz plik CSV lub XLSX (UTF-8); uzgodnij font i kolor numeru.' },
+  { value: 'white', label: 'Biały poddruk', spot: 'White', note: 'Biały poddruk (folia przezroczysta, papier kraft): kolor dodatkowy „White” w 100 %, w nadruku, tylko tam, gdzie ma być krycie.' },
+  { value: 'crease', label: 'Bigowanie / perforacja', spot: 'Big', note: 'Bigi i perforację zaznacz jako kolor dodatkowy w nadruku (np. „Big”, „Perforacja”) – papier od 170 g/m² przed złożeniem zawsze się biguje.' },
+];
+
+export type Software = 'any' | 'indesign' | 'illustrator' | 'photoshop' | 'affinity' | 'canva' | 'corel';
+export const SOFTWARE: { value: Software; label: string }[] = [
+  { value: 'any', label: 'Dowolny' },
+  { value: 'indesign', label: 'InDesign' },
+  { value: 'illustrator', label: 'Illustrator' },
+  { value: 'photoshop', label: 'Photoshop' },
+  { value: 'affinity', label: 'Affinity' },
+  { value: 'canva', label: 'Canva' },
+  { value: 'corel', label: 'CorelDRAW' },
+];
+
+/** Jak wyeksportować plik w wybranym programie (krótko, z nazwami opcji z polskich wersji/angielskich). */
+export function exportHint(sw: Software, bleed: number, pdf: string): string | null {
+  const preset = pdf.includes('X-1a') && !pdf.startsWith('PDF/X-4') ? 'PDF/X-1a:2001' : 'PDF/X-4:2008';
+  const b = `${String(bleed).replace('.', ',')} mm`;
+  switch (sw) {
+    case 'indesign':
+      return `Plik › Eksportuj › Adobe PDF (druk), ustawienie [${preset}]; Znaczniki i spady: spad ${b}, bez znaczników cięcia (chyba że drukarnia prosi).`;
+    case 'illustrator':
+      return `Zapisz jako › Adobe PDF, ustawienie [${preset}]; Znaczniki i spady: spad ${b}; fonty osadzone lub zamienione na krzywe.`;
+    case 'photoshop':
+      return `Dokument od początku w CMYK i 300 dpi, w wymiarze ze spadem; zapisz jako Photoshop PDF [${preset}] lub TIFF ze spłaszczonymi warstwami. Tekst trzymaj w polu bezpiecznym.`;
+    case 'affinity':
+      return `Plik › Eksportuj › PDF, ustawienie „PDF (do druku)” lub ${preset.replace(':2008', '').replace(':2001', '')}; zaznacz „Uwzględnij spad” (${b}).`;
+    case 'canva':
+      return `Udostępnij › Pobierz › PDF do druku: zaznacz „Znaczniki przycięcia i spad” i „Spłaszcz PDF”, profil kolorów CMYK (Canva Pro). Canva dodaje spad ok. 3 mm${bleed > 0 && Math.abs(bleed - 3) > 0.2 ? ` – drukarnia chce ${b}, potwierdź` : ''}.`;
+    case 'corel':
+      return `Plik › Publikuj do PDF, ustawienie ${preset.replace(':2008', '').replace(':2001', '')}; w Przygotowaniu do druku spad ${b}; teksty zamień na krzywe.`;
+    default:
+      return null;
+  }
 }
 
 export interface CategorySpec {

@@ -1,9 +1,10 @@
 import { goBack, goHome } from '@/lib/nav';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CloseIcon } from '@/components/icons';
+import { CloseIcon, TrashIcon } from '@/components/icons';
+import { confirmDelete } from '@/features/library/library-screen';
 import { NumberField } from '@/components/number-field';
 import { TextField } from '@/components/text-field';
 import { Card, Chip, IconButton, Label, PillButton, Row, Screen, Segmented, StackHeader, Text, Toggle } from '@/components/ui';
@@ -21,7 +22,7 @@ export function NewSheetScreen() {
   const editing = useAppStore((s) => s.sheets.find((x) => x.id === id));
   const settings = useAppStore((s) => s.settings);
   const defaultSheetId = settings.defaultSheetId;
-  const { upsertSheet, setSetting, applySheet } = useAppStore();
+  const { upsertSheet, setSetting, applySheet, removeSheet } = useAppStore();
 
   const [width, setWidth] = useState(editing?.width ?? 640);
   const [height, setHeight] = useState(editing?.height ?? 900);
@@ -98,6 +99,19 @@ export function NewSheetScreen() {
         <PillButton title={t.newFormat.saveUse} onPress={() => save(true)} style={{ flex: 1 }} disabled={!(width > 0 && height > 0)} />
         <PillButton kind="secondary" title={t.newFormat.save} onPress={() => save(false)} disabled={!(width > 0 && height > 0)} />
       </View>
+      {editing ? (
+        <PillButton
+          kind="secondary"
+          title="Usuń arkusz"
+          icon={<TrashIcon color={theme.danger} />}
+          onPress={() =>
+            confirmDelete(editing.name, () => {
+              removeSheet(editing.id);
+              goBack();
+            })
+          }
+        />
+      ) : null}
     </Screen>
   );
 }

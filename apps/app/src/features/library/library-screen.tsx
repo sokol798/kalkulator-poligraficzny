@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Platform, View } from 'react-native';
 
 import { PlusIcon, TrashIcon } from '@/components/icons';
-import { SeriesFilter, SizeGrid } from '@/components/size-grid';
-import { Chip, Empty, FormatThumb, IconButton, Label, ListItem, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
+import { PaperThumb } from '@/components/paper-thumb';
+import { SeriesFilter, SizeGrid, type GridItem, type GridSection } from '@/components/size-grid';
+import { Chip, Empty, FormatThumb, IconButton, Label, ListItem, PillButton, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
 import { FormatBrowser } from '@/features/pickers/format-browser';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
@@ -19,12 +20,17 @@ type Tab = 'formats' | 'sheets';
 export function LibraryScreen() {
   const theme = useTheme();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>(params.tab === 'sheets' ? 'sheets' : 'formats');
+  // Zakładkę z adresu ustawiamy po pierwszym renderze – statyczny HTML zawsze ma „Formaty” (bez błędu hydratacji).
+  const [tab, setTab] = useState<Tab>('formats');
+  useEffect(() => {
+    if (params.tab === 'sheets') setTab('sheets');
+  }, [params.tab]);
   const isSheets = tab === 'sheets';
 
   return (
     <Screen
       footer
+      wide="medium"
       header={
         <StackHeader
           title={t.library.title}
@@ -41,7 +47,7 @@ export function LibraryScreen() {
   );
 }
 
-function confirmDelete(name: string, onOk: () => void) {
+export function confirmDelete(name: string, onOk: () => void) {
   if (Platform.OS === 'web') {
     if (globalThis.confirm(`${t.library.delete}: ${name}?`)) onOk();
     return;
@@ -85,79 +91,54 @@ function FormatsList() {
   );
 }
 
+/** Arkusze – te same kafelki z rysunkiem arkusza, grupy i filtry co przy wyborze arkusza w kalkulatorze. */
 function SheetsList() {
-  const theme = useTheme();
   const unit = useUnit();
   const sheets = useAllSheets();
   const defaultId = useAppStore((s) => s.settings.defaultSheetId);
-  const { setSetting, applySheet, removeSheet } = useAppStore();
-  const mine = sheets.filter((s) => !s.builtin);
+  const { setSetting } = useAppStore();
+  const hasMine = sheets.some((s) => !s.builtin);
   const [series, setSeries] = useState('all');
 
-  const row = (s: LibrarySheet) => {
-    const isDefault = s.id === defaultId;
-    return (
-      <ListItem key={s.id} onPress={s.builtin ? undefined : () => router.push({ pathname: '/new-sheet', params: { id: s.id } })}>
-        <FormatThumb width={s.width} height={s.height} max={46} />
-        <View style={{ flex: 1 }}>
-          <Text variant="item">{s.name}</Text>
-          <Label>{`${unit.fmtSize(s.width, s.height)} · ${t.library.margins} ${unit.fmt(s.marginTop)} / ${unit.fmt(s.marginSides)}`}</Label>
-        </View>
-        {!s.builtin ? (
-          <IconButton accessibilityLabel={`${t.library.delete} ${s.name}`} onPress={() => confirmDelete(s.name, () => removeSheet(s.id))} size={36}>
-            <TrashIcon color={theme.muted} />
-          </IconButton>
-        ) : null}
-        <Chip
-          small
-          label={isDefault ? t.library.default : t.library.use}
-          on={isDefault}
-          onPress={() => {
-            if (isDefault) {
-              applySheet(s.id);
-              router.navigate(CALC_ROUTE);
-            } else setSetting('defaultSheetId', s.id);
-          }}
-          accessibilityLabel={isDefault ? `${s.name}: ${t.library.default}` : `${t.library.default}: ${s.name}`}
-        />
-      </ListItem>
-    );
+  const sections = useMemo<GridSection[]>(() => {
+    const longest = Math.max(1, ...sheets.map((s) => Math.max(s.width, s.height)));
+    const tile = (sh: LibrarySheet): GridItem => {
+      const margins = `marg. ${unit.fmt(sh.marginTop)} / ${unit.fmt(sh.marginSides)}`;
+      const named = sh.name.includes('×');
+      return {
+        id: sh.id,
+        title: sh.name,
+        size: named ? margins : unit.fmtSize(sh.width, sh.height),
+        width: sh.width,
+        height: sh.height,
+        selected: sh.id === defaultId,
+        badge: [sh.id === defaultId ? t.library.default : !sh.builtin ? 'edytuj' : '', named ? '' : margins].filter(Boolean).join(' · '),
+        // Ta sama skala co w kalkulatorze: widać, który arkusz jest większy, a małe pozostają czytelne.
+        preview: <PaperThumb width={sh.width} height={sh.height} size={Math.round(Math.max(26, 60 * Math.pow(Math.max(sh.width, sh.height) / longest, 0.55)))} />,
+      };
+    };
+    const out: GridSection[] = [];
+    if (series === 'all' || series === 'mine') out.push({ key: 'mine', title: t.pickFormat.mine, items: sheets.filter((sh) => !sh.builtin).map(tile) });
+    for (const x of SHEET_SERIES) {
+      if (series !== 'all' && series !== x.key) continue;
+      out.push({ key: x.key, title: x.label, items: sheets.filter((sh) => sh.builtin && sh.series === x.key).map(tile) });
+    }
+    return out;
+  }, [sheets, series, defaultId, unit]);
+  const filters = [{ key: 'all', label: t.pickFormat.all }, ...(hasMine ? [{ key: 'mine', label: t.pickFormat.mine }] : []), ...SHEET_SERIES.map((x) => ({ key: x.key, label: x.label.replace('Seria ', '') }))];
+
+  const press = (id: string) => {
+    const sh = sheets.find((x) => x.id === id);
+    if (sh && !sh.builtin) router.push({ pathname: '/new-sheet', params: { id } });
+    else setSetting('defaultSheetId', id);
   };
 
   return (
     <>
-      <Label style={{ marginHorizontal: spacing.xs }}>{t.library.sheetHint}</Label>
-      {mine.length ? (
-        <View style={{ gap: spacing.sm }}>
-          <SectionLabel>{t.library.mine}</SectionLabel>
-          {mine.map(row)}
-        </View>
-      ) : null}
-      <SeriesFilter options={[{ key: 'all', label: t.pickFormat.all }, ...SHEET_SERIES.map((x) => ({ key: x.key, label: x.label.replace('Seria ', '') }))]} value={series} onChange={setSeries} />
-      <SizeGrid
-        accessibilityPrefix={t.library.default}
-        sections={SHEET_SERIES.filter((x) => series === 'all' || x.key === series).map((x) => ({
-          key: x.key,
-          title: x.label,
-          items: sheets
-            .filter((sh) => sh.builtin && sh.series === x.key)
-            .map((sh) => ({
-              id: sh.id,
-              title: sh.name,
-              size: sh.name.includes('×') ? `${t.library.margins} ${unit.fmt(sh.marginTop)} / ${unit.fmt(sh.marginSides)}` : unit.fmtSize(sh.width, sh.height),
-              width: sh.width,
-              height: sh.height,
-              extra: sh.name.includes('×') ? undefined : `${t.library.margins} ${unit.fmt(sh.marginTop)} / ${unit.fmt(sh.marginSides)}`,
-              selected: sh.id === defaultId,
-              badge: sh.id === defaultId ? t.library.default : undefined,
-            })),
-        }))}
-        onPress={(id) => setSetting('defaultSheetId', id)}
-      />
+      <Label style={{ marginHorizontal: spacing.xs }}>{hasMine ? `${t.library.sheetHint} Własne arkusze otwierają się do edycji.` : t.library.sheetHint}</Label>
+      <SeriesFilter options={filters} value={series} onChange={setSeries} />
+      <SizeGrid sections={sections} onPress={press} accessibilityPrefix={t.library.default} />
+      {!hasMine ? <PillButton kind="dashed" title={`+ ${t.library.addSheet}`} onPress={() => router.push('/new-sheet')} /> : null}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  inline: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 12 },
-});
