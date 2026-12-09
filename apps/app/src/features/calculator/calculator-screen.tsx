@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { ChevronDown, ChevronRight, RefreshIcon } from '@/components/icons';
-import { Columns } from '@/components/columns';
 import { NumberField } from '@/components/number-field';
 import { ValueTile } from '@/components/value-tile';
 import { Card, Chip, Label, PillButton, Screen, Text } from '@/components/ui';
@@ -21,7 +20,7 @@ import { findFormat, findSheet, useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-/** Dane do obliczenia; „Oblicz” otwiera wynik na osobnej stronie (/wynik). */
+/** Dane do obliczenia w jednej kolumnie; „Oblicz” otwiera wynik na osobnej stronie (/wynik). */
 export function CalculatorScreen() {
   const theme = useTheme();
   const unit = useUnit();
@@ -246,8 +245,10 @@ export function CalculatorScreen() {
   );
 
   return (
-    <Screen footer="note" wide header={<ToolHeader active="calc" extra={toolMenu} />}>
-      <Columns left={leftColumn} right={rightColumn} sticky={false} leftFlex={1} />
+    <Screen footer="note" wide="medium" header={<ToolHeader active="calc" extra={toolMenu} />}>
+      {/* Jeden ciąg – wszystko pod sobą, także na komputerze. */}
+      {leftColumn}
+      {rightColumn}
     </Screen>
   );
 }

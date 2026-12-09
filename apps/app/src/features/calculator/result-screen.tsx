@@ -8,7 +8,6 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BookmarkIcon, ChevronRight, DocumentIcon } from '@/components/icons';
-import { Columns } from '@/components/columns';
 import { SheetPreview } from '@/components/sheet-preview';
 import { Card, Chip, IconButton, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
 import { summaryOf } from '@/features/calculator/use-auto-save';
@@ -218,8 +217,10 @@ export function ResultScreen() {
   );
 
   return (
-    <Screen footer="note" wide header={header}>
-      <Columns left={main} right={side} leftFlex={1} />
+    <Screen footer="note" wide="medium" header={header}>
+      {/* Jeden ciąg – wszystko pod sobą, także na komputerze. */}
+      {main}
+      {side}
     </Screen>
   );
 }
