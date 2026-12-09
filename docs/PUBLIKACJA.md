@@ -35,7 +35,7 @@ DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia w przeglądarce: 
 >
 > Ma bibliotekę ok. 200 formatów w folderach (ulotki, wizytówki, plakaty, książki, naklejki, kalendarze, banery…), kartę zlecenia z PDF i link do obliczenia, który można wkleić tutaj w wątku.
 >
-> Do tego trzy narzędzia (do wyboru na ekranie powitalnym albo pod strzałką przy tytule):
+> Do tego trzy narzędzia (do wyboru na ekranie głównym albo w menu bocznym):
 > - **Kalkulator klasyczny** – + − × ÷ i procenty, z kolejnością działań, działa też z klawiatury,
 > - **Przelicznik** – 8 folderów: jednostki (mm, cm, cale, punkty DTP i Didota), piksele i DPI, czy zdjęcie wystarczy do druku, waga papieru (kg ↔ arkusze, ryza), grubość i stos, grzbiet książki, powierzchnia m² banerów z oczkami oraz skalowanie,
 > - **Specyfikacja do druku** – dla wybranego produktu podaje format pliku ze spadami, margines bezpieczeństwa, profil ICC, limit farby, rozdzielczość i uwagi do danego produktu; można ją skopiować, wysłać e-mailem albo linkiem lub zapisać jako PDF dla grafika.

@@ -1,6 +1,6 @@
 {
   "name": "@printcalc/app",
-  "version": "1.15.1",
+  "version": "1.16.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

@@ -1,36 +1,36 @@
-/** Nagłówek każdego narzędzia: tytuł ze strzałką (menu narzędzi) + „⋯” (historia, biblioteka, ustawienia, pomoc, kontakt). */
+/** Nagłówek każdego narzędzia (styl czatu): menu boczne · nazwa narzędzia · „⋯” (historia, biblioteka, ustawienia, pomoc, kontakt). */
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { AppHeader } from '@/components/app-header';
 import { ChevronRight, GearIcon, HelpIcon, HistoryIcon, HomeIcon, LibraryIcon, MailIcon, MoreIcon } from '@/components/icons';
-import { Card, Hairline, IconButton, TabHeader, Text } from '@/components/ui';
+import { Card, Hairline, IconButton, Text } from '@/components/ui';
 import { SITE } from '@/config/site';
-import { MenuTitle, TOOLS, ToolsMenu, type MenuItem, type ToolKey } from '@/features/calculator/functions-menu';
+import { TOOLS, type MenuItem, type ToolKey } from '@/features/calculator/functions-menu';
 import { t } from '@/i18n/pl';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-export function ToolHeader({ active, extra }: { active: ToolKey; extra?: MenuItem[] }) {
+export function ToolHeader({ active, extra = [] }: { active: ToolKey; extra?: MenuItem[] }) {
   const theme = useTheme();
-  const [open, setOpen] = useState<'tools' | 'more' | null>(null);
+  const [open, setOpen] = useState(false);
   const title = TOOLS.find((x) => x.key === active)!.label;
-  const close = () => setOpen(null);
   return (
     <View style={{ gap: spacing.md }}>
-      <TabHeader
-        title={<MenuTitle title={title} open={open === 'tools'} onToggle={() => setOpen((v) => (v === 'tools' ? null : 'tools'))} />}
+      <AppHeader
+        center={
+          <Text variant="headerTitle" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+            {title}
+          </Text>
+        }
         right={
-          <IconButton
-            accessibilityLabel={open === 'more' ? 'Zamknij menu' : 'Więcej opcji'}
-            onPress={() => setOpen((v) => (v === 'more' ? null : 'more'))}
-            style={open === 'more' ? { backgroundColor: theme.ink } : undefined}>
-            <MoreIcon color={open === 'more' ? theme.onInk : theme.ink} />
+          <IconButton accessibilityLabel={open ? 'Zamknij menu' : 'Więcej opcji'} onPress={() => setOpen((v) => !v)} dark={open}>
+            <MoreIcon color={open ? theme.onInk : theme.ink} />
           </IconButton>
         }
       />
-      {open === 'tools' ? <ToolsMenu active={active} extra={extra} onClose={close} /> : null}
-      {open === 'more' ? <MoreMenu onClose={close} /> : null}
+      {open ? <MoreMenu extra={extra} onClose={() => setOpen(false)} /> : null}
     </View>
   );
 }
@@ -64,8 +64,8 @@ export function MenuCard({ items }: { items: (MenuItem & { right?: React.ReactNo
   );
 }
 
-/** Menu „⋯” narzędzi: ekran główny, historia, biblioteka, ustawienia, pomoc i kontakt. */
-export function MoreMenu({ onClose }: { onClose: () => void }) {
+/** Menu „⋯” narzędzi: funkcje bieżącego narzędzia, ekran główny, historia, biblioteka, ustawienia, pomoc i kontakt. */
+export function MoreMenu({ onClose, extra = [] }: { onClose: () => void; extra?: MenuItem[] }) {
   const theme = useTheme();
   const go = (fn: () => void) => () => {
     onClose();
@@ -74,6 +74,7 @@ export function MoreMenu({ onClose }: { onClose: () => void }) {
   return (
     <MenuCard
       items={[
+        ...extra.map((e) => ({ ...e, onPress: go(e.onPress) })),
         { label: 'Ekran główny', icon: <HomeIcon color={theme.ink} />, onPress: go(() => router.navigate('/')) },
         { label: t.history.title, icon: <HistoryIcon color={theme.ink} />, onPress: go(() => router.push('/history')) },
         { label: t.library.title, icon: <LibraryIcon color={theme.ink} />, onPress: go(() => router.push('/library')) },
@@ -87,4 +88,5 @@ export function MoreMenu({ onClose }: { onClose: () => void }) {
 
 const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 6 },
+  title: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 22 },
 });

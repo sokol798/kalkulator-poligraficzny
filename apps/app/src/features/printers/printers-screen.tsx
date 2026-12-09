@@ -1,5 +1,6 @@
 /** Baza drukarni: lista firm z kontaktem (telefon, e-mail, strona), wyszukiwarka i filtry. Dane są wbudowane – bez połączeń z serwerem. */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { GlobeIcon, MailIcon, PhoneIcon, SearchIcon } from '@/components/icons';
@@ -39,6 +40,11 @@ export function PrintersScreen() {
   const [type, setType] = useState<string>(ALL);
   const [region, setRegion] = useState<string>(ALL);
   const [shown, setShown] = useState(PAGE);
+  const params = useLocalSearchParams<{ q?: string }>();
+  // Wyszukiwanie z ekranu głównego (…/drukarnie?q=Kraków) – ustawiamy po zamontowaniu (statyczny HTML bez parametru).
+  useEffect(() => {
+    if (typeof params.q === 'string' && params.q) setQ(params.q);
+  }, [params.q]);
   const change = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setShown(PAGE);

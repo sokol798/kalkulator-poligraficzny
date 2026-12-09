@@ -1,0 +1,206 @@
+/**
+ * Menu boczne (szuflada) w stylu czatu: narzędzia, biblioteka i historia, ostatnie obliczenia,
+ * a na dole „Nowe obliczenie” i ustawienia. Otwiera je przycisk z dwiema kreskami w lewym górnym rogu.
+ */
+import { router, usePathname } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type PressableInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, SearchIcon } from '@/components/icons';
+import { LogoMark } from '@/components/logo-mark';
+import { Hairline, IconButton, Text } from '@/components/ui';
+import { SITE } from '@/config/site';
+import { TOOLS, ToolIcon } from '@/features/calculator/functions-menu';
+import { t } from '@/i18n/pl';
+import { useAppStore, type HistoryEntry } from '@/store/app-store';
+import { radius, spacing } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
+
+import { useShell } from './shell-store';
+
+const RECENT = 8;
+
+export function AppDrawer() {
+  const open = useShell((s) => s.drawer);
+  const close = useShell((s) => s.closeDrawer);
+  const pathname = usePathname();
+  const anim = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(false);
+
+  // Zamykamy po przejściu na inny ekran.
+  useEffect(() => {
+    close();
+  }, [pathname, close]);
+
+  useEffect(() => {
+    const native = Platform.OS !== 'web';
+    if (open) {
+      setMounted(true);
+      Animated.timing(anim, { toValue: 1, duration: 200, useNativeDriver: native }).start();
+    } else {
+      Animated.timing(anim, { toValue: 0, duration: 150, useNativeDriver: native }).start(({ finished }) => finished && setMounted(false));
+    }
+  }, [open, anim]);
+
+  // Esc zamyka menu (web).
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    globalThis.addEventListener?.('keydown', onKey);
+    return () => globalThis.removeEventListener?.('keydown', onKey);
+  }, [open, close]);
+
+  if (!mounted) return null;
+  return <Panel anim={anim} pathname={pathname} onClose={close} />;
+}
+
+function Panel({ anim, pathname, onClose }: { anim: Animated.Value; pathname: string; onClose: () => void }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width: screen } = useWindowDimensions();
+  const width = Math.min(340, Math.round(screen * 0.86));
+  const history = useAppStore((s) => s.history);
+  const requestSearch = useShell((s) => s.requestSearch);
+  const first = useRef<PressableInstance>(null);
+
+  // Fokus na pierwszą pozycję – klawiatura i czytnik ekranu zaczynają w menu.
+  useEffect(() => {
+    if (Platform.OS === 'web') (first.current as unknown as HTMLElement | null)?.focus?.();
+  }, []);
+
+  const go = (path: Parameters<typeof router.navigate>[0]) => () => {
+    onClose();
+    router.navigate(path);
+  };
+  const openEntry = (h: HistoryEntry) => () => {
+    const s = useAppStore.getState();
+    s.loadInputs(h.inputs);
+    useAppStore.setState({ currentEntryId: h.id });
+    onClose();
+    router.push('/card');
+  };
+  const newCalc = () => {
+    useAppStore.getState().newCalculation();
+    onClose();
+    router.navigate('/poligraficzny');
+  };
+
+  const items: { key: string; label: string; icon: (c: string) => ReactNode; path: Parameters<typeof router.navigate>[0]; match: string }[] = [
+    { key: 'home', label: 'Ekran główny', icon: (c) => <HomeIcon color={c} size={22} />, path: '/', match: '/' },
+    ...TOOLS.map((tool) => ({ key: tool.key, label: tool.label, icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={22} />, path: tool.route, match: tool.route })),
+    { key: 'library', label: t.library.title, icon: (c) => <LibraryIcon color={c} size={22} />, path: '/library', match: '/library' },
+    { key: 'history', label: t.history.title, icon: (c) => <HistoryIcon color={c} size={22} />, path: '/history', match: '/history' },
+  ];
+  const recent = history.slice(0, RECENT);
+
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim, opacity: anim }]}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Zamknij menu" accessibilityRole="button" />
+      </Animated.View>
+      <Animated.View
+        role="dialog"
+        aria-modal
+        aria-label="Menu"
+        style={[
+          styles.panel,
+          {
+            width,
+            backgroundColor: theme.surface,
+            paddingTop: insets.top + spacing.md,
+            paddingBottom: insets.bottom + spacing.lg,
+            transform: [{ translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
+          },
+        ]}>
+        <View style={styles.head}>
+          <Pressable onPress={go('/')} accessibilityRole="link" accessibilityLabel={`${SITE.name} – ekran główny`} style={({ pressed }) => [styles.brand, pressed && { opacity: 0.7 }]}>
+            <LogoMark size={30} />
+            <Text variant="screenTitle" style={styles.brandText}>
+              {SITE.name}
+            </Text>
+          </Pressable>
+          <IconButton accessibilityLabel="Szukaj narzędzia lub drukarni" onPress={() => {
+              requestSearch();
+              router.navigate('/');
+            }}>
+            <SearchIcon color={theme.ink} size={19} />
+          </IconButton>
+        </View>
+
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <View style={styles.nav}>
+            {items.map((it, i) => {
+              const active = pathname === it.match;
+              return (
+                <Pressable
+                  key={it.key}
+                  ref={i === 0 ? first : undefined}
+                  onPress={active ? onClose : go(it.path)}
+                  accessibilityRole="link"
+                  aria-current={active ? 'page' : undefined}
+                  style={({ pressed }) => [styles.navItem, { backgroundColor: active ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
+                  {it.icon(theme.ink)}
+                  <Text variant="item" style={styles.navLabel} numberOfLines={1}>
+                    {it.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.divider}>
+            <Hairline />
+          </View>
+
+          <Text variant="label" color="muted" style={styles.recentTitle}>
+            Ostatnie obliczenia
+          </Text>
+          {recent.length ? (
+            recent.map((h) => (
+              <Pressable key={h.id} onPress={openEntry(h)} accessibilityRole="link" style={({ pressed }) => [styles.recent, pressed && { opacity: 0.6 }]}>
+                <Text variant="body" style={styles.recentText} numberOfLines={1}>
+                  {h.name || t.history.untitled(h.summary.formatName)}
+                </Text>
+              </Pressable>
+            ))
+          ) : (
+            <Text variant="label" color="muted" style={styles.recentEmpty}>
+              Tu pojawią się Twoje obliczenia z kalkulatora poligraficznego.
+            </Text>
+          )}
+        </ScrollView>
+
+        <View style={styles.foot}>
+          <Pressable onPress={newCalc} accessibilityRole="button" style={({ pressed }) => [styles.cta, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
+            <ComposeIcon color={theme.onAccent} size={20} />
+            <Text variant="bodySemibold" color="onAccent" style={{ fontSize: 16 }}>
+              Nowe obliczenie
+            </Text>
+          </Pressable>
+          <IconButton accessibilityLabel={t.settings.title} onPress={go('/settings')} size={50}>
+            <GearIcon color={theme.ink} size={22} />
+          </IconButton>
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { position: 'absolute', top: 0, bottom: 0, left: 0, paddingHorizontal: spacing.lg, borderTopRightRadius: 28, borderBottomRightRadius: 28 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
+  brandText: { fontSize: 24, lineHeight: 30, letterSpacing: -0.5 },
+  scroll: { paddingBottom: spacing.lg },
+  nav: { gap: 2 },
+  navItem: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingHorizontal: 10, borderRadius: radius.md },
+  navLabel: { fontSize: 17, lineHeight: 22, flexShrink: 1 },
+  divider: { marginVertical: spacing.lg, marginHorizontal: 10 },
+  recentTitle: { marginHorizontal: 10, marginBottom: spacing.xs },
+  recent: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
+  recentText: { fontSize: 16, lineHeight: 22 },
+  recentEmpty: { marginHorizontal: 10 },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingTop: spacing.md },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50, borderRadius: radius.pill, paddingHorizontal: 22 },
+});

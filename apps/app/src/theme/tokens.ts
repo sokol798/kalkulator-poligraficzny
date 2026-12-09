@@ -19,6 +19,8 @@ export const palette = {
     previewItem: '#ffffff',
     previewItemAlt: '#f7f8fa',
     previewLine: '#5c6670',
+    accent: '#1f6feb',
+    onAccent: '#ffffff',
   },
   dark: {
     bg: '#0b0c0e',
@@ -34,6 +36,8 @@ export const palette = {
     previewItem: '#3a3e44',
     previewItemAlt: '#454a51',
     previewLine: '#a0a4ab',
+    accent: '#2a6ee8',
+    onAccent: '#ffffff',
   },
 } as const;
 

@@ -1,24 +1,25 @@
 /**
- * Ekran powitalny (adres główny): pytanie „Co dziś liczymy?”, przycisk „+” (cztery narzędzia;
- * Przelicznik rozwija listę przeliczników), menu „⋯” (opis, regulamin, kontakt, tryb ciemny) i lista narzędzi.
+ * Ekran główny w stylu czatu: u góry menu (szuflada), nazwa i przełącznik motywu; na środku pytanie
+ * „Co dziś liczymy?”; na dole lista narzędzi i pole „Szukaj” (narzędzia, przeliczniki, baza drukarni).
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CategoryGrid } from '@/components/category-grid';
+import { MenuButton } from '@/components/app-header';
+import { ArrowUpIcon, MoonIcon, PrinterIcon, SearchIcon, SunIcon } from '@/components/icons';
 import { LogoMark } from '@/components/logo-mark';
-import { ChevronDown, ChevronRight, CloseIcon, DocumentIcon, InfoIcon, MailIcon, MoonIcon, MoreIcon, PlusIcon } from '@/components/icons';
-import { Card, Hairline, IconButton, Screen, TabHeader, Text } from '@/components/ui';
-import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
+import { Footer, IconButton, Text } from '@/components/ui';
 import { SITE } from '@/config/site';
+import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
 import { CONVERTER_FOLDERS } from '@/features/converter/converter-folders';
 import { ConverterIcon } from '@/features/converter/converter-icons';
-import { MenuCard, openContact } from '@/features/tools/tool-header';
+import { useShell } from '@/features/shell/shell-store';
 import { parseCalcLink } from '@/lib/calc-link';
 import { CALC_ROUTE } from '@/lib/nav';
 import { useAppStore } from '@/store/app-store';
-import { spacing } from '@/theme/tokens';
+import { layout, radius, spacing } from '@/theme/tokens';
 import { useAppColorScheme, useTheme } from '@/theme/use-theme';
 
 const HINTS: Record<ToolKey, string> = {
@@ -29,13 +30,53 @@ const HINTS: Record<ToolKey, string> = {
   printers: 'drukarnie z całej Polski z telefonem i e-mailem',
 };
 
+interface Hit {
+  key: string;
+  label: string;
+  hint: string;
+  icon: (color: string) => ReactNode;
+  open: () => void;
+}
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/ł/g, 'l');
+
+function search(query: string): Hit[] {
+  const q = norm(query.trim());
+  if (!q) return [];
+  const words = q.split(/\s+/);
+  const match = (text: string) => {
+    const n = norm(text);
+    return words.every((w) => n.includes(w));
+  };
+  const hits: Hit[] = [];
+  for (const tool of TOOLS) {
+    if (match(`${tool.label} ${tool.hint} ${HINTS[tool.key]}`))
+      hits.push({ key: tool.key, label: tool.label, hint: tool.hint, icon: (c) => <ToolIcon tool={tool.key} color={c} size={22} />, open: () => router.push(tool.route) });
+  }
+  for (const f of CONVERTER_FOLDERS) {
+    if (match(`${f.label} ${f.sub} przelicznik`))
+      hits.push({ key: `conv-${f.key}`, label: f.label, hint: `Przelicznik · ${f.sub}`, icon: (c) => <ConverterIcon k={f.key} color={c} />, open: () => router.push({ pathname: '/przelicznik', params: { k: f.key, from: 'home' } }) });
+  }
+  if (q.length >= 2)
+    hits.push({ key: 'printers-q', label: `Szukaj „${query.trim()}” w bazie drukarni`, hint: 'nazwa firmy lub miasto', icon: (c) => <PrinterIcon color={c} size={22} />, open: () => router.push({ pathname: '/drukarnie', params: { q: query.trim() } }) });
+  return hits.slice(0, 7);
+}
+
 export function WelcomeScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const dark = useAppColorScheme() === 'dark';
   const setSetting = useAppStore((s) => s.setSetting);
   const params = useLocalSearchParams();
-  const [open, setOpen] = useState<'new' | 'more' | null>(null);
-  const [converters, setConverters] = useState(false);
+  const searchTick = useShell((s) => s.searchTick);
+  const input = useRef<TextInputInstance>(null);
+  const [q, setQ] = useState('');
+  const [focused, setFocused] = useState(false);
 
   // Starsze linki do obliczeń (…/?w=90&h=50…) prowadziły na adres główny – przekazujemy je do kalkulatora.
   useEffect(() => {
@@ -43,147 +84,123 @@ export function WelcomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggle = (which: 'new' | 'more') => {
-    setConverters(false);
-    setOpen((v) => (v === which ? null : which));
-  };
-  const go = (fn: () => void) => () => {
-    setOpen(null);
-    fn();
-  };
+  // „Szukaj” w menu bocznym ustawia kursor w polu wyszukiwania.
+  useEffect(() => {
+    if (!searchTick) return;
+    const id = setTimeout(() => input.current?.focus(), 250);
+    return () => clearTimeout(id);
+  }, [searchTick]);
+
+  const hits = useMemo(() => search(q), [q]);
+  const submit = () => hits[0]?.open();
+
+  const rows: Hit[] = q.trim()
+    ? hits
+    : TOOLS.map((tool) => ({ key: tool.key, label: tool.label, hint: HINTS[tool.key], icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={22} />, open: () => router.push(tool.route) }));
 
   return (
-    <Screen
-      footer
-      header={
-        <View style={{ gap: spacing.md }}>
-          <TabHeader
-            title={
-              <View style={styles.brand}>
-                <LogoMark size={44} />
-                <View style={{ flexShrink: 1 }}>
-                  <Text variant="screenTitle" accessibilityRole="header">
-                    {SITE.name}
-                  </Text>
-                  <Text variant="small" color="muted" numberOfLines={1}>
-                    {SITE.tagline}
-                  </Text>
-                </View>
-              </View>
-            }
-            right={
-              <View style={styles.headerBtns}>
-                <IconButton dark={open !== 'new'} accessibilityLabel={open === 'new' ? 'Zamknij wybór narzędzia' : 'Nowe obliczenie'} onPress={() => toggle('new')}>
-                  {open === 'new' ? <CloseIcon color={theme.ink} /> : <PlusIcon color={theme.onInk} size={18} />}
-                </IconButton>
-                <IconButton accessibilityLabel={open === 'more' ? 'Zamknij menu' : 'Więcej opcji'} onPress={() => toggle('more')} style={open === 'more' ? { backgroundColor: theme.ink } : undefined}>
-                  <MoreIcon color={open === 'more' ? theme.onInk : theme.ink} />
-                </IconButton>
-              </View>
-            }
-          />
+    <View style={[styles.screen, { backgroundColor: theme.bg }]}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.sm }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.col}>
+          <View role="banner" style={{ gap: spacing.md }}>
+            <View style={styles.top}>
+              <MenuButton />
+              <Pressable
+                onPress={() => router.push('/o-kalkulatorze')}
+                accessibilityRole="link"
+                accessibilityLabel={`O ${SITE.name}`}
+                style={({ pressed }) => [styles.brand, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.75 : 1 }]}>
+                <LogoMark size={28} />
+                <Text variant="bodySemibold" style={styles.brandText}>
+                  {SITE.name}
+                </Text>
+              </Pressable>
+              <View style={{ flex: 1 }} />
+              <IconButton accessibilityLabel={`Tryb ciemny: ${dark ? 'włączony' : 'wyłączony'}`} onPress={() => setSetting('theme', dark ? 'light' : 'dark')}>
+                {dark ? <SunIcon color={theme.ink} size={20} /> : <MoonIcon color={theme.ink} size={19} />}
+              </IconButton>
+            </View>
+            <Text variant="label" color="muted" style={{ textAlign: 'center' }}>
+              {SITE.tagline}
+            </Text>
+          </View>
 
-          {/* „⋯”: opis, regulamin, kontakt + szybki przełącznik trybu ciemnego */}
-          {open === 'more' ? (
-            <MenuCard
-              items={[
-                { label: 'O DrukStudio', icon: <InfoIcon color={theme.ink} />, onPress: go(() => router.push('/o-kalkulatorze')) },
-                { label: 'Regulamin', icon: <DocumentIcon color={theme.ink} />, onPress: go(() => router.push('/regulamin')) },
-                { label: 'Kontakt', icon: <MailIcon color={theme.ink} />, onPress: go(openContact) },
-                {
-                  label: 'Tryb ciemny',
-                  icon: <MoonIcon color={theme.ink} />,
-                  onPress: () => setSetting('theme', dark ? 'light' : 'dark'),
-                  accessibilityLabel: `Tryb ciemny: ${dark ? 'włączony' : 'wyłączony'}`,
-                  right: (
-                    <View style={[styles.track, { backgroundColor: dark ? theme.ink : theme.field, alignItems: dark ? 'flex-end' : 'flex-start' }]}>
-                      <View style={[styles.knob, { backgroundColor: dark ? theme.onInk : theme.surface }]} />
-                    </View>
-                  ),
-                },
-              ]}
-            />
-          ) : null}
-
-          {/* „+”: cztery narzędzia; Przelicznik rozwija pod sobą listę przeliczników */}
-          {open === 'new' ? (
-            <Card style={{ paddingVertical: 4, gap: 0 }}>
-              {TOOLS.map((tool, i) => {
-                const expandable = tool.key === 'convert';
-                return (
-                  <View key={tool.key}>
-                    <Pressable
-                      onPress={expandable ? () => setConverters((v) => !v) : go(() => router.push(tool.route))}
-                      accessibilityRole="button"
-                      accessibilityLabel={expandable ? `${tool.label}: ${converters ? 'ukryj' : 'pokaż'} listę przeliczników` : `Otwórz: ${tool.label}`}
-                      aria-expanded={expandable ? converters : undefined}
-                      style={({ pressed }) => [styles.choice, { opacity: pressed ? 0.6 : 1 }]}>
-                      <ToolIcon tool={tool.key} color={theme.ink} size={20} />
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text variant="bodySemibold">{tool.label}</Text>
-                        <Text variant="small" color="muted">
-                          {HINTS[tool.key]}
-                        </Text>
-                      </View>
-                      {expandable ? (
-                        <View style={converters ? { transform: [{ rotate: '180deg' }] } : undefined}>
-                          <ChevronDown color={theme.muted} size={12} />
-                        </View>
-                      ) : (
-                        <ChevronRight color={theme.muted} />
-                      )}
-                    </Pressable>
-                    {expandable && converters ? (
-                      <View style={{ marginBottom: spacing.sm }}>
-                        <CategoryGrid
-                          flat
-                          folders={CONVERTER_FOLDERS.map((f) => ({ key: f.key, label: f.label, sub: f.sub, icon: <ConverterIcon k={f.key} color={theme.muted} /> }))}
-                          onOpen={(k) => go(() => router.push({ pathname: '/przelicznik', params: { k, from: 'home' } }))()}
-                        />
-                      </View>
-                    ) : null}
-                    {i < TOOLS.length - 1 ? <Hairline /> : null}
-                  </View>
-                );
-              })}
-            </Card>
-          ) : null}
-        </View>
-      }>
-      <View style={styles.hero}>
-        <Text variant="screenTitle" accessibilityRole="header" aria-level={1} style={styles.h1}>
-          Co dziś liczymy?
-        </Text>
-      </View>
-
-      <View style={styles.list}>
-        {TOOLS.map((tool) => (
-          <Pressable key={tool.key} onPress={() => router.push(tool.route)} accessibilityRole="button" accessibilityLabel={`${tool.label}: ${HINTS[tool.key]}`} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}>
-            <ToolIcon tool={tool.key} color={theme.muted} size={24} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="item" style={styles.rowLabel}>
-                {tool.label}
-              </Text>
-              <Text variant="label" color="muted">
-                {HINTS[tool.key]}
+          <View role="main" style={styles.main}>
+            <View style={styles.hero}>
+              <Text variant="screenTitle" accessibilityRole="header" aria-level={1} style={styles.h1}>
+                Co dziś liczymy?
               </Text>
             </View>
-          </Pressable>
-        ))}
-      </View>
-    </Screen>
+
+            <View style={styles.list}>
+              {rows.map((r) => (
+                <Pressable key={r.key} onPress={r.open} accessibilityRole="link" accessibilityLabel={`${r.label}: ${r.hint}`} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}>
+                  {r.icon(theme.muted)}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text variant="item" style={styles.rowLabel} numberOfLines={1}>
+                      {r.label}
+                    </Text>
+                    {q.trim() ? (
+                      <Text variant="small" color="muted" numberOfLines={1}>
+                        {r.hint}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={[styles.bar, { backgroundColor: theme.surface, borderColor: focused ? theme.muted : theme.border }]}>
+              <SearchIcon color={theme.muted} size={20} />
+              <TextInput
+                ref={input}
+                value={q}
+                onChangeText={setQ}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onSubmitEditing={submit}
+                placeholder="Szukaj w DrukStudio"
+                placeholderTextColor={theme.muted}
+                accessibilityLabel="Szukaj narzędzia, przelicznika lub drukarni"
+                returnKeyType="search"
+                autoCorrect={false}
+                style={[styles.input, { color: theme.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+              />
+              <Pressable
+                onPress={submit}
+                disabled={!hits.length}
+                accessibilityRole="button"
+                accessibilityLabel="Otwórz pierwszy wynik"
+                style={({ pressed }) => [styles.send, { backgroundColor: theme.accent, opacity: !hits.length ? 0.35 : pressed ? 0.85 : 1 }]}>
+                <ArrowUpIcon color={theme.onAccent} size={20} />
+              </Pressable>
+            </View>
+          </View>
+
+          <Footer />
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerBtns: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
-  hero: { alignItems: 'center', marginTop: 40, marginBottom: spacing.xl },
-  h1: { fontSize: 30, lineHeight: 36, letterSpacing: -0.6, textAlign: 'center' },
-  list: { gap: 2, paddingHorizontal: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 60, paddingVertical: spacing.sm },
+  screen: { flex: 1 },
+  scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: layout.pagePadding },
+  col: { flex: 1, width: '100%', maxWidth: layout.maxContentWidth, gap: spacing.md },
+  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: layout.control, borderRadius: radius.pill, borderWidth: 1, paddingLeft: 8, paddingRight: 16 },
+  brandText: { fontSize: 16 },
+  main: { flex: 1, gap: spacing.md },
+  hero: { flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl },
+  h1: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6, textAlign: 'center' },
+  list: { paddingHorizontal: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 52, paddingVertical: 6 },
   rowLabel: { fontSize: 17, lineHeight: 23 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
-  track: { width: 44, height: 26, borderRadius: 13, padding: 3, justifyContent: 'center' },
-  knob: { width: 20, height: 20, borderRadius: 10 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 58, borderRadius: 29, borderWidth: 1, paddingLeft: 18, paddingRight: 8, boxShadow: '0 2px 10px rgba(17,17,17,0.06)' },
+  input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 12 },
+  send: { width: 42, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

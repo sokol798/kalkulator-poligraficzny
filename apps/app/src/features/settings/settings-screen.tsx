@@ -1,15 +1,40 @@
-/** Ustawienia: lista sekcji; każda pozycja otwiera własny ekran (jak w ustawieniach systemowych). */
+/** Ustawienia w stylu czatu: zaokrąglone grupy, ikona · nazwa · wartość · strzałka; każda pozycja otwiera własny ekran. */
 import { router } from 'expo-router';
+import type { PropsWithChildren, ReactNode } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { ChevronRight, HistoryIcon, LibraryIcon } from '@/components/icons';
-import { Card, Label, PillButton, Row, Screen, SectionLabel, Text, Toggle, StackHeader } from '@/components/ui';
+import {
+  BanknoteIcon,
+  BleedIcon,
+  BuildingIcon,
+  ChevronRight,
+  CloseIcon,
+  DocumentIcon,
+  DownloadIcon,
+  HelpIcon,
+  HistoryIcon,
+  InfoIcon,
+  LibraryIcon,
+  MailIcon,
+  MarginIcon,
+  MoonIcon,
+  PercentIcon,
+  ReceiptIcon,
+  RefreshIcon,
+  RoundUpIcon,
+  RulerIcon,
+  SheetIcon,
+  ShieldIcon,
+  TrashIcon,
+} from '@/components/icons';
+import { IconButton, Label, Screen, SectionLabel, Text, Toggle } from '@/components/ui';
 import { SITE } from '@/config/site';
+import { ConverterIcon } from '@/features/converter/converter-icons';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { exportHistoryCsv } from '@/lib/export';
 import { findSheet, useAppStore } from '@/store/app-store';
-import { spacing } from '@/theme/tokens';
+import { layout, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 function confirm(message: string, onOk: () => void) {
@@ -20,6 +45,49 @@ function confirm(message: string, onOk: () => void) {
   Alert.alert('', message, [{ text: t.newFormat.cancel, style: 'cancel' }, { text: t.common.ok, style: 'destructive', onPress: onOk }]);
 }
 
+const ICON = 22;
+
+/** Zaokrąglona grupa pozycji. */
+function Group({ children }: PropsWithChildren) {
+  const theme = useTheme();
+  return <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>{children}</View>;
+}
+
+/** Pozycja: ikona · nazwa (i podpis) · wartość · strzałka. Kreska oddzielająca zaczyna się za ikoną. */
+function Item({ icon, title, hint, value, onPress, last, right, danger }: { icon: (c: string) => ReactNode; title: string; hint?: string; value?: string; onPress?: () => void; last?: boolean; right?: ReactNode; danger?: boolean }) {
+  const theme = useTheme();
+  const color = danger ? theme.danger : theme.ink;
+  const body = (
+    <View style={styles.item}>
+      <View style={styles.icon}>{icon(color)}</View>
+      <View style={styles.text}>
+        <Text variant="body" style={[styles.title, danger && { color: theme.danger }]}>
+          {title}
+        </Text>
+        {hint ? (
+          <Text variant="small" color="muted">
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      {value ? (
+        <Text variant="body" color="muted" numberOfLines={1} style={styles.value}>
+          {value}
+        </Text>
+      ) : null}
+      {right ?? (onPress ? <ChevronRight color={theme.muted} /> : null)}
+      {last ? null : <View style={[styles.sep, { backgroundColor: theme.border }]} />}
+    </View>
+  );
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => pressed && { backgroundColor: theme.field }}>
+      {body}
+    </Pressable>
+  ) : (
+    body
+  );
+}
+
 export function SettingsScreen() {
   const theme = useTheme();
   const unit = useUnit();
@@ -28,130 +96,95 @@ export function SettingsScreen() {
   const history = useAppStore((x) => x.history);
   const { setSetting, resetSettings, clearHistory, clearLocalData } = useAppStore();
   const defaultSheet = findSheet(s.defaultSheetId, mySheets);
-
-  const Value = ({ children }: { children: string }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Text variant="body" color="muted">
-        {children}
-      </Text>
-      <ChevronRight color={theme.muted} />
-    </View>
-  );
   const open = (item: string) => () => router.push(`/settings/${item}` as never);
+  const contact = () => void Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => (Platform.OS === 'web' ? globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`) : Alert.alert('Kontakt', SITE.contactEmail)));
+  const pct = (v: number) => `${String(v).replace('.', ',')} %`;
 
   return (
-    <Screen header={<StackHeader title={t.settings.title} />}>
-      <View style={styles.quick}>
-        <Pressable onPress={() => router.push('/library')} accessibilityRole="button" style={({ pressed }) => [styles.quickTile, { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 }]}>
-          <LibraryIcon color={theme.ink} size={22} />
-          <Text variant="bodySemibold">{t.library.title}</Text>
-          <Label>{t.settings.libraryHint}</Label>
-        </Pressable>
-        <Pressable onPress={() => router.push('/history')} accessibilityRole="button" style={({ pressed }) => [styles.quickTile, { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 }]}>
-          <HistoryIcon color={theme.ink} size={22} />
-          <Text variant="bodySemibold">{t.history.title}</Text>
-          <Label>{t.common.entries(history.length)}</Label>
-        </Pressable>
-      </View>
+    <Screen
+      header={
+        <View style={styles.header}>
+          <IconButton accessibilityLabel="Zamknij ustawienia" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+            <CloseIcon color={theme.ink} />
+          </IconButton>
+          <Text variant="headerTitle" accessibilityRole="header" style={styles.headerTitle}>
+            {t.settings.title}
+          </Text>
+          <IconButton accessibilityLabel={`O ${SITE.name}`} onPress={() => router.push('/o-kalkulatorze')}>
+            <InfoIcon color={theme.ink} size={20} />
+          </IconButton>
+        </View>
+      }>
+      <Group>
+        <Item icon={(c) => <LibraryIcon color={c} size={ICON} />} title={t.library.title} hint={t.settings.libraryHint} onPress={() => router.push('/library')} />
+        <Item icon={(c) => <HistoryIcon color={c} size={ICON} />} title={t.history.title} value={t.common.entries(history.length)} onPress={() => router.push('/history')} last />
+      </Group>
+
+      <Group>
+        <Item icon={(c) => <BuildingIcon color={c} size={ICON} />} title="Dane firmy na wydrukach" hint={s.companyName ? s.companyName : 'nazwa i kontakt na karcie zlecenia, wycenie i specyfikacji'} onPress={open('company')} last />
+      </Group>
 
       <SectionLabel>{t.settings.calc}</SectionLabel>
-      <Card style={{ paddingVertical: 2, gap: 0 }}>
-        <Row title={t.settings.bleed} onPress={open('bleed')}>
-          <Value>{unit.fmtWithUnit(s.bleed)}</Value>
-        </Row>
-        <Row title={t.settings.margins} onPress={open('margins')}>
-          <Value>{`${unit.fmt(s.marginTop)} / ${unit.fmtWithUnit(s.marginSides)}`}</Value>
-        </Row>
-        <Row title={t.settings.defaultSheet} onPress={() => router.push({ pathname: '/library', params: { tab: 'sheets' } })}>
-          <Value>{defaultSheet ? defaultSheet.name : '—'}</Value>
-        </Row>
-        <Row title={t.settings.rounding} onPress={open('rounding')} last>
-          <Value>{s.rounding === 'up' ? t.settings.roundUp : t.settings.roundTen}</Value>
-        </Row>
-      </Card>
+      <Group>
+        <Item icon={(c) => <BleedIcon color={c} size={ICON} />} title={t.settings.bleed} value={unit.fmtWithUnit(s.bleed)} onPress={open('bleed')} />
+        <Item icon={(c) => <MarginIcon color={c} size={ICON} />} title={t.settings.margins} value={`${unit.fmt(s.marginTop)} / ${unit.fmtWithUnit(s.marginSides)}`} onPress={open('margins')} />
+        <Item icon={(c) => <SheetIcon color={c} size={ICON} />} title={t.settings.defaultSheet} value={defaultSheet ? defaultSheet.name : '—'} onPress={() => router.push({ pathname: '/library', params: { tab: 'sheets' } })} />
+        <Item icon={(c) => <RoundUpIcon color={c} size={ICON} />} title={t.settings.rounding} value={s.rounding === 'up' ? t.settings.roundUp : t.settings.roundTen} onPress={open('rounding')} last />
+      </Group>
 
       <SectionLabel>{t.settings.paper}</SectionLabel>
-      <Card style={{ paddingVertical: 2, gap: 0 }}>
-        <Row title={t.settings.grammage} onPress={open('grammage')}>
-          <Value>{`${s.grammage} g/m²`}</Value>
-        </Row>
-        <Row title={t.settings.waste} onPress={open('waste')}>
-          <Value>{s.wastePercent > 0 ? `${String(s.wastePercent).replace('.', ',')} %` : t.settings.off}</Value>
-        </Row>
-        <Row title={t.settings.price} onPress={open('price')} last>
-          <Value>{s.pricePerSheet > 0 ? `${s.pricePerSheet.toFixed(2).replace('.', ',')} ${t.settings.pln}` : t.settings.off}</Value>
-        </Row>
-      </Card>
-
-      <SectionLabel>Wycena i wydruki</SectionLabel>
-      <Card style={{ paddingVertical: 2, gap: 0 }}>
-        <Row title="Narzut i VAT" onPress={open('quote')}>
-          <Value>{`${String(s.marginPercent ?? 0).replace('.', ',')} % · VAT ${s.vatPercent ?? 23} %`}</Value>
-        </Row>
-        <Row title="Dane firmy na wydrukach" onPress={open('company')} last>
-          <Value>{s.companyName ? s.companyName : 'brak'}</Value>
-        </Row>
-      </Card>
-
-      <SectionLabel>{t.settings.history}</SectionLabel>
-      <Card style={{ paddingVertical: 2, gap: 0 }}>
-        <Row title={t.settings.autoSave} hint={t.settings.autoSaveHint}>
-          <Toggle value={s.autoSave} onChange={(v) => setSetting('autoSave', v)} accessibilityLabel={t.settings.autoSave} />
-        </Row>
-        <Row title={t.settings.exportCsv} onPress={() => void exportHistoryCsv(history)}>
-          <ChevronRight color={theme.muted} />
-        </Row>
-        <Row title={t.settings.clearHistory} hint={t.settings.clearHistoryHint} onPress={() => confirm(t.settings.clearHistoryConfirm, clearHistory)} last>
-          <ChevronRight color={theme.muted} />
-        </Row>
-      </Card>
+      <Group>
+        <Item icon={(c) => <ConverterIcon k="paper" color={c} size={ICON} />} title={t.settings.grammage} value={`${s.grammage} g/m²`} onPress={open('grammage')} />
+        <Item icon={(c) => <PercentIcon color={c} size={ICON} />} title={t.settings.waste} value={s.wastePercent > 0 ? pct(s.wastePercent) : t.settings.off} onPress={open('waste')} />
+        <Item icon={(c) => <BanknoteIcon color={c} size={ICON} />} title={t.settings.price} value={s.pricePerSheet > 0 ? `${s.pricePerSheet.toFixed(2).replace('.', ',')} ${t.settings.pln}` : t.settings.off} onPress={open('price')} />
+        <Item icon={(c) => <ReceiptIcon color={c} size={ICON} />} title="Narzut i VAT" value={`${pct(s.marginPercent ?? 0)} · VAT ${s.vatPercent ?? 23} %`} onPress={open('quote')} last />
+      </Group>
 
       <SectionLabel>{t.settings.display}</SectionLabel>
-      <Card style={{ paddingVertical: 2, gap: 0 }}>
-        <Row title={t.settings.theme} onPress={open('theme')}>
-          <Value>{s.theme === 'light' ? t.settings.themeLight : s.theme === 'dark' ? t.settings.themeDark : t.settings.themeSystem}</Value>
-        </Row>
-        <Row title={t.settings.unit} onPress={open('unit')} last>
-          <Value>{s.unit}</Value>
-        </Row>
-      </Card>
+      <Group>
+        <Item icon={(c) => <MoonIcon color={c} size={ICON} />} title={t.settings.theme} value={s.theme === 'light' ? t.settings.themeLight : s.theme === 'dark' ? t.settings.themeDark : t.settings.themeSystem} onPress={open('theme')} />
+        <Item icon={(c) => <RulerIcon color={c} size={ICON} />} title={t.settings.unit} value={s.unit} onPress={open('unit')} last />
+      </Group>
+
+      <SectionLabel>{t.settings.history}</SectionLabel>
+      <Group>
+        <Item icon={(c) => <HistoryIcon color={c} size={ICON} />} title={t.settings.autoSave} hint={t.settings.autoSaveHint} right={<Toggle value={s.autoSave} onChange={(v) => setSetting('autoSave', v)} accessibilityLabel={t.settings.autoSave} />} />
+        <Item icon={(c) => <DownloadIcon color={c} size={ICON} />} title={t.settings.exportCsv} onPress={() => void exportHistoryCsv(history)} />
+        <Item icon={(c) => <TrashIcon color={c} size={ICON} />} title={t.settings.clearHistory} hint={t.settings.clearHistoryHint} onPress={() => confirm(t.settings.clearHistoryConfirm, clearHistory)} last />
+      </Group>
 
       <SectionLabel>{t.settings.help}</SectionLabel>
-      <Card style={{ paddingVertical: 2, gap: 0 }}>
-        <Row title={t.settings.howWeCount} onPress={() => router.push('/help')}>
-          <ChevronRight color={theme.muted} />
-        </Row>
-        <Row title={t.settings.contact} hint={SITE.contactEmail} onPress={() => void Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => (Platform.OS === 'web' ? globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`) : Alert.alert('Kontakt', SITE.contactEmail)))}>
-          <ChevronRight color={theme.muted} />
-        </Row>
-        <Row title="Usuń dane z tego urządzenia" onPress={() => confirm('Usunąć historię, zapisane zlecenia, własne formaty i ustawienia kalkulatora?', clearLocalData)}>
-          <ChevronRight color={theme.muted} />
-        </Row>
-        <Row title={t.settings.resetSettings} onPress={() => confirm(t.settings.resetConfirm, resetSettings)} last>
-          <ChevronRight color={theme.muted} />
-        </Row>
-      </Card>
+      <Group>
+        <Item icon={(c) => <HelpIcon color={c} size={ICON} />} title={t.settings.howWeCount} onPress={() => router.push('/help')} />
+        <Item icon={(c) => <MailIcon color={c} size={ICON} />} title={t.settings.contact} hint={SITE.contactEmail} onPress={contact} />
+        <Item icon={(c) => <InfoIcon color={c} size={ICON} />} title={`O ${SITE.name}`} onPress={() => router.push('/o-kalkulatorze')} last />
+      </Group>
 
       <SectionLabel>{t.settings.legal}</SectionLabel>
-      <Card style={{ paddingVertical: 2, gap: 0 }}>
-        <Row title={t.footer.terms} onPress={() => router.push('/regulamin')}>
-          <ChevronRight color={theme.muted} />
-        </Row>
-        <Row title={t.settings.privacyPolicy} onPress={() => router.push('/polityka-prywatnosci')}>
-          <ChevronRight color={theme.muted} />
-        </Row>
-        <Row title={t.footer.licenses} onPress={() => router.push('/licencje')} last>
-          <ChevronRight color={theme.muted} />
-        </Row>
-      </Card>
+      <Group>
+        <Item icon={(c) => <DocumentIcon color={c} size={ICON} />} title={t.footer.terms} onPress={() => router.push('/regulamin')} />
+        <Item icon={(c) => <ShieldIcon color={c} size={ICON} />} title={t.settings.privacyPolicy} onPress={() => router.push('/polityka-prywatnosci')} />
+        <Item icon={(c) => <DocumentIcon color={c} size={ICON} />} title={t.footer.licenses} onPress={() => router.push('/licencje')} last />
+      </Group>
 
-      <Label style={{ textAlign: 'center', marginTop: spacing.sm }}>{`${t.settings.version} ${SITE.version}`}</Label>
-      <PillButton title={t.settings.done} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <Group>
+        <Item icon={(c) => <RefreshIcon color={c} size={ICON} />} title={t.settings.resetSettings} onPress={() => confirm(t.settings.resetConfirm, resetSettings)} />
+        <Item danger icon={(c) => <TrashIcon color={c} size={ICON} />} title="Usuń dane z tego urządzenia" hint="historia, zlecenia, własne formaty i ustawienia" onPress={() => confirm('Usunąć historię, zapisane zlecenia, własne formaty i ustawienia kalkulatora?', clearLocalData)} last />
+      </Group>
+
+      <Label style={{ textAlign: 'center', marginTop: spacing.sm }}>{`${SITE.name} · ${t.settings.version} ${SITE.version}`}</Label>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  quick: { flexDirection: 'row', gap: spacing.md },
-  quickTile: { flex: 1, borderRadius: 16, padding: spacing.lg, gap: spacing.xs, minHeight: 104 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: layout.control, marginBottom: spacing.sm },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 18, lineHeight: 24 },
+  group: { borderRadius: 26, borderWidth: 1, overflow: 'hidden' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingVertical: 10, paddingLeft: 18, paddingRight: 16 },
+  icon: { width: 24, alignItems: 'center' },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: 16, lineHeight: 21 },
+  value: { flexShrink: 1, maxWidth: '45%', textAlign: 'right' },
+  sep: { position: 'absolute', left: 56, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
 });

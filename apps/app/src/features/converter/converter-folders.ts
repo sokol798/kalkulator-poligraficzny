@@ -1,4 +1,4 @@
-/** Foldery przelicznika – wspólne dla ekranu przelicznika i wyboru „+” na ekranie powitalnym. */
+/** Foldery przelicznika – wspólne dla ekranu przelicznika i wyszukiwarki na ekranie głównym. */
 import type { ConverterKey } from '@/features/converter/converter-icons';
 
 export const CONVERTER_FOLDERS: { key: ConverterKey; label: string; sub: string; hint: string }[] = [

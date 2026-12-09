@@ -1,4 +1,4 @@
-/** „O DrukStudio” – krótki opis serwisu i jego narzędzi (pozycja „Opis” w menu „⋯” ekranu powitalnego). */
+/** „O DrukStudio” – krótki opis serwisu i jego narzędzi (pigułka „DrukStudio” na ekranie głównym i „i” w ustawieniach). */
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 

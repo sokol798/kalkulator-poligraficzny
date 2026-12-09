@@ -185,3 +185,76 @@ export const MailIcon = ({ size = 18, color }: P) => (
     <Path d="M2.5 5l6.5 5 6.5-5" fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
   </Svg>
 );
+
+/* Ikony nawigacji i ustawień (styl liniowy, jak reszta). */
+const line = (color: string) => ({ fill: 'none', stroke: color, strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }) as const;
+export const MenuLinesIcon = ({ size = 20, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M3 6.3h12M3 11.7h7.5" {...line(color)} strokeWidth={1.7} />
+  </Svg>
+);
+export const ComposeIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M8.3 3.2H5.2a2 2 0 0 0-2 2v7.6a2 2 0 0 0 2 2h7.6a2 2 0 0 0 2-2V9.7" {...line(color)} />
+    <Path d="M13.4 2.7a1.5 1.5 0 0 1 2.1 2.1L9.8 10.5l-2.8.7.7-2.8z" {...line(color)} />
+  </Svg>
+);
+export const ArrowUpIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M9 14.5V3.8M4.6 8.2L9 3.8l4.4 4.4" {...line(color)} strokeWidth={1.8} />
+  </Svg>
+);
+export const SunIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Circle cx={9} cy={9} r={3.2} {...line(color)} />
+    <Path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9l1.1 1.1M13 13l1.1 1.1M3.9 14.1L5 13M13 5l1.1-1.1" {...line(color)} />
+  </Svg>
+);
+export const ShieldIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M9 2.2l5.5 2v4.4c0 3.3-2.3 5.8-5.5 7.2-3.2-1.4-5.5-3.9-5.5-7.2V4.2z" {...line(color)} />
+    <Path d="M6.7 9l1.6 1.6 3-3.1" {...line(color)} />
+  </Svg>
+);
+export const BuildingIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M3.5 15.5V3.8a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v11.7M10.5 7.5h3a1 1 0 0 1 1 1v7M2.5 15.5h13M6 6h2M6 9h2M6 12h2M12.5 10.5h.01M12.5 13h.01" {...line(color)} />
+  </Svg>
+);
+export const BleedIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Rect x={2.5} y={2.5} width={13} height={13} rx={1.5} {...line(color)} strokeDasharray="2 2" />
+    <Rect x={5.5} y={5.5} width={7} height={7} rx={1} {...line(color)} />
+  </Svg>
+);
+export const MarginIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Rect x={2.5} y={2.5} width={13} height={13} rx={1.5} {...line(color)} />
+    <Path d="M2.5 6h13M6 6v9.5M12 6v9.5" {...line(color)} />
+  </Svg>
+);
+export const RoundUpIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M9 12.5V3.5M5.5 7L9 3.5 12.5 7M4 15h10" {...line(color)} />
+  </Svg>
+);
+export const PercentIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M14 4L4 14" {...line(color)} />
+    <Circle cx={5.2} cy={5.2} r={1.8} {...line(color)} />
+    <Circle cx={12.8} cy={12.8} r={1.8} {...line(color)} />
+  </Svg>
+);
+export const BanknoteIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Rect x={1.8} y={4.5} width={14.4} height={9} rx={1.5} {...line(color)} />
+    <Circle cx={9} cy={9} r={2} {...line(color)} />
+    <Path d="M4.5 9h.01M13.5 9h.01" {...line(color)} />
+  </Svg>
+);
+export const ReceiptIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M4 2.5h10v13l-2-1.2-1.6 1.2L9 14.3l-1.4 1.2L6 14.3l-2 1.2z" {...line(color)} />
+    <Path d="M6.5 6h5M6.5 9h5M6.5 12h2.5" {...line(color)} />
+  </Svg>
+);

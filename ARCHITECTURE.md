@@ -100,11 +100,11 @@ Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
-Nawigacja: strzałka przy tytule otwiera menu narzędzi – 6 kwadratowych kafelków: 5 narzędzi i „Ekran główny” (2 kolumny na telefonie, 3 od 480 px szerokości) (`features/calculator/functions-menu.tsx`), przycisk „⋯” w nagłówku – historię, bibliotekę, ustawienia, pomoc i kontakt (`features/tools/tool-header.tsx`).
+Nawigacja w stylu aplikacji czatu: przycisk z dwiema kreskami w lewym górnym rogu otwiera menu boczne (`features/shell/app-drawer.tsx`, stan w `features/shell/shell-store.ts`) – ekran główny, 5 narzędzi, biblioteka, historia, ostatnie obliczenia, na dole „Nowe obliczenie” i ustawienia. Nagłówek narzędzia: menu · nazwa · „⋯” (funkcje narzędzia, historia, biblioteka, ustawienia, pomoc, kontakt) (`features/tools/tool-header.tsx`, `components/app-header.tsx`). Ustawienia: zaokrąglone grupy z ikonami, „✕” i „i” w nagłówku.
 
 | Trasa | Ekran | Zawartość |
 |---|---|---|
-| `/` | Ekran powitalny | „Co dziś liczymy?”, lista 5 narzędzi; „+” = 5 narzędzi (Przelicznik rozwija listę przeliczników); „⋯” = O kalkulatorze, Regulamin, Kontakt, przełącznik trybu ciemnego. Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
+| `/` | Ekran główny | U góry menu boczne, pigułka „DrukStudio” (opis) i przełącznik trybu ciemnego; na środku „Co dziś liczymy?”; na dole 5 narzędzi i pole „Szukaj” (narzędzia, przeliczniki, baza drukarni – `/drukarnie?q=`). Starsze linki `/?w=…` przekierowuje do kalkulatora. `features/welcome/welcome-screen.tsx`. |
 | `/o-kalkulatorze` | O kalkulatorze | Opis serwisu i narzędzi, wersja, kontakt. `features/about/about-screen.tsx`. |
 | `/poligraficzny` | Kalkulator poligraficzny | Format (chipy + „Więcej” → foldery produktów), kafelki Nakład / Arkusz / Cena za arkusz / Naddatek, papier, spady, marginesy; wynik po „Oblicz”: arkusze, użytki, waga, koszt, koszt na sztukę, podpowiedź „Mniej papieru”, wycena (netto/brutto, za sztukę), tabela „Porównaj nakłady”; karta zlecenia, zapis, „Zresetuj”. Enter = „Oblicz” na komputerze. Link do obliczenia (`/poligraficzny?w=&h=&q=&s=…`, `lib/calc-link.ts`). |
 | `/edit-quote` | Wycena zlecenia | Papier i druk za arkusz, przygotowanie, obróbka, narzut %, VAT 23/8/5/0 – na żywo netto, VAT, brutto i cena za sztukę. Logika: `packages/core/src/production.ts` (`calculateQuote`, `guillotineCuts`). |

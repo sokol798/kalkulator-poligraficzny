@@ -67,7 +67,9 @@ export function StackHeader({ title, right, onBack, backLabel }: { title: string
       <IconButton accessibilityLabel={backLabel ?? t.common.back} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}>
         <BackIcon color={theme.ink} />
       </IconButton>
-      <Text variant="headerTitle">{title}</Text>
+      <Text variant="headerTitle" accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>
+        {title}
+      </Text>
       {right ?? <View style={{ width: layout.control }} />}
     </View>
   );
@@ -158,7 +160,8 @@ export function IconButton({ children, onPress, accessibilityLabel, dark, border
       hitSlop={6}
       style={({ pressed }) => [
         styles.iconBtn,
-        { width: size, height: size, backgroundColor: dark ? theme.ink : theme.surface, borderColor: theme.border, borderWidth: bordered ? 1 : 0, opacity: pressed ? 0.75 : 1 },
+        { width: size, height: size, backgroundColor: dark ? theme.ink : theme.surface, borderColor: dark ? theme.ink : theme.border, borderWidth: bordered === false ? 0 : 1, opacity: pressed ? 0.75 : 1 },
+        !dark && bordered !== false && styles.iconBtnShadow,
         style,
       ]}>
       {children}
@@ -315,13 +318,15 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: layout.pagePadding },
   content: { width: '100%', maxWidth: layout.maxContentWidth, gap: spacing.md },
   main: { gap: spacing.md },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.control, marginBottom: spacing.xs },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: layout.control, marginBottom: spacing.xs },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 22 },
   card: { borderRadius: radius.lg, paddingHorizontal: layout.pagePadding, paddingVertical: 14, gap: spacing.md },
   section: { marginTop: spacing.sm, marginBottom: -spacing.xs, marginHorizontal: spacing.xs },
   chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
   chipSmall: { paddingHorizontal: 12, minHeight: layout.controlSm },
   pill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.pill, minHeight: 50, paddingHorizontal: 18 },
   iconBtn: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  iconBtnShadow: { boxShadow: '0 1px 3px rgba(17,17,17,0.06)' },
   seg: { flexDirection: 'row', borderRadius: radius.pill, padding: 3, gap: 2 },
   segItem: { flex: 1, minHeight: 34, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: 12, minHeight: 52 },

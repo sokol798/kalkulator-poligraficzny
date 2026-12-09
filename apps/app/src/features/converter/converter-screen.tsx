@@ -65,7 +65,7 @@ export function ConverterScreen() {
     );
   }
 
-  // Wejście prosto z ekranu powitalnego („+”): „Wszystkie przeliczniki” pokazuje foldery, a nie wraca na powitanie.
+  // Wejście prosto z ekranu głównego (wyszukiwarka): „Wszystkie przeliczniki” pokazuje foldery, a nie wraca na powitanie.
   const back = () => (params.from !== 'home' && router.canGoBack() ? router.back() : router.replace('/przelicznik'));
   return (
     <Screen footer header={<ToolHeader active="convert" />}>

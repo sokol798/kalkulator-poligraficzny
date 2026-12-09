@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
+import { AppDrawer } from '@/features/shell/app-drawer';
 import { useAppFonts } from '@/hooks/use-app-fonts';
 import { cleanupLegacyServiceWorker } from '@/lib/cleanup-legacy-sw';
 import { registerOffline } from '@/lib/offline';
@@ -37,6 +38,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: colors.bg, card: colors.surface, border: colors.border, text: colors.ink, primary: colors.ink } }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" options={{ animation: 'none' }} />
         <Stack.Screen name="poligraficzny" options={{ animation: 'none' }} />
@@ -63,6 +65,8 @@ export default function RootLayout() {
         <Stack.Screen name="polityka-prywatnosci" />
         <Stack.Screen name="licencje" />
       </Stack>
+      <AppDrawer />
+      </View>
     </ThemeProvider>
   );
 }
