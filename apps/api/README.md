@@ -14,7 +14,24 @@ Strona DrukStudio dalej leży na GitHub Pages. Ten serwer uruchamiasz na swoim V
 - własnej domeny (subdomenę `api` dodasz w kroku 1),
 - wolnych portów 80 i 443 na serwerze. Jeśli działa już tam inna strona (nginx, Apache), zobacz [Serwer z działającą już stroną](#serwer-z-działającą-już-stroną).
 
-## Uruchomienie krok po kroku
+## Najszybciej: jedno polecenie
+
+1. **Subdomena.** W panelu OVH: **Domeny → twoja domena → Strefa DNS → Dodaj wpis → A**. Subdomena: `api`, cel: adres IP Twojego VPS (IPv4). Wpisu AAAA nie dodawaj.
+2. **Instalator.** Zaloguj się na VPS przez SSH i wklej jedno polecenie – na końcu wpisz swoją subdomenę zamiast `api.twojadomena.pl`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/install.sh | sudo bash -s -- api.twojadomena.pl
+```
+
+Instalator ([install.sh](./install.sh)) sam instaluje Dockera i Gita, pobiera pliki do `/opt/drukstudio`, zapisuje ustawienia, uruchamia serwer z certyfikatem HTTPS i sprawdza, czy odpowiada. Jeśli czegoś brakuje (np. wpis DNS jeszcze nie działa albo porty 80/443 zajmuje inna strona), zatrzymuje się i pisze, co poprawić – wtedy po poprawce wklej to samo polecenie jeszcze raz. Niczego nie psuje: ponowne uruchomienie tylko aktualizuje serwer, konta i dane zostają.
+
+3. **Adres.** Na końcu instalator wypisze `GOTOWE` i adres serwera, np. `https://api.twojadomena.pl`. Ten adres wpisuje się w ustawieniach strony ([krok 6 poniżej](#6-włączenie-kont-na-stronie)) – wtedy pojawia się na niej przycisk **Zaloguj się**.
+
+Jeśli pojawi się `curl: command not found`, wykonaj najpierw `sudo apt-get install -y curl`.
+
+## Uruchomienie ręcznie, krok po kroku
+
+To samo, co robi instalator – dla tych, którzy wolą wykonać kroki samodzielnie.
 
 ### 1. Subdomena
 
@@ -114,7 +131,7 @@ Po wysłaniu zmiany na `main` strona zbuduje się z kontami: na ekranie główny
 
 ## Codzienna obsługa
 
-Polecenia uruchamiaj na serwerze, w katalogu `kalkulator-poligraficzny/apps/api`.
+Polecenia uruchamiaj na serwerze, w katalogu z plikami serwera: po instalatorze jest to `/opt/drukstudio/apps/api` (`cd /opt/drukstudio/apps/api`), po instalacji ręcznej – `kalkulator-poligraficzny/apps/api`.
 
 | Co | Polecenie |
 | --- | --- |
@@ -149,6 +166,8 @@ Codzienna kopia o 3:30 – dopisz w `sudo crontab -e` (popraw ścieżkę do kata
 Jeśli przenosisz kopie poza serwer, też usuwaj je po 30 dniach.
 
 ### Aktualizacja serwera
+
+Po instalatorze wystarczy wkleić to samo polecenie co przy instalacji. Ręcznie:
 
 ```bash
 git pull

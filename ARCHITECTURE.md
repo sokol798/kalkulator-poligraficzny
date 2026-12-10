@@ -32,6 +32,7 @@ print-calc/
 ├── apps/api/                    # @printcalc/api – serwer kont (opcjonalny; README.md = instrukcja uruchomienia na VPS)
 │   ├── src/                     # app.ts (trasy), db.ts (SQLite), passwords.ts, rate-limit.ts, mail.ts, config.ts, server.ts, cli.ts
 │   ├── test/                    # testy API (node:test)
+│   ├── install.sh               # instalator na VPS jednym poleceniem (Docker, pliki, .env, start, kontrola HTTPS)
 │   └── Dockerfile, docker-compose.yml, Caddyfile, .env.example
 └── apps/app/                    # @printcalc/app – Expo (iOS / Android / web)
     ├── app.json, eas.json
