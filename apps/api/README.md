@@ -215,7 +215,7 @@ Adresy IP służą wyłącznie do ograniczania liczby prób (w pamięci, do godz
 ## Zabezpieczenia w skrócie
 
 - Hasła: scrypt z solą; hasło ma co najmniej 8 znaków, najczęstsze hasła są odrzucane.
-- Logowanie: najwyżej 10 prób na konto z jednego adresu IP na 15 minut i 50 prób na konto na godzinę łącznie; rejestracja – 10 kont na godzinę z jednego adresu.
+- Logowanie: najwyżej 10 prób na konto z jednego adresu IP na 15 minut i 50 prób na konto na godzinę łącznie; rejestracja – 10 kont na godzinę z jednego adresu; pytanie „czy konto z tym e-mailem istnieje” (pierwszy krok okna logowania) – 30 na 15 minut z jednego adresu.
 - Zmiana hasła wylogowuje pozostałe urządzenia; ustawienie hasła z linku – wszystkie. Linki działają 60 minut i tylko raz.
 - Z kont mogą korzystać tylko strony z `ALLOWED_ORIGINS`; serwer nie używa cookies.
 - Kontener działa bez uprawnień administratora, a serwer kont nie jest wystawiony do internetu bezpośrednio – tylko przez HTTPS.
@@ -249,6 +249,7 @@ Wszystkie żądania i odpowiedzi to JSON. Po zalogowaniu klient wysyła nagłów
 | Metoda i ścieżka | Opis |
 | --- | --- |
 | `GET /v1/health` | stan serwera, czy rejestracja i wysyłka e-maili są włączone |
+| `POST /v1/auth/lookup` | `{ email }` → `{ exists }` – pierwszy krok okna logowania: czy pokazać hasło, czy formularz nowego konta |
 | `POST /v1/auth/register` | `{ email, password, name? }` → `{ token, user }` |
 | `POST /v1/auth/login` | `{ email, password }` → `{ token, user }` |
 | `POST /v1/auth/logout`, `POST /v1/auth/logout-all` | koniec sesji (tej / wszystkich) |

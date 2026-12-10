@@ -374,7 +374,7 @@ if (apiUrl) {
 } else {
   check(cspMeta.includes("connect-src 'self';"), 'zabezpieczenie strony (CSP) nie dopuszcza żadnych zewnętrznych połączeń');
   await page.goto(url, { waitUntil: 'networkidle' });
-  check((await page.getByRole('button', { name: 'Zaloguj się' }).count()) === 0, 'konta wyłączone: brak przycisku logowania');
+  check((await page.getByRole('button', { name: /Zaloguj się|Zarejestruj się/ }).count()) === 0, 'konta wyłączone: brak przycisków logowania');
   await page.goto(`${url}logowanie`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(400);
   check(/Konta nie są jeszcze dostępne/.test(await page.innerText('body')), 'konta wyłączone: adres logowania pokazuje informację');

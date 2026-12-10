@@ -1,5 +1,5 @@
 /**
- * Ekran główny w stylu czatu: u góry menu (szuflada) i przełącznik motywu; na środku pytanie
+ * Ekran główny w stylu czatu: u góry menu (szuflada), logowanie albo awatar konta i przełącznik motywu; na środku pytanie
  * „Co dziś liczymy?”; na dole lista narzędzi.
  */
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,15 +8,16 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuButton } from '@/components/app-header';
-import { MoonIcon, SunIcon, UserIcon } from '@/components/icons';
-import { Footer, IconButton, Text } from '@/components/ui';
+import { MoonIcon, SunIcon } from '@/components/icons';
+import { Footer, IconButton, PillButton, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED } from '@/config/site';
 import { Avatar } from '@/features/account/account-ui';
-import { useSignedInUser } from '@/features/account/auth-store';
+import { openAuthDialog } from '@/features/account/auth-dialog';
+import { useAuthReady, useSignedInUser } from '@/features/account/auth-store';
 import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
 import { parseCalcLink } from '@/lib/calc-link';
 import { CALC_ROUTE } from '@/lib/nav';
-import { useWide } from '@/hooks/use-wide';
+import { useWide, useWindowWidth } from '@/hooks/use-wide';
 import { useAppStore } from '@/store/app-store';
 import { layout, spacing } from '@/theme/tokens';
 import { useAppColorScheme, useTheme } from '@/theme/use-theme';
@@ -45,6 +46,10 @@ export function WelcomeScreen() {
   const params = useLocalSearchParams();
   const wide = useWide();
   const account = useSignedInUser();
+  // Do chwili odczytania stanu konta nie pokazujemy ani przycisków logowania, ani awatara (tak jak w gotowym HTML strony).
+  const accountKnown = useAuthReady();
+  // Drugi przycisk mieści się obok pierwszego dopiero na szerszym ekranie.
+  const roomy = useWindowWidth() >= 480;
 
   // Starsze linki do obliczeń (…/?w=90&h=50…) prowadziły na adres główny – przekazujemy je do kalkulatora.
   useEffect(() => {
@@ -65,10 +70,17 @@ export function WelcomeScreen() {
             <View style={styles.top}>
               <MenuButton />
               <View style={{ flex: 1 }} />
-              {ACCOUNTS_ENABLED ? (
-                <IconButton accessibilityLabel={account ? `Konto: ${account.name || account.email}` : 'Zaloguj się'} onPress={() => router.push(account ? '/profil' : '/logowanie')} bordered={account ? false : undefined} style={account ? { backgroundColor: 'transparent' } : undefined}>
-                  {account ? <Avatar user={account} size={layout.control} /> : <UserIcon color={theme.ink} size={20} />}
-                </IconButton>
+              {ACCOUNTS_ENABLED && accountKnown ? (
+                account ? (
+                  <IconButton accessibilityLabel={`Konto: ${account.name || account.email}`} onPress={() => router.push('/profil')} bordered={false} style={{ backgroundColor: 'transparent' }}>
+                    <Avatar user={account} size={layout.control} />
+                  </IconButton>
+                ) : (
+                  <>
+                    <PillButton title="Zaloguj się" onPress={openAuthDialog} style={styles.topPill} />
+                    {roomy ? <PillButton kind="secondary" title="Zarejestruj się" onPress={openAuthDialog} style={styles.topPill} /> : null}
+                  </>
+                )
               ) : null}
               <IconButton accessibilityLabel={`Tryb ciemny: ${dark ? 'włączony' : 'wyłączony'}`} onPress={() => setSetting('theme', dark ? 'light' : 'dark')}>
                 {dark ? <SunIcon color={theme.ink} size={20} /> : <MoonIcon color={theme.ink} size={19} />}
@@ -130,6 +142,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: layout.pagePadding },
   col: { flex: 1, width: '100%', maxWidth: layout.maxContentWidth, gap: spacing.md },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  topPill: { minHeight: layout.control, paddingHorizontal: 16 },
   main: { flex: 1, gap: spacing.md },
   hero: { flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl },
   h1: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6, textAlign: 'center' },

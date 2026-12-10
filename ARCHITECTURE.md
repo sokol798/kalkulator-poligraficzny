@@ -101,7 +101,7 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.24)
+## 6. Ekrany i narzędzia (wersja 1.25)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
@@ -124,8 +124,9 @@ Komputer (`hooks/use-wide.ts`): od 1100 px szerokości okna menu boczne jest sta
 | `/card` | Karta zlecenia | Dokument: nazwa i data, cztery najważniejsze liczby, rozkład użytków, sekcje Produkt / Arkusz i układ / Arkusze i papier / Koszt lub Wycena (`cardSections` w `lib/export.ts` – te same w PDF i tekście), dane firmy (z ustawień), PDF, udostępnianie, kopiowanie linku. |
 | `/library`, `/history` | Biblioteka, Historia | Formaty (foldery jak w kalkulatorze) i arkusze – te same kafelki z rysunkiem arkusza, grupy serii i filtry co przy wyborze arkusza; dotknięcie ustawia arkusz domyślny, własny arkusz otwiera edycję (z usuwaniem). Historia: zapisane obliczenia. |
 | `/settings`, `/settings/[item]` | Ustawienia | Kafelki Biblioteka/Historia, wartości domyślne, motyw (domyślnie czarny), jednostki, dane, dokumenty. |
-| `/logowanie`, `/rejestracja`, `/reset-hasla`, `/nowe-haslo` | Konto: logowanie, nowe konto, hasło | E-mail + hasło (min. 8 znaków), zgoda na regulamin przy rejestracji, „Nie pamiętasz hasła?” (link e-mailem, gdy serwer ma SMTP; inaczej link od administratora). `/nowe-haslo#kod=…` – kod jest od razu usuwany z adresu. `features/account/auth-screens.tsx`. Gdy konta są wyłączone, ekrany pokazują „Konta nie są jeszcze dostępne”. |
-| `/profil` | Profil | Nazwa i e-mail, stan synchronizacji (ile obliczeń, formatów i arkuszy jest na koncie, „Synchronizuj teraz”), zmiana nazwy i hasła, wylogowanie (także na wszystkich urządzeniach), usunięcie konta (z hasłem). `features/account/profile-screen.tsx`. Wejście: przycisk na ekranie głównym, wiersz w menu bocznym, „Konto” w Ustawieniach. |
+| okno nad stroną; `/logowanie`, `/rejestracja` | Konto: „Zaloguj się lub zarejestruj” | Jeden formularz (`features/account/auth-flow.tsx`): najpierw sam e-mail, potem – gdy konto istnieje – hasło, a gdy nie – nowe konto (hasło min. 8 znaków, opcjonalna nazwa, zgoda na regulamin; dokumenty otwierają się w nowej karcie). Zwykle jest oknem nad bieżącą stroną (`auth-dialog.tsx`, na `components/layer`): otwierają je przyciski „Zaloguj się” / „Zarejestruj się” u góry ekranu głównego, karta w menu bocznym i „Konto” w Ustawieniach; po zalogowaniu zostajemy na tej samej stronie, po rejestracji otwiera się profil. Te same kroki są na stronach `/logowanie` i `/rejestracja` (adres wpisany ręcznie, powrót z profilu, wygasła sesja). Gdy konta są wyłączone, strony pokazują „Konta nie są jeszcze dostępne”, a przycisków i okna nie ma. |
+| `/reset-hasla`, `/nowe-haslo` | Konto: nowe hasło | „Nie pamiętasz hasła?” (link e-mailem, gdy serwer ma SMTP; inaczej link od administratora). `/nowe-haslo#kod=…` – kod jest od razu usuwany z adresu. `features/account/auth-screens.tsx`. |
+| `/profil` | Profil | Nazwa i e-mail, stan synchronizacji (ile obliczeń, formatów i arkuszy jest na koncie, „Synchronizuj teraz”), zmiana nazwy i hasła, wylogowanie (także na wszystkich urządzeniach), usunięcie konta (z hasłem). `features/account/profile-screen.tsx`. Wejście po zalogowaniu: awatar na ekranie głównym, wiersz w menu bocznym, „Konto” w Ustawieniach. |
 | `/regulamin`, `/polityka-prywatnosci`, `/polityka-cookies`, `/licencje`, `/help` | Dokumenty i pomoc | Treść w `features/legal/legal-texts.ts` – dwa warianty (z kontami i bez), wybierane przez `ACCOUNTS_ENABLED`. |
 | `/kalkulator-uzytkow`, `/kalkulator-arkuszy`, `/kalkulator-papieru`, `/kalkulator-grzbietu`, `/kalkulator-dpi`, `/specyfikacja-do-druku`, `/baza-drukarni` | Poradniki (SEO) | Jak liczyć, przykład policzony na żywo silnikiem `@printcalc/core`, pytania i odpowiedzi, przycisk do narzędzia. Treść: `features/guides/guides.json` (z niej również tytuły, opisy, mapa strony i dane FAQPage w `scripts/postbuild-web.mjs`); ekran: `features/guides/guide-screen.tsx`. |
 
@@ -182,7 +183,8 @@ Konto jest dodatkiem: wszystkie narzędzia działają bez niego, a dane zawsze s
 - Hasła: scrypt (N = 2¹⁵, r = 8, p = 3) z solą, zapis `scrypt$N$r$p$sól$skrót`.
 - Sesje: losowy klucz `ds_…` w nagłówku `Authorization: Bearer`, w bazie tylko SHA-256; ważność 60 dni od ostatniego użycia, najwyżej 20 na konto. Bez cookies – strona i serwer są w różnych domenach, a CORS wpuszcza tylko adresy z `ALLOWED_ORIGINS`.
 - Zmiana hasła kończy pozostałe sesje, ustawienie hasła z linku – wszystkie. Link `…/nowe-haslo#kod=…` działa 60 minut i raz (w bazie tylko skrót kodu).
-- Ograniczanie liczby prób (w pamięci): logowanie, rejestracja, przypomnienie hasła, zapis danych. Dziennik bez adresów e-mail i IP.
+- Ograniczanie liczby prób (w pamięci): logowanie, rejestracja, pytanie „czy konto istnieje”, przypomnienie hasła, zapis danych. Dziennik bez adresów e-mail i IP.
+- `POST /v1/auth/lookup { email }` → `{ exists }` – pierwszy krok okna logowania. To, czy konto istnieje, zdradza już rejestracja („adres zajęty”), więc osobne pytanie nie ujawnia nic nowego; ma własny limit (30 na 15 minut z jednego adresu IP). Adres bez konta nie jest nigdzie zapisywany.
 - Zapis danych z kontrolą wersji: `GET /v1/sync?since=rev` i `PUT /v1/sync { baseRev, data }`; gdy ktoś zapisał wcześniej, serwer odpowiada `409` z aktualnym dokumentem.
 - Lista tras i obsługa serwera: `apps/api/README.md`.
 
@@ -203,7 +205,10 @@ Konto jest dodatkiem: wszystkie narzędzia działają bez niego, a dane zawsze s
 
 - `auth-store.ts` – zustand + persist `printcalc-auth`: klucz sesji, dane konta, numer wersji dokumentu, czasy zmian (`stamps`), lista usunięć, znacznik „są niewysłane zmiany”.
 - `sync.ts` – subskrybuje magazyn aplikacji i notuje czasy zmian (zawsze późniejsze od poprzednich, więc źle ustawiony zegar nie psuje kolejności); usunięcia zapisuje tylko przy zalogowanym koncie. Synchronizacja: po starcie, po zalogowaniu, 2 s po zmianie, po powrocie do karty lub sieci, co 5 minut i ręcznie. Przebieg: pobierz → połącz → zastosuj lokalnie → wyślij; przy `409` połącz jeszcze raz (do 5 prób). `401` = sesja wygasła: wylogowanie z komunikatem, dane na urządzeniu zostają.
-- `account-actions.ts` – rejestracja, logowanie, wylogowanie, profil, hasło, usunięcie konta. „Usuń dane z tego urządzenia” przy zalogowanym koncie najpierw wylogowuje – inaczej usunięcie przeszłoby na konto.
+- `auth-flow.tsx` – formularz „Zaloguj się lub zarejestruj”: kroki e-mail → hasło albo nowe konto. Gdy serwer nie zna jeszcze `/v1/auth/lookup` (starsza wersja na VPS), pyta o hasło i zostawia link do utworzenia konta; gdy ktoś zajmie adres w trakcie rejestracji – przechodzi do hasła.
+- `auth-dialog.tsx` – to samo jako okno nad stroną: `openAuthDialog()`, zamknięcie przez ✕, Escape, kliknięcie obok i zmianę ekranu; fokus zostaje w oknie i wraca na przycisk, który je otworzył. Kursor od razu w polu e-mail tylko na urządzeniach z klawiaturą.
+- Przyciski logowania i awatar pojawiają się dopiero po odczytaniu stanu konta z pamięci (`useAuthReady`), więc gotowy HTML ich nie zawiera i zalogowana osoba nie widzi przez chwilę „Zaloguj się”.
+- `account-actions.ts` – sprawdzenie adresu, rejestracja, logowanie, wylogowanie, profil, hasło, usunięcie konta. „Usuń dane z tego urządzenia” przy zalogowanym koncie najpierw wylogowuje – inaczej usunięcie przeszłoby na konto.
 - `api.ts` – `fetch` z limitem czasu i polskimi komunikatami błędów (`ApiError`).
 
-**Testy.** `apps/api/test` (konto, hasła, reset, synchronizacja, CORS, limity), `apps/app/tests/sync-doc.test.mjs` (łączenie danych) oraz scenariusz w przeglądarce `scripts/smoke-accounts.mjs`: test dymny uruchamia prawdziwy serwer kont na czas testu i przechodzi cały cykl na trzech „urządzeniach” (rejestracja, synchronizacja w obie strony, zmiana i reset hasła, wygasła sesja, usunięcie konta). Uruchamia się, gdy ustawiono `EXPO_PUBLIC_API_URL`; bez niej test sprawdza, że kont nie widać.
+**Testy.** `apps/api/test` (konto, hasła, reset, synchronizacja, CORS, limity), `apps/app/tests/sync-doc.test.mjs` (łączenie danych) oraz scenariusz w przeglądarce `scripts/smoke-accounts.mjs`: test dymny uruchamia prawdziwy serwer kont na czas testu i przechodzi cały cykl na trzech „urządzeniach” (okno logowania z ekranu głównego, menu i ustawień, rejestracja, synchronizacja w obie strony, zmiana i reset hasła, wygasła sesja, usunięcie konta). Uruchamia się, gdy ustawiono `EXPO_PUBLIC_API_URL`; bez niej test sprawdza, że kont nie widać.

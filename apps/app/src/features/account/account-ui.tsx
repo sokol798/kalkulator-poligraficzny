@@ -63,6 +63,26 @@ export function EmailField({ value, onChangeText, onSubmit, autoFocus }: { value
   );
 }
 
+/**
+ * Adres podany w pierwszym kroku logowania: tylko do odczytu, z przyciskiem „Zmień”. Zostaje polem formularza,
+ * żeby menedżer haseł zapisał go razem z hasłem.
+ */
+export function LockedEmail({ value, onChange }: { value: string; onChange: () => void }) {
+  const theme = useTheme();
+  return (
+    <Field label="E-mail">
+      <View>
+        <TextField value={value} readOnly accessibilityLabel="E-mail" autoComplete="username" textContentType="username" autoCapitalize="none" style={[styles.passwordInput, { color: theme.muted }]} />
+        <Pressable onPress={onChange} accessibilityRole="button" accessibilityLabel="Zmień adres e-mail" hitSlop={6} style={styles.reveal}>
+          <Text variant="label" style={{ textDecorationLine: 'underline' }}>
+            Zmień
+          </Text>
+        </Pressable>
+      </View>
+    </Field>
+  );
+}
+
 export function PasswordField({
   label = 'Hasło',
   value,
@@ -70,6 +90,7 @@ export function PasswordField({
   onSubmit,
   isNew,
   hint,
+  autoFocus,
 }: {
   label?: string;
   value: string;
@@ -78,6 +99,7 @@ export function PasswordField({
   /** true = ustawianie hasła (menedżer haseł zaproponuje nowe), false = wpisywanie obecnego. */
   isNew?: boolean;
   hint?: string;
+  autoFocus?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
   const extra: TextInputProps = isNew ? { autoComplete: 'new-password', textContentType: 'newPassword' } : { autoComplete: 'current-password', textContentType: 'password' };
@@ -88,6 +110,7 @@ export function PasswordField({
           value={value}
           onChangeText={onChangeText}
           onSubmitEditing={onSubmit}
+          autoFocus={autoFocus}
           accessibilityLabel={label}
           secureTextEntry={!visible}
           autoCapitalize="none"

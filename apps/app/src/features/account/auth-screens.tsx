@@ -1,27 +1,21 @@
 /**
- * Ekrany przed zalogowaniem: logowanie, nowe konto, prośba o link do nowego hasła i ustawienie hasła z linku.
- * Aplikacja działa bez konta – te ekrany są dodatkiem dla osób, które chcą mieć dane na kilku urządzeniach.
+ * Ekrany przed zalogowaniem: logowanie i nowe konto (wspólny formularz z auth-flow.tsx), prośba o link do nowego
+ * hasła i ustawienie hasła z linku. Aplikacja działa bez konta – te ekrany są dodatkiem dla osób, które chcą
+ * mieć dane na kilku urządzeniach.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { TextField } from '@/components/text-field';
-import { Card, PillButton, Screen, StackHeader, Text } from '@/components/ui';
+import { Card, PillButton, Screen, StackHeader } from '@/components/ui';
 import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { spacing } from '@/theme/tokens';
 
-import { getServerInfo, login, register, requestPasswordReset, setNewPassword, type ServerInfo } from './account-actions';
-import { AccountsOff, Checkbox, EmailField, Field, FormCard, FormMessage, isEmail, MIN_PASSWORD, PasswordField, TextLink } from './account-ui';
-import { ApiError } from './api';
+import { requestPasswordReset, setNewPassword } from './account-actions';
+import { FORGOT_ROUTE, LOGIN_ROUTE, PROFILE_ROUTE } from './account-routes';
+import { AccountsOff, EmailField, FormCard, FormMessage, isEmail, MIN_PASSWORD, PasswordField, TextLink } from './account-ui';
+import { AuthFlow, errorText, useServerInfo } from './auth-flow';
 import { useAuthReady, useAuthStore } from './auth-store';
-
-export const LOGIN_ROUTE = '/logowanie' as const;
-export const REGISTER_ROUTE = '/rejestracja' as const;
-export const PROFILE_ROUTE = '/profil' as const;
-export const FORGOT_ROUTE = '/reset-hasla' as const;
-
-const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Coś poszło nie tak. Spróbuj ponownie.');
 
 /** Zalogowana osoba nie ma czego szukać na ekranach logowania – przenosimy ją do profilu. */
 function useRedirectWhenSignedIn(): void {
@@ -32,128 +26,25 @@ function useRedirectWhenSignedIn(): void {
   }, [ready, signedIn]);
 }
 
-/** Co serwer ma włączone; null, dopóki nie odpowie (albo gdy nie ma połączenia). */
-function useServerInfo(): ServerInfo | null {
-  const [info, setInfo] = useState<ServerInfo | null>(null);
-  useEffect(() => {
-    let alive = true;
-    getServerInfo()
-      .then((i) => alive && setInfo(i))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return info;
-}
-
-function SwitchCard({ question, action, onPress }: { question: string; action: string; onPress: () => void }) {
+/** Strona z tym samym formularzem co okno logowania (adres otwarty bezpośrednio, powrót z profilu, wygasła sesja). */
+function AuthPage({ title }: { title: string }) {
+  useRedirectWhenSignedIn();
+  if (!ACCOUNTS_ENABLED) return <AccountsOff title={title} />;
   return (
-    <Card style={{ gap: spacing.md }}>
-      <Text variant="label" color="muted" style={{ textAlign: 'center' }}>
-        {question}
-      </Text>
-      <PillButton kind="secondary" title={action} onPress={onPress} />
-    </Card>
+    <Screen footer header={<StackHeader title={title} />}>
+      <Card style={{ paddingVertical: 20 }}>
+        <AuthFlow onDone={() => router.replace(PROFILE_ROUTE)} />
+      </Card>
+    </Screen>
   );
 }
 
 export function LoginScreen() {
-  useRedirectWhenSignedIn();
-  const notice = useAuthStore((s) => s.notice);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  if (!ACCOUNTS_ENABLED) return <AccountsOff title="Logowanie" />;
-
-  const submit = async () => {
-    if (busy) return;
-    if (!isEmail(email)) return setError('Podaj poprawny adres e-mail.');
-    if (!password) return setError('Wpisz hasło.');
-    setBusy(true);
-    setError(null);
-    try {
-      await login(email.trim(), password);
-      router.replace(PROFILE_ROUTE);
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Screen footer header={<StackHeader title="Logowanie" />}>
-      <FormCard title="Zaloguj się" lead="Historia, własne formaty i arkusze oraz ustawienia – takie same na każdym urządzeniu.">
-        {notice && !error ? <FormMessage kind="info">{notice}</FormMessage> : null}
-        <EmailField value={email} onChangeText={setEmail} onSubmit={submit} />
-        <PasswordField value={password} onChangeText={setPassword} onSubmit={submit} />
-        {error ? <FormMessage>{error}</FormMessage> : null}
-        <PillButton title={busy ? 'Loguję…' : 'Zaloguj się'} onPress={submit} disabled={busy} />
-        <TextLink center label="Nie pamiętasz hasła?" onPress={() => router.push(FORGOT_ROUTE)} />
-      </FormCard>
-      <SwitchCard question="Nie masz jeszcze konta?" action="Utwórz konto" onPress={() => router.replace(REGISTER_ROUTE)} />
-    </Screen>
-  );
+  return <AuthPage title="Logowanie" />;
 }
 
 export function RegisterScreen() {
-  useRedirectWhenSignedIn();
-  const info = useServerInfo();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [accepted, setAccepted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  if (!ACCOUNTS_ENABLED) return <AccountsOff title="Nowe konto" />;
-
-  const closed = info?.registration === false;
-  const submit = async () => {
-    if (busy || closed) return;
-    if (!isEmail(email)) return setError('Podaj poprawny adres e-mail.');
-    if ([...password].length < MIN_PASSWORD) return setError(`Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`);
-    if (!accepted) return setError('Zaznacz zgodę na regulamin i politykę prywatności.');
-    setBusy(true);
-    setError(null);
-    try {
-      await register({ email: email.trim(), password, name: name.trim() });
-      router.replace(PROFILE_ROUTE);
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-  const doc = (label: string, href: '/regulamin' | '/polityka-prywatnosci') => (
-    <Text variant="label" accessibilityRole="link" onPress={() => router.push(href)} style={{ textDecorationLine: 'underline' }}>
-      {label}
-    </Text>
-  );
-
-  return (
-    <Screen footer header={<StackHeader title="Nowe konto" />}>
-      <FormCard title="Utwórz konto" lead="Konto jest bezpłatne. Po rejestracji dane z tego urządzenia – historia, własne formaty i arkusze, ustawienia – zapiszą się na koncie.">
-        {closed ? <FormMessage kind="info">Zakładanie nowych kont jest teraz wyłączone. Jeśli masz już konto, zaloguj się.</FormMessage> : null}
-        <Field label="Imię lub nazwa firmy" optional>
-          <TextField value={name} onChangeText={setName} accessibilityLabel="Imię lub nazwa firmy" autoComplete="name" textContentType="name" maxLength={80} />
-        </Field>
-        <EmailField value={email} onChangeText={setEmail} onSubmit={submit} />
-        <PasswordField isNew value={password} onChangeText={setPassword} onSubmit={submit} hint={`Co najmniej ${MIN_PASSWORD} znaków. Najlepiej kilka słów albo hasło z menedżera haseł.`} />
-        <Checkbox checked={accepted} onChange={setAccepted} label="Akceptuję regulamin i politykę prywatności">
-          <Pressable onPress={() => setAccepted((v) => !v)} accessible={false}>
-            <Text variant="label" color="muted">
-              Akceptuję {doc('regulamin', '/regulamin')} i {doc('politykę prywatności', '/polityka-prywatnosci')}.
-            </Text>
-          </Pressable>
-        </Checkbox>
-        {error ? <FormMessage>{error}</FormMessage> : null}
-        <PillButton title={busy ? 'Tworzę konto…' : 'Utwórz konto'} onPress={submit} disabled={busy || closed} />
-      </FormCard>
-      <SwitchCard question="Masz już konto?" action="Zaloguj się" onPress={() => router.replace(LOGIN_ROUTE)} />
-    </Screen>
-  );
+  return <AuthPage title="Nowe konto" />;
 }
 
 export function ForgotPasswordScreen() {

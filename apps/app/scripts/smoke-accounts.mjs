@@ -1,4 +1,5 @@
-// Test kont w przeglądarce (część testu dymnego): rejestracja, logowanie, profil, synchronizacja między
+// Test kont w przeglądarce (część testu dymnego): okno „Zaloguj się lub zarejestruj” (e-mail → hasło albo nowe
+// konto), przyciski na ekranie głównym i karta w menu, profil, synchronizacja między
 // dwoma „urządzeniami”, zmiana i reset hasła, wylogowanie, usunięcie konta.
 // Aplikacja łączy się z adresem z buildu (EXPO_PUBLIC_API_URL); test kieruje te żądania do serwera kont
 // uruchomionego lokalnie z apps/api (baza w katalogu tymczasowym), więc prawdziwy serwer nie jest dotykany.
@@ -114,10 +115,29 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     }
   };
   const field = (page, name) => page.getByRole('textbox', { name, exact: true }).last();
+  /** Okno „Zaloguj się lub zarejestruj” nad stroną. */
+  const dialog = (page) => page.getByRole('dialog', { name: 'Logowanie i rejestracja' });
+  /** Formularz logowania: okno nad stroną, a gdy go nie ma – strona /logowanie (ten sam formularz w karcie). */
+  const form = async (page) => ((await dialog(page).count()) ? dialog(page) : page);
+  /** Pierwszy krok: sam e-mail. Zwraca tytuł następnego kroku („Wpisz hasło” albo „Utwórz konto”). */
+  const enterEmail = async (page, email) => {
+    const f = await form(page);
+    const change = f.getByRole('button', { name: 'Zmień adres e-mail' });
+    if (await change.count()) {
+      await change.last().click();
+      await page.waitForTimeout(200);
+    }
+    await f.getByRole('textbox', { name: 'E-mail', exact: true }).last().fill(email);
+    await f.getByRole('button', { name: 'Kontynuuj', exact: true }).last().click();
+    const next = f.getByRole('heading', { name: /^(Wpisz hasło|Utwórz konto)$/ }).last();
+    await next.waitFor({ timeout: 10_000 }).catch(() => undefined);
+    return (await next.count()) ? (await next.innerText()).trim() : '';
+  };
   const signIn = async (page, email, password) => {
-    await field(page, 'E-mail').fill(email);
-    await field(page, 'Hasło').fill(password);
-    await page.getByRole('button', { name: 'Zaloguj się', exact: true }).last().click();
+    await enterEmail(page, email);
+    const f = await form(page);
+    await f.getByRole('textbox', { name: 'Hasło', exact: true }).last().fill(password);
+    await f.getByRole('button', { name: 'Zaloguj się', exact: true }).last().click();
     await page.waitForTimeout(900);
   };
 
@@ -145,35 +165,39 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
       localStorage.setItem('printcalc-v3', JSON.stringify(raw));
     });
     await a.reload({ waitUntil: 'networkidle' });
-    check((await a.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 1, 'konto: przycisk „Zaloguj się” na ekranie głównym');
+    check((await a.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 1 && (await a.getByRole('button', { name: 'Zarejestruj się', exact: true }).count()) === 0, 'telefon: u góry ekranu głównego jeden przycisk „Zaloguj się”');
     await a.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
-    await a.waitForTimeout(600);
-    check(a.url().endsWith('/logowanie') && /Nie masz jeszcze konta\?/.test(await body(a)), 'konto: ekran logowania');
-    await signIn(a, EMAIL, PASS1);
-    check(/Nieprawidłowy e-mail lub hasło/.test(await body(a)) && a.url().endsWith('/logowanie'), 'logowanie: nieznane konto → czytelny błąd');
+    await a.waitForTimeout(500);
+    const da = dialog(a);
+    check((await da.getByRole('heading', { name: 'Zaloguj się lub zarejestruj' }).count()) === 1 && a.url() === url, 'okno logowania otwiera się nad ekranem głównym (bez zmiany strony), zaczyna od e-maila');
+    check((await da.getByRole('textbox', { name: 'Hasło', exact: true }).count()) === 0, 'okno logowania: w pierwszym kroku nie ma pola hasła');
+    await da.getByRole('button', { name: 'Kontynuuj', exact: true }).click();
+    await a.waitForTimeout(300);
+    check(/Podaj poprawny adres e-mail/.test(await da.innerText()), 'okno logowania: wymaga poprawnego e-maila');
 
-    /* ——— Rejestracja ——— */
-    await a.getByRole('button', { name: 'Utwórz konto', exact: true }).click();
-    await a.waitForTimeout(600);
+    /* ——— Rejestracja: nieznany adres → formularz nowego konta ——— */
+    check((await enterEmail(a, EMAIL)) === 'Utwórz konto' && /Nie ma jeszcze konta z tym adresem/.test(await da.innerText()), 'nieznany adres → okno proponuje utworzenie konta');
+    await da.getByRole('button', { name: 'Zmień adres e-mail' }).click();
+    await a.waitForTimeout(300);
+    check((await da.getByRole('heading', { name: 'Zaloguj się lub zarejestruj' }).count()) === 1 && (await da.getByRole('textbox', { name: 'E-mail', exact: true }).inputValue()) === EMAIL, '„Zmień” wraca do pierwszego kroku z wpisanym adresem');
+    await enterEmail(a, EMAIL);
     const submit = async () => {
-      await a.getByRole('button', { name: 'Utwórz konto', exact: true }).last().click();
+      await da.getByRole('button', { name: 'Utwórz konto', exact: true }).click();
       await a.waitForTimeout(300);
     };
+    await da.getByRole('textbox', { name: 'Hasło', exact: true }).fill('krotkie');
     await submit();
-    check(a.url().endsWith('/rejestracja') && /Podaj poprawny adres e-mail/.test(await body(a)), 'rejestracja: wymaga poprawnego e-maila');
-    await field(a, 'Imię lub nazwa firmy').fill('Anna Nowak');
-    await field(a, 'E-mail').fill(EMAIL);
-    await field(a, 'Hasło').fill('krotkie');
+    check(/co najmniej 8 znaków/.test(await da.innerText()), 'rejestracja: hasło co najmniej 8 znaków');
+    await da.getByRole('textbox', { name: 'Hasło', exact: true }).fill(PASS1);
     await submit();
-    check(/co najmniej 8 znaków/.test(await body(a)), 'rejestracja: hasło co najmniej 8 znaków');
-    await field(a, 'Hasło').fill(PASS1);
+    check(/Zaznacz zgodę na regulamin/.test(await da.innerText()), 'rejestracja: wymaga akceptacji regulaminu i polityki prywatności');
+    await da.getByRole('textbox', { name: 'Imię lub nazwa firmy', exact: true }).fill('Anna Nowak');
+    await da.getByRole('checkbox', { name: /Akceptuję regulamin/ }).click();
     await submit();
-    check(/Zaznacz zgodę na regulamin/.test(await body(a)), 'rejestracja: wymaga akceptacji regulaminu i polityki prywatności');
-    await a.getByRole('checkbox', { name: /Akceptuję regulamin/ }).click();
-    await submit();
+    await a.waitForURL(/\/profil$/, { timeout: 10_000 }).catch(() => undefined);
     await synced(a);
     const profileA = await body(a);
-    check(a.url().endsWith('/profil') && profileA.includes(EMAIL) && /Anna Nowak/.test(profileA) && /Konto od/.test(profileA), 'rejestracja: konto utworzone, otwiera się profil');
+    check(a.url().endsWith('/profil') && (await dialog(a).count()) === 0 && profileA.includes(EMAIL) && /Anna Nowak/.test(profileA) && /Konto od/.test(profileA), 'rejestracja: konto utworzone, okno się zamyka i otwiera się profil');
     check(/Wszystko zapisane na koncie/.test(profileA) && /2\s+obliczenia/.test(profileA) && /1\s+własny format/.test(profileA) && /1\s+własny arkusz/.test(profileA), 'profil: stan synchronizacji i liczba zapisanych danych');
     const tokenA = (await store(a)).token;
     const remote1 = await (await fetch(`${api.local}/v1/sync`, { headers: { Authorization: `Bearer ${tokenA}` } })).json();
@@ -186,17 +210,31 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
 
     /* ——— Urządzenie B (komputer): logowanie pobiera dane ——— */
     const b = await device({ width: 1440, height: 900 });
-    await b.goto(`${url}logowanie`, { waitUntil: 'networkidle' });
+    await b.goto(url, { waitUntil: 'networkidle' });
     await b.waitForTimeout(400);
-    check((await b.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Zaloguj się' }).count()) === 1, 'komputer: w menu bocznym pozycja „Zaloguj się”');
+    const banner = b.getByRole('banner');
+    check((await banner.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 1 && (await banner.getByRole('button', { name: 'Zarejestruj się', exact: true }).count()) === 1, 'komputer: u góry ekranu głównego „Zaloguj się” i „Zarejestruj się”');
+    const sideNav = b.getByRole('navigation', { name: 'Menu' });
+    check(/Twoje dane na każdym urządzeniu/.test(await sideNav.innerText()) && (await sideNav.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 1, 'komputer: w menu bocznym karta z zachętą do zalogowania');
+    await banner.getByRole('button', { name: 'Zarejestruj się', exact: true }).click();
+    await b.waitForTimeout(400);
+    check((await dialog(b).count()) === 1 && (await b.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'E-mail', '„Zarejestruj się” otwiera to samo okno, kursor jest w polu e-mail');
+    await b.keyboard.press('Escape');
+    await b.waitForTimeout(300);
+    check((await dialog(b).count()) === 0, 'okno logowania: Escape zamyka (także z pola tekstowego)');
+    await sideNav.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+    await b.waitForTimeout(400);
+    check((await enterEmail(b, EMAIL)) === 'Wpisz hasło', 'znany adres → okno pyta o hasło');
     await signIn(b, EMAIL, 'zle-haslo-zle');
-    check(/Nieprawidłowy e-mail lub hasło/.test(await body(b)), 'logowanie: złe hasło → błąd');
+    check(/Nieprawidłowy e-mail lub hasło/.test(await dialog(b).innerText()), 'logowanie: złe hasło → błąd');
     await signIn(b, EMAIL.toUpperCase(), PASS1);
     await synced(b);
     const sb = await store(b);
-    check(b.url().endsWith('/profil') && sb.signedIn && sb.history.join() === 'h-test-2,h-test-1' && sb.formats.join() === 'f-test-1' && sb.sheets.join() === 's-test-1', 'drugie urządzenie: po zalogowaniu są historia, format i arkusz z konta');
+    check(b.url() === url && (await dialog(b).count()) === 0, 'po zalogowaniu okno się zamyka, a strona zostaje ta sama');
+    check(sb.signedIn && sb.history.join() === 'h-test-2,h-test-1' && sb.formats.join() === 'f-test-1' && sb.sheets.join() === 's-test-1', 'drugie urządzenie: po zalogowaniu są historia, format i arkusz z konta');
     check(sb.settings.companyName === 'Drukarnia A' && sb.settings.bleed === 5, 'drugie urządzenie: ustawienia z konta');
-    check((await b.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: /^Konto: Anna Nowak/ }).count()) === 1, 'komputer: menu boczne pokazuje zalogowane konto');
+    check((await banner.getByRole('button', { name: /^Konto: Anna Nowak/ }).count()) === 1 && (await banner.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 0, 'komputer: zamiast przycisków logowania jest awatar konta');
+    check((await sideNav.getByRole('link', { name: /^Konto: Anna Nowak/ }).count()) === 1 && !/Twoje dane na każdym urządzeniu/.test(await sideNav.innerText()), 'komputer: menu boczne pokazuje zalogowane konto zamiast zachęty');
 
     // Zmiany na B: usunięcie własnego formatu i zmiana motywu.
     await b.goto(`${url}library`, { waitUntil: 'networkidle' });
@@ -247,8 +285,18 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
 
     /* ——— Nie pamiętam hasła ——— */
     const c = await device({ width: 390, height: 844 });
-    await c.goto(`${url}reset-hasla`, { waitUntil: 'networkidle' });
+    await c.goto(url, { waitUntil: 'networkidle' });
+    await c.getByRole('button', { name: 'Otwórz menu' }).click();
+    await c.waitForTimeout(400);
+    const drawer = c.getByRole('dialog', { name: 'Menu' });
+    check(/Twoje dane na każdym urządzeniu/.test(await drawer.innerText()), 'telefon: w menu karta z zachętą do zalogowania');
+    await drawer.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
     await c.waitForTimeout(500);
+    check((await dialog(c).count()) === 1 && (await drawer.count()) === 0, 'telefon: przycisk w menu zamyka menu i otwiera okno logowania');
+    await enterEmail(c, EMAIL);
+    await dialog(c).getByRole('link', { name: 'Nie pamiętasz hasła?' }).click();
+    await c.waitForTimeout(700);
+    check(c.url().endsWith('/reset-hasla') && (await dialog(c).count()) === 0, 'okno logowania: „Nie pamiętasz hasła?” prowadzi do strony z prośbą o link');
     check(/Wysyłanie e-maili nie jest jeszcze włączone/.test(await body(c)), 'reset hasła: bez wysyłki e-maili strona mówi, jak uzyskać pomoc');
     await c.goto(`${url}nowe-haslo`, { waitUntil: 'networkidle' });
     await c.waitForTimeout(400);
@@ -284,13 +332,17 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await mail.waitForTimeout(1200);
     const wiped = await store(mail);
     check(!wiped.signedIn && wiped.history.length === 0 && wiped.sheets.length === 0, 'ustawienia: „usuń dane z tego urządzenia” wylogowuje i czyści urządzenie');
-    await mail.goto(`${url}logowanie`, { waitUntil: 'networkidle' });
+    await mail.getByRole('button', { name: /^Konto/ }).click();
+    await mail.waitForTimeout(400);
+    check((await dialog(mail).count()) === 1 && mail.url().endsWith('/settings'), 'ustawienia: pozycja „Konto” otwiera okno logowania');
     await signIn(mail, EMAIL, PASS3);
     await synced(mail);
     const back = await store(mail);
     check(back.history.length === 2 && back.sheets.length === 1 && back.settings.companyName === 'Drukarnia A', '…a dane na koncie zostały: po zalogowaniu wracają');
 
     /* ——— Usunięcie konta ——— */
+    await mail.goto(`${url}profil`, { waitUntil: 'networkidle' });
+    await mail.waitForTimeout(400);
     await mail.getByRole('button', { name: /^Usuń konto/ }).click();
     await field(mail, 'Hasło – dla potwierdzenia').fill('zle-haslo-zle');
     await mail.getByRole('button', { name: 'Usuń konto na zawsze' }).click();
@@ -300,8 +352,9 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await mail.getByRole('button', { name: 'Usuń konto na zawsze' }).click();
     await mail.waitForTimeout(900);
     check(mail.url().endsWith('/logowanie') && !(await store(mail)).signedIn && /Brak kont/.test(await api.cli('users')), 'konto usunięte z serwera razem z danymi');
-    await signIn(mail, EMAIL, PASS3);
-    check(/Nieprawidłowy e-mail lub hasło/.test(await body(mail)), 'po usunięciu konta nie da się zalogować');
+    check((await enterEmail(mail, EMAIL)) === 'Utwórz konto', 'po usunięciu konta adres jest znów wolny – formularz proponuje nowe konto');
+    const gone = await fetch(`${api.local}/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: EMAIL, password: PASS3 }) });
+    check(gone.status === 401, 'po usunięciu konta nie da się zalogować starym hasłem');
     check(!/BŁĄD/.test(api.log()), `serwer kont: brak błędów w logu${/BŁĄD/.test(api.log()) ? `: ${api.log().split('\n').filter((l) => l.includes('BŁĄD')).slice(0, 2).join(' | ')}` : ''}`);
   } finally {
     for (const context of contexts) await context.close();

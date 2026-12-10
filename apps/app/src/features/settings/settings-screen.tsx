@@ -31,6 +31,7 @@ import {
 import { IconButton, Label, Screen, SectionLabel, Text, Toggle } from '@/components/ui';
 import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { clearDeviceData, logoutAndClearDevice } from '@/features/account/account-actions';
+import { openAuthDialog } from '@/features/account/auth-dialog';
 import { useSignedInUser } from '@/features/account/auth-store';
 import { ConverterIcon } from '@/features/converter/converter-icons';
 import { useUnit } from '@/hooks/use-unit';
@@ -130,7 +131,7 @@ export function SettingsScreen() {
             icon={(c) => <UserIcon color={c} size={ICON} />}
             title={account ? account.name || account.email : 'Konto'}
             hint={account ? 'dane zapisują się na koncie' : 'zaloguj się, aby mieć dane na każdym urządzeniu'}
-            onPress={() => router.push(account ? '/profil' : '/logowanie')}
+            onPress={() => (account ? router.push('/profil') : openAuthDialog())}
             last
           />
         </Group>

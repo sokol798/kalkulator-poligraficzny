@@ -1,6 +1,7 @@
 /**
  * Menu boczne (szuflada) w stylu czatu: narzędzia, biblioteka i historia, ostatnie obliczenia,
- * a na dole „Nowe obliczenie” i ustawienia. Otwiera je przycisk z dwiema kreskami w lewym górnym rogu.
+ * a na dole konto (albo zachęta do zalogowania), „Nowe obliczenie” i ustawienia. Otwiera je przycisk z dwiema kreskami
+ * w lewym górnym rogu.
  */
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -9,10 +10,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronRight, ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, UserIcon } from '@/components/icons';
 import { LogoMark } from '@/components/logo-mark';
-import { Hairline, IconButton, Text } from '@/components/ui';
+import { Hairline, IconButton, PillButton, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { Avatar } from '@/features/account/account-ui';
-import { useSignedInUser } from '@/features/account/auth-store';
+import { openAuthDialog } from '@/features/account/auth-dialog';
+import { useAuthReady, useSignedInUser } from '@/features/account/auth-store';
 import { TOOLS, ToolIcon } from '@/features/calculator/functions-menu';
 import { t } from '@/i18n/pl';
 import { SIDE_NAV_WIDTH, useDockedNav } from '@/hooks/use-wide';
@@ -68,10 +70,11 @@ export function AppDrawer() {
 function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pathname: string; onClose: () => void; docked?: boolean }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: screen } = useWindowDimensions();
+  const { width: screen, height: screenHeight } = useWindowDimensions();
   const width = Math.min(340, Math.round(screen * 0.86));
   const history = useAppStore((s) => s.history);
   const account = useSignedInUser();
+  const accountKnown = useAuthReady();
   const first = useRef<PressableInstance>(null);
 
   // Fokus na pierwszą pozycję – klawiatura i czytnik ekranu zaczynają w menu.
@@ -90,6 +93,12 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
     onClose();
     router.push('/card');
   };
+  // Zachęta do zalogowania otwiera okno nad bieżącą stroną. Na stronie logowania jej nie ma – formularz już tam jest.
+  const signIn = () => {
+    onClose();
+    openAuthDialog();
+  };
+  const onSignInPage = pathname === '/logowanie' || pathname === '/rejestracja';
   const [choosing, setChoosing] = useState(false);
   // „Nowe obliczenie” → wybór narzędzia; kalkulator poligraficzny startuje od czystych danych.
   const start = (tool: (typeof TOOLS)[number]) => () => {
@@ -195,31 +204,53 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
           </View>
         ) : null}
 
-        {ACCOUNTS_ENABLED ? (
+        {!ACCOUNTS_ENABLED || !accountKnown ? null : account ? (
           <Pressable
-            onPress={go(account ? '/profil' : '/logowanie')}
+            onPress={go('/profil')}
             accessibilityRole="link"
-            accessibilityLabel={account ? `Konto: ${account.name || account.email}` : 'Zaloguj się'}
-            aria-current={pathname === '/profil' || pathname === '/logowanie' ? 'page' : undefined}
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.account, { borderTopColor: theme.border, backgroundColor: hovered || pathname === '/profil' ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
-            {account ? (
-              <Avatar user={account} size={36} />
-            ) : (
-              <View style={[styles.accountIcon, { backgroundColor: theme.field }]}>
-                <UserIcon color={theme.ink} size={19} />
-              </View>
-            )}
+            accessibilityLabel={`Konto: ${account.name || account.email}`}
+            aria-current={pathname === '/profil' ? 'page' : undefined}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.account, { backgroundColor: hovered || pathname === '/profil' ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
+            <Avatar user={account} size={36} />
             <View style={styles.accountText}>
               <Text variant="bodySemibold" numberOfLines={1}>
-                {account ? account.name || account.email : 'Zaloguj się'}
+                {account.name || account.email}
               </Text>
               <Text variant="small" color="muted" numberOfLines={1}>
-                {account?.name ? account.email : 'konto i synchronizacja'}
+                {account.name ? account.email : 'konto i synchronizacja'}
               </Text>
             </View>
             <ChevronRight color={theme.muted} />
           </Pressable>
-        ) : null}
+        ) : choosing || onSignInPage ? null : screenHeight >= 700 ? (
+          <View style={[styles.promo, { backgroundColor: theme.field }]}>
+            <Text variant="bodySemibold">Twoje dane na każdym urządzeniu</Text>
+            <Text variant="small" color="muted">
+              Zaloguj się, a historia, własne formaty i ustawienia będą takie same na telefonie i komputerze.
+            </Text>
+            <PillButton kind="secondary" title="Zaloguj się" onPress={signIn} style={styles.promoButton} />
+          </View>
+        ) : (
+          // Niski ekran: sama linijka zamiast karty, żeby menu nie trzeba było przewijać po każdą pozycję.
+          <Pressable
+            onPress={signIn}
+            accessibilityRole="button"
+            accessibilityLabel="Zaloguj się"
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.account, { backgroundColor: hovered ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
+            <View style={[styles.accountIcon, { backgroundColor: theme.field }]}>
+              <UserIcon color={theme.ink} size={19} />
+            </View>
+            <View style={styles.accountText}>
+              <Text variant="bodySemibold" numberOfLines={1}>
+                Zaloguj się
+              </Text>
+              <Text variant="small" color="muted" numberOfLines={1}>
+                dane na każdym urządzeniu
+              </Text>
+            </View>
+            <ChevronRight color={theme.muted} />
+          </Pressable>
+        )}
 
         <View style={[styles.foot, { borderTopColor: theme.border }]}>
           <Pressable onPress={() => setChoosing((v) => !v)} accessibilityRole="button" aria-expanded={choosing} style={({ pressed }) => [styles.cta, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
@@ -285,6 +316,8 @@ const styles = StyleSheet.create({
   recentEmpty: { marginHorizontal: 12 },
   account: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 10, paddingVertical: 8, marginTop: spacing.xs, marginBottom: spacing.sm, borderRadius: radius.md },
   accountIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  promo: { borderRadius: radius.lg, padding: 14, gap: spacing.sm, marginTop: spacing.xs, marginBottom: spacing.sm },
+  promoButton: { minHeight: 40, alignSelf: 'flex-start', paddingHorizontal: 18, marginTop: 4 },
   accountText: { flex: 1, minWidth: 0, gap: 1 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingTop: spacing.lg, marginTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth },
   chooser: { borderWidth: 1, borderRadius: 22, paddingVertical: spacing.sm, marginTop: spacing.sm, boxShadow: '0 6px 24px rgba(17,17,17,0.10)' },

@@ -16,7 +16,7 @@ export const SITE = {
   accountsHost: 'OVHcloud',
   /** Data wejścia w życie dokumentów. Zmień ją także przy włączaniu kont – treść dokumentów jest wtedy inna. */
   legalDate: '9 grudnia 2026 r.',
-  version: '1.24.0',
+  version: '1.25.0',
 } as const;
 
 /**

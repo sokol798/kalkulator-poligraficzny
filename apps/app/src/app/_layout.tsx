@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
+import { AuthDialog } from '@/features/account/auth-dialog';
 import { startAccountSync } from '@/features/account/sync';
 import { AppDrawer, SideNav } from '@/features/shell/app-drawer';
 import { useDockedNav } from '@/hooks/use-wide';
@@ -82,6 +83,7 @@ export default function RootLayout() {
       </Stack>
       </View>
       <AppDrawer />
+      <AuthDialog />
       </View>
     </ThemeProvider>
   );

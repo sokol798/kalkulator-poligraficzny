@@ -629,6 +629,61 @@ describe('dostęp z przeglądarki (CORS) i limity', () => {
   });
 });
 
+describe('pierwszy krok okna logowania: czy konto z tym adresem istnieje', () => {
+  let ctx: Ctx;
+  before(async () => {
+    ctx = await start({ TRUST_PROXY: '1' });
+  });
+  after(() => ctx.close());
+
+  const from = (ip: string) => ({ 'X-Forwarded-For': ip });
+
+  test('nieznany adres → exists: false, po rejestracji → true (wielkość liter i spacje bez znaczenia)', async () => {
+    const before = await ctx.call('POST', '/v1/auth/lookup', { body: { email: USER.email }, headers: from('1.1.1.1') });
+    assert.equal(before.status, 200);
+    assert.deepEqual(before.json, { exists: false });
+    assert.equal(before.headers.get('cache-control'), 'no-store');
+    assert.equal((await ctx.call('POST', '/v1/auth/register', { body: USER, headers: from('1.1.1.1') })).status, 201);
+    const after = await ctx.call('POST', '/v1/auth/lookup', { body: { email: `  ${USER.email.toUpperCase()} ` }, headers: from('1.1.1.1') });
+    assert.deepEqual(after.json, { exists: true });
+  });
+
+  test('odpowiedź nie zawiera nic poza informacją „jest / nie ma”', async () => {
+    const res = await ctx.call('POST', '/v1/auth/lookup', { body: { email: USER.email }, headers: from('1.1.1.2') });
+    assert.deepEqual(Object.keys(res.json), ['exists']);
+  });
+
+  test('błędny adres albo brak adresu → 400', async () => {
+    for (const email of ['to-nie-adres', '', 'a@b', 42, null, 'a@example.com, b@example.com']) {
+      const res = await ctx.call('POST', '/v1/auth/lookup', { body: { email }, headers: from('1.1.1.3') });
+      assert.equal(res.status, 400, String(email));
+      assert.equal(res.json.error.code, 'invalid_email');
+    }
+    assert.equal((await ctx.call('POST', '/v1/auth/lookup', { body: {}, headers: from('1.1.1.3') })).status, 400);
+    assert.equal((await ctx.call('GET', '/v1/auth/lookup', { headers: from('1.1.1.3') })).status, 404);
+  });
+
+  test('limit: 30 pytań na 15 minut z jednego adresu IP; inny adres pyta dalej', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i++) statuses.push((await ctx.call('POST', '/v1/auth/lookup', { body: { email: `kto${i}@example.com` }, headers: from('2.2.2.2') })).status);
+    assert.deepEqual(statuses, [...Array<number>(30).fill(200), 429]);
+    assert.equal((await ctx.call('POST', '/v1/auth/lookup', { body: { email: USER.email }, headers: from('2.2.2.3') })).status, 200);
+    ctx.clock.now += 15 * 60_000 + 1;
+    assert.equal((await ctx.call('POST', '/v1/auth/lookup', { body: { email: USER.email }, headers: from('2.2.2.2') })).status, 200);
+  });
+
+  test('działa także przy zamkniętej rejestracji (istniejące konta muszą się logować)', async () => {
+    const closed = await start({ REGISTRATION: 'closed' });
+    try {
+      const res = await closed.call('POST', '/v1/auth/lookup', { body: { email: USER.email } });
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.json, { exists: false });
+    } finally {
+      await closed.close();
+    }
+  });
+});
+
 describe('konfiguracja', () => {
   test('wartości domyślne', () => {
     const c = loadConfig({});

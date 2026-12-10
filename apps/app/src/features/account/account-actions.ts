@@ -16,6 +16,12 @@ function signOutLocally(): void {
   useAuthStore.setState({ token: null, user: null, rev: 0, dirty: false, deleted: {}, lastSyncedAt: null, status: 'idle', syncError: null, notice: null });
 }
 
+/** Pierwszy krok logowania: czy konto z tym adresem e-mail już istnieje (wtedy pytamy o hasło, inaczej – zakładamy konto). */
+export async function accountExists(email: string): Promise<boolean> {
+  const { exists } = await api<{ exists?: unknown }>('POST', '/v1/auth/lookup', { body: { email } });
+  return exists === true;
+}
+
 export async function register(input: { email: string; password: string; name: string }): Promise<void> {
   signIn(await api<AuthResponse>('POST', '/v1/auth/register', { body: input }));
 }

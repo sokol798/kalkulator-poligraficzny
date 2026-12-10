@@ -232,6 +232,15 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
       case 'GET /v1/health':
         return { status: 200, body: { ok: true, service: 'drukstudio-api', version: API_VERSION, registration: config.registrationOpen, passwordReset: mailer.enabled } };
 
+      // Pierwszy krok okna „Zaloguj się lub zarejestruj”: czy dla tego adresu pokazać pole hasła, czy formularz
+      // nowego konta. To samo zdradza już rejestracja („konto istnieje”), więc pilnujemy tu tylko tempa pytań.
+      case 'POST /v1/auth/lookup': {
+        limit(`lookup:${ip}`, 30, 15 * MINUTE);
+        const body = await readJson(req, SMALL_BODY);
+        const email = parseEmail(body.email);
+        return { status: 200, body: { exists: store.userByEmail(email) != null } };
+      }
+
       case 'POST /v1/auth/register': {
         if (!config.registrationOpen) throw new HttpError(403, 'registration_closed', 'Zakładanie nowych kont jest teraz wyłączone.');
         limit(`register:${ip}`, 10, HOUR);

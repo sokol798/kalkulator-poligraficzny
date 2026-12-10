@@ -14,9 +14,9 @@ import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 import { changePassword, deleteAccount, logout, refreshUser, updateName } from './account-actions';
+import { LOGIN_ROUTE } from './account-routes';
 import { AccountsOff, Avatar, Field, FormMessage, MIN_PASSWORD, PasswordField } from './account-ui';
 import { ApiError } from './api';
-import { LOGIN_ROUTE } from './auth-screens';
 import { useAuthReady, useAuthStore } from './auth-store';
 import { syncNow } from './sync';
 
