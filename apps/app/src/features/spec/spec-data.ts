@@ -129,17 +129,25 @@ export const CATEGORY_SPEC: Record<ProductCategory, CategorySpec> = {
 export interface ColorRules {
   colorMode: string;
   profile: string;
+  /** Krótka nazwa profilu do kafelka, np. „ISO Coated v2 (FOGRA39)”. */
+  profileShort: string;
   tac: string;
   dpi: number;
   dpiText: string;
+  /** Krótko: „300 dpi”. */
+  dpiShort: string;
   blackText: string;
+  /** Krótko: „100 % K”. */
+  blackShort: string;
   richBlack: string;
   pdf: string;
+  /** Krótko: zalecany standard, np. „PDF/X-4”. */
+  pdfShort: string;
 }
 
 export function colorRules(method: PrintMethod, paper: PaperKind, colors: ColorKind = 'cmyk'): ColorRules {
   const base = baseRules(method, paper);
-  if (colors === 'bw') return { ...base, colorMode: 'skala szarości lub sam kolor czarny (K)', tac: 'max 100 % K (bez CMY)', richBlack: 'aple: 100 % K' };
+  if (colors === 'bw') return { ...base, colorMode: 'skala szarości lub sam kolor czarny (K)', tac: 'max 100 % K (bez CMY)', richBlack: 'aple 100 % K' };
   if (colors === 'pantone') return { ...base, colorMode: 'CMYK + kolory Pantone jako kolory dodatkowe (spot) o nazwach z wzornika' };
   return base;
 }
@@ -150,11 +158,15 @@ function baseRules(method: PrintMethod, paper: PaperKind): ColorRules {
       colorMode: 'CMYK (część drukarni przyjmie RGB – zapytaj)',
       profile: 'wg drukarni (np. ISO Coated v2 / FOGRA39)',
       tac: 'do ok. 300 %',
+      profileShort: 'wg drukarni',
       dpi: 150,
       dpiText: '100–150 dpi w skali 1:1 (z daleka wystarczy 72–100)',
-      blackText: 'tekst: 100 % K',
-      richBlack: 'aple: C40 M30 Y30 K100',
+      dpiShort: '100–150 dpi',
+      blackText: 'tekst 100 % K',
+      blackShort: '100 % K',
+      richBlack: 'aple C40 M30 Y30 K100',
       pdf: 'PDF/X-4 lub PDF/X-1a, ewentualnie TIFF bez warstw',
+      pdfShort: 'PDF/X-4',
     };
   }
   const coated = paper === 'coated';
@@ -162,10 +174,14 @@ function baseRules(method: PrintMethod, paper: PaperKind): ColorRules {
     colorMode: 'CMYK – bez RGB i kolorów dodatkowych',
     profile: coated ? 'ISO Coated v2 300% (FOGRA39) lub PSO Coated v3 (FOGRA51)' : 'PSO Uncoated ISO12647 (FOGRA47) lub PSO Uncoated v3 (FOGRA52)',
     tac: coated ? 'max 300 %' : 'max 260–280 %',
+    profileShort: coated ? 'ISO Coated v2 (FOGRA39)' : 'PSO Uncoated (FOGRA47)',
     dpi: 300,
-    dpiText: 'zdjęcia 300 dpi w skali 1:1 (min. 250), grafika kreskowa 1200 dpi',
-    blackText: 'tekst: 100 % K z nadrukiem (overprint)',
-    richBlack: coated ? 'aple: C50 M40 Y40 K100' : 'aple: C40 M30 Y30 K100',
+    dpiText: '300 dpi w skali 1:1 (min. 250); grafika kreskowa 1200 dpi',
+    dpiShort: '300 dpi',
+    blackText: 'tekst 100 % K z nadrukiem (overprint)',
+    blackShort: '100 % K',
+    richBlack: coated ? 'aple C50 M40 Y40 K100' : 'aple C40 M30 Y30 K100',
     pdf: method === 'offset' ? 'PDF/X-1a:2001 lub PDF/X-4' : 'PDF/X-4 lub PDF/X-1a (wysoka jakość)',
+    pdfShort: method === 'offset' ? 'PDF/X-1a' : 'PDF/X-4',
   };
 }

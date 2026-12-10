@@ -1,8 +1,9 @@
 /**
  * Generator specyfikacji pliku do druku w trzech krokach: produkt (także własny), format i druk
  * (technika, papier, kolory, zadruk, folia, dodatki, liczba stron, program).
- * Wynik: rysunek spadu i pola bezpiecznego, trzy najważniejsze wymiary, jedna krótka lista
- * „Plik do druku” i uwagi – do skopiowania, wydruku, linku lub e-maila.
+ * Wynik: rysunek spadu i pola bezpiecznego z trzema wymiarami, krótkie kafelki „Plik do druku”
+ * (kolory, rozdzielczość, format, profil, czerń, strony), reszta pod „Więcej szczegółów” i uwagi.
+ * PDF, kopiowany tekst i e-mail zawierają pełną listę.
  */
 import { mmToPx } from '@printcalc/core';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -42,6 +43,8 @@ interface SpecRow {
 /** Dodatki zaznaczane od razu dla produktów, które prawie zawsze ich wymagają. */
 const DEFAULT_EXTRAS: Partial<Record<ProductKey, Extra[]>> = { packaging: ['diecut', 'crease'], folders: ['diecut', 'crease'] };
 const EXTRA_KEYS = EXTRAS.map((e) => e.value);
+const FILE_NAME_LABEL = 'Nazwa pliku';
+const TILE_GAP = 8;
 
 export function SpecScreen() {
   const theme = useTheme();
@@ -66,6 +69,8 @@ export function SpecScreen() {
   const [allProducts, setAllProducts] = useState(false);
   const [allFormats, setAllFormats] = useState(false);
   const [msg, setMsg] = useState('');
+  const [showDetails, setShowDetails] = useState(false);
+  const [factsWidth, setFactsWidth] = useState(0);
 
   // Otwarcie linku do specyfikacji: ustawiamy produkt, format, spady, margines i druk z adresu.
   const params = useLocalSearchParams<{ c?: string; n?: string; w?: string; h?: string; b?: string; s?: string; m?: string; p?: string; f?: string; k?: string; d?: string; pc?: string; fo?: string; x?: string; pg?: string; sw?: string }>();
@@ -139,31 +144,57 @@ export function SpecScreen() {
   const chosenExtras = EXTRAS.filter((e) => extras.includes(e.value));
   const spots = [...(colors === 'pantone' ? [`Pantone ×${pantones}`] : []), ...chosenExtras.filter((e) => e.spot).map((e) => e.spot!)];
   const blank = isBook && pages % 4 ? 4 - (pages % 4) : 0;
-  const pagesText =
-    sides === 1
+  const pagesText = isBook
+    ? `wnętrze: ${pages} stron po kolei (pojedyncze strony)${blank ? ` – dodaj ${blank} puste do wielokrotności 4` : ''}; okładka osobno jako rozkładówka`
+    : sides === 1
       ? '1 strona'
       : category === 'folded'
         ? '2 strony: zewnętrzna i wewnętrzna'
-        : isBook
-          ? `wnętrze: ${pages} stron po kolei (pojedyncze strony)${blank ? ` – dodaj ${blank} puste do wielokrotności 4` : ''}; okładka osobno jako rozkładówka`
-          : '2 strony w jednym PDF: awers, rewers';
-  const colorText = colors === 'bw' ? 'tylko czerń (K) lub skala szarości' : colors === 'pantone' ? `CMYK + ${pantones} Pantone jako kolory dodatkowe` : method === 'large' ? 'CMYK (część drukarni przyjmie RGB)' : 'CMYK, bez RGB';
+        : '2 strony w jednym PDF: awers, rewers';
+  const pagesShort = isBook ? `${pages}${blank ? ` + ${blank} puste` : ''} + okładka` : sides === 1 ? '1 strona' : category === 'folded' ? '2: zewnętrzna i wewnętrzna' : '2: awers i rewers';
+  const colorText = colors === 'bw' ? 'tylko czerń (K) lub skala szarości' : colors === 'pantone' ? `CMYK + ${pantones} Pantone jako kolory dodatkowe` : method === 'large' ? 'CMYK (część drukarni przyjmie RGB)' : 'CMYK, bez RGB i kolorów dodatkowych';
   const swLabel = SOFTWARE.find((x) => x.value === software)!.label;
   const howToExport = exportHint(software, bleed, rules.pdf);
   const withPx = software === 'photoshop' || software === 'canva' || software === 'affinity';
 
-  // Jedna krótka lista – tylko to, czego potrzebuje grafik i drukarnia.
-  const rows: SpecRow[] = [
-    { label: 'Druk', value: `${methodLabel}${paperLabel ? ` · ${paperLabel}` : ''} · ${code}${lam !== 'none' ? ` · folia ${lamLabel}` : ''}` },
+  const printText = `${methodLabel}${paperLabel ? ` · ${paperLabel}` : ''}${lam !== 'none' ? ` · folia ${lamLabel}` : ''}`;
+  const colorShort = colors === 'bw' ? 'Czerń (K)' : colors === 'pantone' ? `CMYK + ${pantones} Pantone` : 'CMYK';
+  const pxSize = `${fmtInt(mmToPx(bw, rules.dpi))} × ${fmtInt(mmToPx(bh, rules.dpi))} px`;
+
+  // Na ekranie: tylko najważniejsze ustawienia, każde w jednym krótkim kafelku.
+  const facts: SpecRow[] = [
+    { label: 'Kolory', value: `${colorShort} · ${code}` },
+    { label: 'Rozdzielczość', value: rules.dpiShort },
+    { label: 'Format pliku', value: rules.pdfShort },
+    { label: 'Profil ICC', value: rules.profileShort },
+    { label: 'Czarny tekst', value: rules.blackShort },
+    { label: 'Strony', value: pagesShort },
+    ...(withPx ? [{ label: `Wymiar w px (${rules.dpi} dpi)`, value: pxSize }] : []),
+    ...(spots.length ? [{ label: 'Kolory dodatkowe', value: spots.join(', ') }] : []),
+  ];
+  // Rzadziej potrzebne – zwinięte pod „Więcej szczegółów”.
+  const details: SpecRow[] = [
+    { label: 'Limit farby (TAC)', value: rules.tac },
+    { label: 'Czerń', value: `${rules.blackText}, ${rules.richBlack}` },
+    { label: 'Zdjęcia i grafika', value: rules.dpiText },
     { label: 'Format pliku', value: rules.pdf },
-    { label: 'Kolor', value: `${colorText} · limit farby ${rules.tac}` },
     { label: 'Profil ICC', value: rules.profile },
-    { label: 'Czerń', value: `${rules.blackText}; ${rules.richBlack}` },
+    ...(isBook ? [{ label: 'Strony', value: pagesText }] : []),
+    { label: FILE_NAME_LABEL, value: fileName },
+  ];
+  // Pełna lista do PDF, kopiowanego tekstu i e-maila.
+  const rows: SpecRow[] = [
+    { label: 'Druk', value: `${printText} · ${code}` },
+    { label: 'Kolory', value: colorText },
+    { label: 'Format pliku', value: rules.pdf },
+    { label: 'Profil ICC', value: rules.profile },
+    { label: 'Limit farby', value: rules.tac },
+    { label: 'Czerń', value: `${rules.blackText}, ${rules.richBlack}` },
     { label: 'Zdjęcia', value: rules.dpiText },
-    ...(withPx ? [{ label: `Wymiar w ${rules.dpi} dpi`, value: `${fmtInt(mmToPx(bw, rules.dpi))} × ${fmtInt(mmToPx(bh, rules.dpi))} px` }] : []),
+    ...(withPx ? [{ label: `Wymiar w ${rules.dpi} dpi`, value: pxSize }] : []),
     { label: 'Strony', value: pagesText },
     ...(spots.length ? [{ label: 'Kolory dodatkowe', value: spots.join(', ') }] : []),
-    { label: 'Nazwa pliku', value: fileName },
+    { label: FILE_NAME_LABEL, value: fileName },
     ...(howToExport ? [{ label: `Eksport (${swLabel})`, value: howToExport }] : []),
   ];
   const notes = [...cs.notes, ...(LAMINATION_NOTES[lam] ? [LAMINATION_NOTES[lam]!] : []), ...chosenExtras.map((e) => e.note), ...(colors === 'pantone' ? ['Kolory Pantone nazwij dokładnie jak we wzorniku (np. PANTONE 186 C) i nie zamieniaj ich na CMYK.'] : [])];
@@ -204,12 +235,12 @@ export function SpecScreen() {
     ].join('\n');
 
   const asHtml = () => `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Specyfikacja – ${esc(productName)}</title>
-<style>*{box-sizing:border-box}body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:28px;font-size:13px;line-height:1.4}
+<style>*{box-sizing:border-box}body{font-family:Inter,-apple-system,Helvetica,Arial,sans-serif;color:#111;margin:28px;font-size:13px;line-height:1.4;font-feature-settings:"calt" 0}
 .head{border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:16px}.kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5c6670;font-weight:600}h1{font-size:21px;margin:2px 0 0}
 .figs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}.fig{border:1px solid #dbe0e5;border-radius:10px;padding:10px 12px}.fig b{display:block;font-size:19px;margin-top:2px}.lbl{color:#5c6670;font-size:11px}
 h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5c6670;margin:16px 0 4px}table{border-collapse:collapse;width:100%}td{padding:6px 0;border-bottom:1px solid #e6e9ed;vertical-align:top}td:first-child{color:#5c6670;width:36%;padding-right:12px}li{margin:4px 0}section{break-inside:avoid}</style></head><body>
-${companyHtml()}<div class="head"><div class="kicker">Specyfikacja pliku do druku</div><h1>${esc(productName)} · ${esc(formatName)}</h1></div>
-<div class="figs"><div class="fig"><span class="lbl">Plik ze spadem</span><b>${fmtNum(bw, 1)} × ${fmtNum(bh, 1)} mm</b></div><div class="fig"><span class="lbl">Format netto</span><b>${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm</b></div><div class="fig"><span class="lbl">Druk</span><b>${esc(methodLabel)} · ${esc(code)}</b></div></div>
+${companyHtml()}<div class="head"><div class="kicker">Specyfikacja pliku do druku</div><h1>${esc(productName)} · ${esc(formatName)}</h1><div class="lbl" style="font-size:13px;margin-top:2px">${esc(printText)}</div></div>
+<div class="figs"><div class="fig"><span class="lbl">Plik ze spadem</span><b>${fmtNum(bw, 1)} × ${fmtNum(bh, 1)} mm</b></div><div class="fig"><span class="lbl">Format netto</span><b>${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm</b></div><div class="fig"><span class="lbl">Kolory</span><b>${esc(colorShort)} · ${esc(code)}</b></div></div>
 <section><h2>Wymiary</h2><table>${dims.map((r) => `<tr><td>${esc(r.label)}</td><td>${esc(r.value)}</td></tr>`).join('')}</table></section>
 <section><h2>Plik do druku</h2><table>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${esc(r.value)}</td></tr>`).join('')}</table></section>
 ${notes.length ? `<section><h2>Uwagi</h2><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}
@@ -466,31 +497,88 @@ ${notes.length ? `<section><h2>Uwagi</h2><ul>${notes.map((n) => `<li>${esc(n)}</
       <Card style={{ gap: spacing.lg }}>
         <View style={{ gap: 2 }}>
           <SectionLabel style={styles.flatLabel}>Specyfikacja</SectionLabel>
-          <Text variant="bodySemibold">{`${productName} · ${formatName}`}</Text>
+          <Text variant="screenTitle">{`${productName} · ${formatName}`}</Text>
           <Text variant="label" color="muted">
-            {rows[0]!.value}
+            {printText}
           </Text>
         </View>
+
+        {/* Wymiary: rysunek i legenda w tych samych oznaczeniach */}
         <View style={styles.summary}>
-          <SafeAreaPreview w={w} h={h} bleed={bleed} safe={safe} />
+          {/* Na bardzo wąskim telefonie mniejszy rysunek – główny wymiar zostaje w jednej linii. */}
+          <SafeAreaPreview w={w} h={h} bleed={bleed} safe={safe} small={factsWidth > 0 && factsWidth < 300} />
           <View style={{ flex: 1, minWidth: 0, gap: spacing.md }}>
-            <Big label={bleed > 0 ? `Plik ze spadem (+${fmtNum(bleed, 1)} mm z każdej strony)` : 'Plik (bez spadu)'} value={`${fmtNum(bw, 1)} × ${fmtNum(bh, 1)} mm`} kind="bleed" />
-            <Big label="Format netto (linia cięcia)" value={`${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm`} sub={selected?.folded ? `po złożeniu ${fmtNum(selected.folded.width, 1)} × ${fmtNum(selected.folded.height, 1)} mm` : undefined} kind="trim" />
-            <Big label="Pole bezpieczne (tekst, logo)" value={`${fmtNum(sw, 1)} × ${fmtNum(sh, 1)} mm`} sub={`${fmtNum(safe, 1)} mm od cięcia`} kind="safe" />
+            <Big label={bleed > 0 ? `Wymiar pliku – ze spadem ${fmtNum(bleed, 1)} mm` : 'Wymiar pliku – bez spadu'} value={`${fmtNum(bw, 1)} × ${fmtNum(bh, 1)} mm`} kind="bleed" />
+            <Big label="Format po obcięciu" value={`${fmtNum(w, 1)} × ${fmtNum(h, 1)} mm`} sub={selected?.folded ? `po złożeniu ${fmtNum(selected.folded.width, 1)} × ${fmtNum(selected.folded.height, 1)} mm` : undefined} kind="trim" />
+            <Big label="Pole na tekst i logo" value={`${fmtNum(sw, 1)} × ${fmtNum(sh, 1)} mm`} sub={`${fmtNum(safe, 1)} mm od linii cięcia`} kind="safe" />
           </View>
         </View>
+
+        {/* Najważniejsze ustawienia pliku – krótkie kafelki */}
         <View>
-          <SectionLabel style={[styles.flatLabel, { marginBottom: spacing.xs }]}>Plik do druku</SectionLabel>
-          {rows.slice(1).map((r, i) => (
-            <View key={r.label} style={[styles.row, { borderTopColor: theme.border }, i === 0 && { borderTopWidth: 0 }]}>
-              <Text variant="label" color="muted" style={styles.rowLabel}>
-                {r.label}
+          <SectionLabel style={[styles.flatLabel, { marginBottom: spacing.sm }]}>Plik do druku</SectionLabel>
+          <View style={styles.facts} onLayout={(e) => setFactsWidth(e.nativeEvent.layout.width)}>
+            {facts.map((f) => {
+              const cols = factsWidth >= 430 ? 3 : 2;
+              const width = factsWidth ? (factsWidth - TILE_GAP * (cols - 1)) / cols : undefined;
+              return (
+                <View key={f.label} style={[styles.fact, { backgroundColor: theme.field }, width ? { width } : { flexBasis: '46%', flexGrow: 1 }]}>
+                  <Text variant="small" color="muted" numberOfLines={1}>
+                    {f.label}
+                  </Text>
+                  <Text variant="bodySemibold" selectable>
+                    {f.value}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {howToExport ? (
+          <View style={{ gap: spacing.xs }}>
+            <SectionLabel style={styles.flatLabel}>{`Eksport z programu ${swLabel}`}</SectionLabel>
+            <Text variant="label" selectable>
+              {howToExport}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Reszta na życzenie */}
+        <View>
+          <Pressable
+            onPress={() => setShowDetails((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showDetails }}
+            aria-expanded={showDetails}
+            style={({ pressed }) => [styles.detailsToggle, { borderTopColor: theme.border, opacity: pressed ? 0.7 : 1 }]}>
+            <Text variant="label" style={{ flex: 1 }}>
+              {showDetails ? 'Ukryj szczegóły' : 'Więcej szczegółów'}
+            </Text>
+            {showDetails ? null : (
+              <Text variant="small" color="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+                limit farby, czerń, nazwa pliku
               </Text>
-              <Text variant="body" selectable style={[styles.rowValue, Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : null]}>
-                {r.value}
-              </Text>
+            )}
+            <View style={showDetails ? { transform: [{ rotate: '180deg' }] } : undefined}>
+              <ChevronDown color={theme.muted} />
             </View>
-          ))}
+          </Pressable>
+          {showDetails
+            ? details.map((r) => (
+                <View key={r.label} style={[styles.row, { borderTopColor: theme.border }]}>
+                  <Text variant="label" color="muted" style={styles.rowLabel}>
+                    {r.label}
+                  </Text>
+                  <Text
+                    variant="label"
+                    selectable
+                    style={[styles.rowValue, Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : null, r.label === FILE_NAME_LABEL && Platform.OS === 'web' ? ({ fontFeatureSettings: '"calt" 0' } as object) : null]}>
+                    {r.value}
+                  </Text>
+                </View>
+              ))
+            : null}
         </View>
       </Card>
 
@@ -514,7 +602,7 @@ ${notes.length ? `<section><h2>Uwagi</h2><ul>${notes.map((n) => `<li>${esc(n)}</
         <PillButton kind="secondary" title="Wyślij e-mailem" onPress={mail} style={styles.action} />
       </View>
       <PillButton kind="secondary" title="Policz arkusze dla tego formatu" onPress={toCalculator} />
-      <Label style={{ textAlign: 'center' }}>Wartości typowe dla polskich drukarni – potwierdź profil ICC, spady i limit farby z wybraną drukarnią.</Label>
+      <Label style={{ textAlign: 'center' }}>Wartości typowe – przed wysłaniem pliku potwierdź je z drukarnią.</Label>
     </>
   );
 
@@ -579,11 +667,11 @@ function Big({ label, value, sub, kind }: { label: string; value: string; sub?: 
 }
 
 /** Schemat: format brutto (spad), netto (linia cięcia) i pole bezpieczne. */
-function SafeAreaPreview({ w, h, bleed, safe }: { w: number; h: number; bleed: number; safe: number }) {
+function SafeAreaPreview({ w, h, bleed, safe, small }: { w: number; h: number; bleed: number; safe: number; small?: boolean }) {
   const theme = useTheme();
   const bw = w + 2 * bleed;
   const bh = h + 2 * bleed;
-  const scale = Math.min(120 / bw, 140 / bh);
+  const scale = small ? Math.min(72 / bw, 100 / bh) : Math.min(120 / bw, 140 / bh);
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: Math.max(bw * scale, 40), alignItems: 'center' }}>
       <View style={{ width: bw * scale, height: bh * scale, backgroundColor: theme.field, borderRadius: 3, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}>
@@ -606,7 +694,10 @@ const styles = StyleSheet.create({
   method: { flexGrow: 1, flexBasis: 90, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   option: { gap: spacing.sm },
   twoOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
+  fact: { borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, gap: 2, minWidth: 0 },
+  detailsToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, paddingBottom: 4, minHeight: 40 },
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: 2, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 9 },
   rowLabel: { width: 128, flexShrink: 0 },
   // Na telefonie etykieta trafia nad wartość (łamanie wiersza), na szerszym ekranie stoją obok siebie.
