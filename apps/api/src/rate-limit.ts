@@ -27,8 +27,21 @@ export class RateLimiter {
     return bucket.count > limit ? Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) : 0;
   }
 
-  private sweep(now: number): void {
+  /**
+   * Usuwa wygasłe liczniki. Serwer woła to co minutę – klucze zawierają adres IP albo e-mail, więc nie mogą
+   * zostawać w pamięci dłużej, niż trwa okno limitu (najwyżej godzina).
+   */
+  purge(now: number = this.now()): void {
     for (const [key, bucket] of this.buckets) if (bucket.resetAt <= now) this.buckets.delete(key);
+  }
+
+  /** Liczba pamiętanych liczników. */
+  get size(): number {
+    return this.buckets.size;
+  }
+
+  private sweep(now: number): void {
+    this.purge(now);
     // Zabezpieczenie przed zalaniem pamięci: gdy mimo sprzątania jest za dużo wpisów, znikają najstarsze
     // (Map pamięta kolejność dodania). Nie zerujemy wszystkiego – to skasowałoby też liczniki zgadywania haseł.
     let extra = this.buckets.size - Math.floor(MAX_KEYS * 0.9);

@@ -131,7 +131,7 @@ export function AuthFlow({
   const create = async () => {
     if (busy || closed) return;
     if ([...password].length < MIN_PASSWORD) return setError(`Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`);
-    if (!accepted) return setError('Zaznacz zgodę na regulamin i politykę prywatności.');
+    if (!accepted) return setError('Zaznacz, że akceptujesz regulamin i znasz politykę prywatności.');
     setBusy(true);
     setError(null);
     try {
@@ -206,10 +206,10 @@ export function AuthFlow({
               <Field label="Imię lub nazwa firmy" optional>
                 <TextField value={name} onChangeText={setName} onSubmitEditing={create} accessibilityLabel="Imię lub nazwa firmy" autoComplete="name" textContentType="name" maxLength={80} />
               </Field>
-              <Checkbox checked={accepted} onChange={setAccepted} label="Akceptuję regulamin i politykę prywatności">
+              <Checkbox checked={accepted} onChange={setAccepted} label="Akceptuję regulamin i znam politykę prywatności">
                 <Pressable onPress={() => setAccepted((v) => !v)} accessible={false}>
                   <Text variant="label" color="muted">
-                    Akceptuję {doc('regulamin', 'regulamin')} i {doc('politykę prywatności', 'polityka-prywatnosci')}.
+                    Akceptuję {doc('regulamin', 'regulamin')} i znam {doc('politykę prywatności', 'polityka-prywatnosci')}.
                   </Text>
                 </Pressable>
               </Checkbox>

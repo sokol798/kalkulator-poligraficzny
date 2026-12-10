@@ -15,8 +15,8 @@ export const SITE = {
   /** Firma, w której wynajmowany jest serwer kont (wymieniana w polityce prywatności, gdy konta są włączone). */
   accountsHost: 'OVHcloud',
   /** Data wejścia w życie dokumentów. Zmień ją także przy włączaniu kont – treść dokumentów jest wtedy inna. */
-  legalDate: '9 grudnia 2026 r.',
-  version: '1.25.0',
+  legalDate: '10 grudnia 2026 r.',
+  version: '1.25.1',
 } as const;
 
 /**

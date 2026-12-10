@@ -10,6 +10,15 @@
  * To nie jest porada prawna – przy działalności gospodarczej warto dać je do przejrzenia prawnikowi.
  */
 import { ACCOUNTS_ENABLED, contactLine, SITE } from '@/config/site';
+import { HISTORY_LIMIT } from '@/store/app-store';
+
+/**
+ * Fakty o serwerze kont podawane w dokumentach. Muszą zgadzać się z apps/api/src/app.ts
+ * (SESSION_TTL, MAX_SESSIONS, RESET_TTL_MINUTES) – przy zmianie trzeba poprawić oba miejsca.
+ */
+const SESSION_DAYS = 60;
+const MAX_SESSIONS = 20;
+const RESET_LINK_MINUTES = 60;
 
 export interface LegalSection {
   title: string;
@@ -55,8 +64,8 @@ export function termsSections(): LegalSection[] {
           ACCOUNTS_ENABLED
             ? `Wszystkie usługi Serwisu są bezpłatne. Narzędzia są dostępne bez rejestracji, zakładania konta i podawania danych osobowych. Konto jest dobrowolne – jego zasady opisuje § ${no('account')}.`
             : 'Wszystkie usługi Serwisu są bezpłatne i dostępne bez rejestracji, zakładania konta i podawania danych osobowych.',
-          'Serwis udostępnia narzędzia do orientacyjnych obliczeń poligraficznych: (1) kalkulator poligraficzny – liczba użytków na arkuszu (z obrotem o 90°), liczba arkuszy na nakład z naddatkiem, waga i koszt papieru, orientacyjna wycena zlecenia (druk jedno- lub dwustronny, przygotowanie, obróbka, narzut, VAT), porównanie nakładów, szacunkowa liczba cięć oraz karta zlecenia z eksportem do PDF i CSV; (2) kalkulator klasyczny; (3) przelicznik – jednostki długości, DPI i piksele, przydatność zdjęcia do druku, waga papieru, grubość papieru i grzbietu, powierzchnia, skalowanie; (4) generator specyfikacji pliku do druku; (5) bazę drukarni; (6) poradniki opisujące sposób liczenia.',
-          'Serwis umożliwia też zapisanie ustawień, własnych formatów i arkuszy oraz historii obliczeń na urządzeniu Użytkownika, skopiowanie wyniku lub specyfikacji do schowka oraz przygotowanie linku do obliczenia albo specyfikacji, który Użytkownik może przekazać innym osobom.',
+          'Serwis udostępnia narzędzia do orientacyjnych obliczeń poligraficznych: (1) kalkulator poligraficzny – liczba użytków na arkuszu (z obrotem o 90°) z podglądem układu, liczba arkuszy na nakład z naddatkiem, waga i koszt papieru, podpowiedź oszczędniejszego arkusza, orientacyjna wycena zlecenia (druk jedno- lub dwustronny, przygotowanie, obróbka, narzut, VAT), szacunkowa liczba cięć oraz karta zlecenia, którą można pobrać jako plik PDF lub udostępnić; (2) kalkulator klasyczny; (3) przelicznik – jednostki długości, DPI i piksele, przydatność zdjęcia do druku, waga papieru, grubość papieru i grzbietu, powierzchnia, skalowanie; (4) generator specyfikacji pliku do druku – gotową specyfikację można wydrukować lub zapisać jako PDF, skopiować albo wysłać e-mailem z własnego programu pocztowego; (5) bazę drukarni; (6) poradniki opisujące sposób liczenia.',
+          `Serwis umożliwia też zapisanie ustawień, własnych formatów i arkuszy oraz historii obliczeń na urządzeniu Użytkownika (historia mieści do ${HISTORY_LIMIT} obliczeń – po przekroczeniu tej liczby najstarsze są usuwane), eksport historii do pliku CSV, skopiowanie wyniku lub specyfikacji do schowka oraz przygotowanie linku do obliczenia albo specyfikacji, który Użytkownik może przekazać innym osobom.`,
           'Specyfikacja do druku zawiera typowe wymagania drukarni (spady, profile ICC, limity farby, rozdzielczość). Konkretna drukarnia może mieć inne wymagania – należy je potwierdzić przed przygotowaniem pliku.',
           'Baza drukarni to informacyjna lista firm poligraficznych z danymi kontaktowymi z ich publicznych stron internetowych. Nie jest reklamą, ofertą ani rekomendacją. Usługodawca nie pośredniczy w zleceniach i nie odpowiada za usługi wymienionych firm ani za treść ich stron. Dane mogły się zmienić – przed zleceniem należy je potwierdzić u źródła. Każda drukarnia może zgłosić poprawkę albo usunięcie swojego wpisu, pisząc na adres kontaktowy Serwisu; wpis poprawiamy lub usuwamy bez zbędnej zwłoki.',
           `Usługodawca może rozwijać, zmieniać lub wycofywać poszczególne funkcje Serwisu, a także zakończyć jego udostępnianie. Dane zapisane na urządzeniu Użytkownika pozostają wtedy pod jego kontrolą (§ ${no('contract')}).`,
@@ -71,6 +80,7 @@ export function termsSections(): LegalSection[] {
           `Korzystanie z internetu wiąże się z typowymi zagrożeniami, takimi jak złośliwe oprogramowanie czy strony podszywające się pod znane serwisy. Zalecamy aktualizowanie przeglądarki i systemu oraz sprawdzanie, czy adres w pasku przeglądarki to ${SITE.url}.`,
           `Dane zapisane w Serwisie są przechowywane na urządzeniu Użytkownika – może je zobaczyć każda osoba mająca dostęp do tego urządzenia i profilu przeglądarki. Na urządzeniu współdzielonym warto po pracy usunąć dane (Ustawienia › Usuń dane z tego urządzenia).${accountNote(`Po zalogowaniu na konto kopia tych danych jest też przechowywana na serwerze Usługodawcy (§ ${no('account')}).`)}`,
           'Link do obliczenia lub specyfikacji zawiera wprowadzone parametry w adresie strony. Każdy, kto otrzyma link, zobaczy te parametry.',
+          'Funkcje „Udostępnij” i „Wyślij e-mailem” przekazują przygotowaną treść do okna udostępniania albo programu pocztowego na urządzeniu Użytkownika. Serwis sam niczego nie wysyła – o tym, czy i do kogo treść trafi, decyduje Użytkownik.',
           'Odnośniki w bazie drukarni (strona internetowa, telefon, e-mail) otwierają zewnętrzne strony lub aplikacje (przeglądarkę, telefon, program pocztowy). Za ich treść i zasady prywatności odpowiadają ich właściciele.',
         ],
       },
@@ -90,11 +100,13 @@ export function termsSections(): LegalSection[] {
               title: 'Konto',
               paragraphs: [
                 'Konto jest dobrowolne i bezpłatne – wszystkie narzędzia Serwisu działają także bez niego. Konto służy do przechowywania na serwerze Usługodawcy kopii ustawień, własnych formatów i arkuszy oraz historii obliczeń i do ich synchronizacji między urządzeniami Użytkownika.',
-                'Aby założyć konto, należy podać własny adres e-mail, ustalić hasło (co najmniej 8 znaków) i zaakceptować Regulamin. Nazwa (np. imię lub nazwa firmy) jest opcjonalna. Z jednego konta można korzystać na wielu urządzeniach.',
+                'Logowanie i zakładanie konta odbywają się w jednym oknie. Po wpisaniu adresu e-mail Serwis sprawdza, czy istnieje konto z tym adresem, i prosi o hasło albo – gdy konta jeszcze nie ma – o ustalenie hasła do nowego konta.',
+                'Aby założyć konto, należy podać własny adres e-mail, ustalić hasło (co najmniej 8 znaków) i zaakceptować Regulamin. Nazwa (np. imię lub nazwa firmy) jest opcjonalna. Adres e-mail nie jest potwierdzany osobną wiadomością, dlatego należy wpisać go starannie – na ten adres wysyłamy link do ustawienia nowego hasła. Adresu e-mail przypisanego do konta nie można zmienić w Profilu.',
+                `Z jednego konta można korzystać na wielu urządzeniach – jednocześnie na najwyżej ${MAX_SESSIONS}; zalogowanie na kolejnym kończy sesję na urządzeniu używanym najdawniej. Sesja wygasa po ${SESSION_DAYS} dniach nieużywania – trzeba wtedy zalogować się ponownie. Konto przechowuje do ${HISTORY_LIMIT} obliczeń w historii; łączny rozmiar danych na koncie jest ograniczony ze względów technicznych.`,
                 'Umowa o prowadzenie konta zostaje zawarta z chwilą rejestracji, na czas nieoznaczony. Użytkownik może ją rozwiązać w każdej chwili, bez podawania przyczyny i bez kosztów, usuwając konto (Profil › Usuń konto). Usunięcie konta usuwa z serwera konto i zapisane na nim dane; dane zapisane na urządzeniu pozostają.',
-                'Użytkownik powinien zachować hasło w tajemnicy, nie używać go w innych serwisach i wylogować się po pracy na urządzeniu współdzielonym. W Profilu może zmienić nazwę i hasło oraz wylogować się na wszystkich urządzeniach.',
-                'Jeśli Użytkownik zapomni hasła, może ustawić nowe za pomocą jednorazowego linku wysyłanego na adres e-mail konta, a gdy wysyłka wiadomości nie jest dostępna – kontaktując się z Usługodawcą.',
-                'Usługodawca może usunąć konto lub zakończyć prowadzenie kont z ważnych przyczyn: gdy Użytkownik narusza Regulamin lub przepisy prawa (np. próbuje obejść zabezpieczenia albo założył konto na cudzy adres e-mail) albo gdy Usługodawca kończy świadczenie tej usługi. O zakończeniu prowadzenia kont Usługodawca poinformuje w Serwisie z co najmniej 14-dniowym wyprzedzeniem, tak aby Użytkownik mógł pobrać swoje dane na urządzenie – wystarczy się zalogować.',
+                'Użytkownik powinien zachować hasło w tajemnicy, nie używać go w innych serwisach i wylogować się po pracy na urządzeniu współdzielonym. W Profilu może zmienić nazwę i hasło oraz wylogować się na wszystkich urządzeniach. Zmiana hasła kończy sesje na pozostałych urządzeniach.',
+                `Jeśli Użytkownik zapomni hasła, może ustawić nowe za pomocą jednorazowego linku wysyłanego na adres e-mail konta (link jest ważny ${RESET_LINK_MINUTES} minut), a gdy wysyłka wiadomości nie jest dostępna – kontaktując się z Usługodawcą. Ustawienie nowego hasła kończy wszystkie dotychczasowe sesje.`,
+                `Usługodawca może usunąć konto lub zakończyć prowadzenie kont z ważnych przyczyn: gdy Użytkownik narusza Regulamin lub przepisy prawa (np. próbuje obejść zabezpieczenia, założył konto na cudzy adres e-mail albo przechowuje na koncie treści bezprawne) albo gdy Usługodawca kończy świadczenie tej usługi. O usunięciu konta z powodu naruszenia i o jego przyczynie Usługodawca informuje na adres e-mail konta; Użytkownik może złożyć reklamację (§ ${no('complaints')}). O zakończeniu prowadzenia kont Usługodawca poinformuje w Serwisie z co najmniej 14-dniowym wyprzedzeniem, tak aby Użytkownik mógł pobrać swoje dane na urządzenie – wystarczy się zalogować.`,
                 'Konto jest usługą dodatkową, świadczoną bez gwarancji nieprzerwanej dostępności. Synchronizacja nie zastępuje kopii zapasowej – ważne dane warto przechowywać także poza Serwisem (np. jako plik PDF lub CSV).',
               ],
             },
@@ -117,6 +129,9 @@ export function termsSections(): LegalSection[] {
           ACCOUNTS_ENABLED
             ? 'Użytkownik nie publikuje w Serwisie treści widocznych dla innych osób. Dane wpisywane w Serwisie (np. dane firmy na wydrukach) pozostają na jego urządzeniu, a po zalogowaniu także na jego koncie – inni użytkownicy ich nie widzą.'
             : 'Użytkownik nie publikuje w Serwisie treści widocznych dla innych osób. Dane wpisywane w Serwisie (np. dane firmy na wydrukach) pozostają na jego urządzeniu.',
+          ...withAccounts(
+            `Usługodawca nie przegląda na bieżąco danych zapisanych na kontach i nie stosuje wobec nich automatycznej moderacji. Punkt kontaktowy w rozumieniu art. 11 i 12 rozporządzenia (UE) 2022/2065 (akt o usługach cyfrowych): ${contactLine()} – można pisać po polsku lub po angielsku. Tą samą drogą można zgłosić treść bezprawną przechowywaną w Serwisie.`,
+          ),
           `Serwis, jego kod, wygląd, teksty i zestawienie bazy drukarni są chronione prawem autorskim. Prawa przysługują ${SITE.owner}, z wyjątkiem komponentów udostępnionych na licencjach otwartych wymienionych w zakładce „Licencje”. Wyniki obliczeń, karty zlecenia i specyfikacje Użytkownik może swobodnie wykorzystywać we własnej pracy.`,
         ],
       },
@@ -165,7 +180,7 @@ export function privacySections(): LegalSection[] {
             : 'Serwis nie wymaga konta i nie prosi o dane osobowe. Nie ma własnego serwera, który zapisywałby dane użytkowników lub wyniki obliczeń.',
           'Serwis nie używa plików cookies, narzędzi analitycznych (np. Google Analytics), pikseli reklamowych, reklam ani profilowania. Nie podejmujemy wobec nikogo decyzji opartych wyłącznie na zautomatyzowanym przetwarzaniu.',
           ACCOUNTS_ENABLED
-            ? `Serwis nie pobiera zasobów z serwerów firm trzecich – czcionki i ikony są dostarczane razem ze stroną. Zabezpieczenie strony (Content Security Policy) pozwala łączyć się tylko z serwerem kont (pkt ${no('account')}) i blokuje połączenia z innymi serwerami. Z serwerem kont Serwis łączy się dopiero wtedy, gdy otworzysz ekran logowania lub rejestracji albo jesteś zalogowany.`
+            ? `Serwis nie pobiera zasobów z serwerów firm trzecich – czcionki i ikony są dostarczane razem ze stroną. Zabezpieczenie strony (Content Security Policy) pozwala łączyć się tylko z serwerem kont (pkt ${no('account')}) i blokuje połączenia z innymi serwerami. Z serwerem kont Serwis łączy się dopiero wtedy, gdy otworzysz okno logowania (albo stronę logowania, rejestracji lub ustawiania nowego hasła) albo jesteś zalogowany.`
             : 'Serwis nie pobiera zasobów z serwerów firm trzecich – czcionki i ikony są dostarczane razem ze stroną, a zabezpieczenie strony (Content Security Policy) blokuje połączenia z innymi serwerami.',
         ],
       },
@@ -176,7 +191,7 @@ export function privacySections(): LegalSection[] {
           ACCOUNTS_ENABLED
             ? `Ustawienia (w tym dane firmy, jeśli wpiszesz je do wydruków), wprowadzone parametry, własne formaty i arkusze oraz historia obliczeń są zapisywane w pamięci Twojej przeglądarki (localStorage). Dopóki nie zalogujesz się na konto, nie są przesyłane do Administratora ani do nikogo innego – Administrator nie ma do nich dostępu. Co zmienia zalogowanie, opisuje pkt ${no('account')}.`
             : 'Ustawienia (w tym dane firmy, jeśli wpiszesz je do wydruków), wprowadzone parametry, własne formaty i arkusze oraz historia obliczeń są zapisywane wyłącznie w pamięci Twojej przeglądarki (localStorage). Nie są przesyłane do Administratora ani do nikogo innego – Administrator nie ma do nich dostępu.',
-          'Zapis historii obliczeń jest domyślnie wyłączony; możesz go włączyć w Ustawieniach (Historia › Zapisuj automatycznie). Obliczenie możesz też zapisać ręcznie.',
+          `Zapis historii obliczeń jest domyślnie wyłączony; możesz go włączyć w Ustawieniach (Historia › Zapisuj automatycznie). Obliczenie możesz też zapisać ręcznie. Historia mieści do ${HISTORY_LIMIT} obliczeń – po przekroczeniu tej liczby najstarsze są usuwane.`,
           'Aby Serwis działał bez internetu, przeglądarka przechowuje kopię plików strony (pamięć podręczna service workera). Są to wyłącznie pliki Serwisu – bez Twoich danych i bez parametrów otwieranych linków.',
           'Zapis danych na urządzeniu jest konieczny do świadczenia usługi, o którą prosisz (zapamiętanie ustawień i historii, działanie bez internetu), dlatego nie wymaga odrębnej zgody – art. 399 ust. 3 ustawy z dnia 12 lipca 2024 r. – Prawo komunikacji elektronicznej. Dokładną listę zapisywanych informacji zawiera Polityka cookies.',
           `Dane usuniesz w każdej chwili: Ustawienia › Usuń dane z tego urządzenia albo przez usunięcie danych witryny w ustawieniach przeglądarki (usuwa to także kopię plików strony).${accountNote('Jeśli jesteś zalogowany, ta opcja najpierw Cię wylogowuje – dane na koncie pozostają, a samo konto usuniesz w Profilu.')}`,
@@ -189,11 +204,12 @@ export function privacySections(): LegalSection[] {
               title: 'Konto i synchronizacja',
               paragraphs: [
                 'Konto jest dobrowolne. Jeśli je założysz, na serwerze kont przetwarzamy: adres e-mail, nazwę (jeśli ją podasz), hasło – wyłącznie w postaci nieodwracalnego skrótu kryptograficznego, więc go nie znamy – oraz daty utworzenia konta i ostatniej zmiany jego danych.',
-                'Okno logowania zaczyna od adresu e-mail: wysyłamy go do serwera kont, aby sprawdzić, czy istnieje konto z tym adresem, i pokazać pole hasła albo formularz nowego konta. Jeśli nie założysz konta, adres nie jest zapisywany.',
-                'Sesje logowania: dla każdego urządzenia, na którym się zalogujesz, serwer przechowuje skrót klucza logowania oraz daty utworzenia i ostatniego użycia sesji. Sesja wygasa po 60 dniach bez używania; wszystkie sesje zakończysz w Profilu (Wyloguj na wszystkich urządzeniach).',
+                'Okno logowania zaczyna od adresu e-mail: wysyłamy go do serwera kont, aby sprawdzić, czy istnieje konto z tym adresem, i pokazać pole hasła albo formularz nowego konta. Jeśli nie założysz konta, adres nie trafia do bazy danych.',
+                `Sesje logowania: dla każdego urządzenia, na którym się zalogujesz, serwer przechowuje skrót klucza logowania oraz daty utworzenia i ostatniego użycia sesji. Sesja wygasa po ${SESSION_DAYS} dniach bez używania. Jednocześnie może działać najwyżej ${MAX_SESSIONS} sesji – kolejne logowanie kończy tę używaną najdawniej. Wszystkie sesje zakończysz w Profilu (Wyloguj na wszystkich urządzeniach); kończy je też ustawienie nowego hasła.`,
+                `Nowe hasło: gdy poprosisz o link do ustawienia hasła, serwer przechowuje skrót jednorazowego kodu z tego linku. Kod jest ważny ${RESET_LINK_MINUTES} minut; po użyciu albo wygaśnięciu jest usuwany.`,
                 'Dane synchronizowane: ustawienia (w tym dane firmy, jeśli wpiszesz je do wydruków), własne formaty i arkusze oraz zapisana historia obliczeń, razem z datami ich zmian. Po usunięciu pozycji serwer przechowuje – najdłużej przez 180 dni – sam jej identyfikator i datę usunięcia, aby usunięcie dotarło na pozostałe urządzenia. Bieżące, niezapisane obliczenie nie jest wysyłane.',
                 'Cel i podstawa: prowadzenie konta i synchronizacja danych między Twoimi urządzeniami (art. 6 ust. 1 lit. b RODO – wykonanie umowy o prowadzenie konta) oraz ochrona kont przed nieuprawnionym dostępem, w tym ograniczanie liczby prób logowania (art. 6 ust. 1 lit. f RODO – prawnie uzasadniony interes). Podanie danych jest dobrowolne, ale konieczne do założenia konta.',
-                'Adres IP: serwer kont używa go do ograniczania liczby prób logowania i rejestracji – trzyma go tylko w pamięci operacyjnej, najdłużej przez godzinę, i nie zapisuje w bazie danych. Adres IP może też przejściowo trafić do technicznych dzienników serwera (np. przy błędzie połączenia).',
+                'Ochrona przed nadużyciami: serwer kont liczy próby sprawdzenia adresu, logowania, rejestracji i ustawiania nowego hasła. Liczniki są powiązane z adresem IP, a przy logowaniu i prośbie o nowe hasło także z wpisanym adresem e-mail. Istnieją tylko w pamięci operacyjnej serwera, wygasają najpóźniej po godzinie i są wtedy usuwane; nie trafiają do bazy danych. Dziennik żądań serwera kont nie zawiera adresów IP ani adresów e-mail. Adres IP lub adres e-mail może jedynie przejściowo trafić do technicznych dzienników błędów (np. przy błędzie połączenia albo wysyłki wiadomości); dzienniki mają ograniczony rozmiar i są nadpisywane.',
                 `Miejsce i odbiorcy: dane konta są przechowywane na serwerze, który Administrator wynajmuje w firmie ${SITE.accountsHost}; dostawca serwera przetwarza je wyłącznie na nasze zlecenie. Połączenie z serwerem jest szyfrowane (HTTPS). Danych konta nie udostępniamy innym podmiotom i nie używamy ich do marketingu. Na adres e-mail konta wysyłamy tylko wiadomości dotyczące konta – np. link do ustawienia nowego hasła, o który poprosisz – za pośrednictwem dostawcy poczty Administratora.`,
                 'Czas: dane konta przechowujemy do chwili jego usunięcia. Konto usuniesz samodzielnie (Profil › Usuń konto) – serwer od razu usuwa konto, sesje i zsynchronizowane dane. Kopie zapasowe bazy, jeśli je wykonujemy, przechowujemy nie dłużej niż 30 dni. Dane zapisane na Twoim urządzeniu pozostają, dopóki sam ich nie usuniesz.',
                 'Na urządzeniu, na którym się zalogujesz, przeglądarka przechowuje klucz logowania oraz adres e-mail i nazwę konta (pamięć lokalna, bez plików cookies) – szczegóły zawiera Polityka cookies. Wylogowanie usuwa je z urządzenia.',
@@ -205,7 +221,8 @@ export function privacySections(): LegalSection[] {
         key: 'share',
         title: 'Kopiowanie, eksport i linki',
         paragraphs: [
-          'Kopiowanie wyniku lub specyfikacji, eksport do PDF i CSV oraz drukowanie odbywają się na Twoim urządzeniu (schowek, okno drukowania, pobrany plik). Jeśli przekażesz te treści dalej, np. komunikatorem lub e-mailem, dzieje się to poza Serwisem.',
+          'Kopiowanie wyniku lub specyfikacji, pobranie karty zlecenia jako PDF, eksport historii do pliku CSV oraz drukowanie odbywają się na Twoim urządzeniu (schowek, okno drukowania, pobrany plik).',
+          '„Udostępnij” otwiera okno udostępniania Twojego urządzenia, a „Wyślij e-mailem” – Twój program pocztowy z gotową treścią. Serwis sam niczego nie wysyła. Jeśli przekażesz te treści dalej, np. komunikatorem lub e-mailem, dzieje się to poza Serwisem – na zasadach aplikacji lub usługi, której użyjesz.',
           `Link do obliczenia lub specyfikacji zawiera wpisane parametry (np. wymiary, nakład, arkusz) w adresie strony. Gdy ktoś otworzy taki link, adres razem z parametrami trafia do serwera hostingu (pkt ${no('hosting')}).`,
           'Odnośniki w bazie drukarni otwierają zewnętrzne strony lub aplikacje (przeglądarkę, telefon, program pocztowy). Od tej chwili obowiązują zasady prywatności tych stron i usług.',
         ],
@@ -215,7 +232,7 @@ export function privacySections(): LegalSection[] {
         title: 'Hosting',
         paragraphs: [
           'Serwis jest hostowany w usłudze GitHub Pages (GitHub, Inc., USA). Jak każdy serwer WWW, GitHub może technicznie rejestrować adres IP, adres otwieranej strony i informacje o przeglądarce w celu dostarczenia strony i zapewnienia bezpieczeństwa. Administrator nie ma dostępu do tych logów i z nich nie korzysta.',
-          'GitHub przetwarza te dane jako odrębny administrator, zgodnie ze swoim oświadczeniem o prywatności (GitHub General Privacy Statement). Przekazywanie danych do USA odbywa się na podstawie decyzji Komisji Europejskiej w sprawie EU-US Data Privacy Framework.',
+          'GitHub przetwarza te dane jako odrębny administrator, zgodnie ze swoim oświadczeniem o prywatności (GitHub General Privacy Statement). GitHub deklaruje, że dane przekazuje do USA w ramach programu EU-US Data Privacy Framework (decyzja wykonawcza Komisji Europejskiej (UE) 2023/1795 z 10 lipca 2023 r.) oraz na podstawie standardowych klauzul umownych.',
         ],
       },
       {
@@ -224,7 +241,7 @@ export function privacySections(): LegalSection[] {
         paragraphs: [
           'Jeśli napiszesz do nas (pytanie, reklamacja, zgłoszenie do bazy drukarni), przetwarzamy Twój adres e-mail, imię i nazwisko lub nazwę – jeśli je podasz – oraz treść wiadomości.',
           'Cel i podstawa: udzielenie odpowiedzi i obsługa zgłoszenia, w tym reklamacji (art. 6 ust. 1 lit. b i f RODO – wykonanie umowy o świadczenie usług oraz nasz prawnie uzasadniony interes w prowadzeniu korespondencji). Podanie danych jest dobrowolne, ale bez adresu e-mail nie możemy odpowiedzieć.',
-          'Skrzynkę obsługuje usługa Gmail (Google), której serwery mogą znajdować się poza Europejskim Obszarem Gospodarczym; przekazanie odbywa się na podstawie EU-US Data Privacy Framework.',
+          'Skrzynkę obsługuje usługa Gmail (Google), której serwery mogą znajdować się poza Europejskim Obszarem Gospodarczym. Google deklaruje, że dane przekazuje do USA w ramach programu EU-US Data Privacy Framework oraz na podstawie standardowych klauzul umownych.',
           'Korespondencję przechowujemy do czasu załatwienia sprawy, a następnie nie dłużej niż przez okres przedawnienia ewentualnych roszczeń. Możesz w każdej chwili poprosić o jej wcześniejsze usunięcie.',
           'Publiczny formularz zgłoszeń na GitHubie jest widoczny dla wszystkich i działa na zasadach GitHub – nie podawaj w nim danych osobowych.',
         ],
@@ -233,8 +250,8 @@ export function privacySections(): LegalSection[] {
         key: 'printers',
         title: 'Dane w bazie drukarni',
         paragraphs: [
-          'Baza drukarni zawiera nazwy firm, miejscowości, adresy, służbowe numery telefonów, adresy e-mail i strony internetowe drukarni. Jeśli drukarnię prowadzi osoba fizyczna (np. w ramach jednoosobowej działalności gospodarczej), część tych informacji może stanowić jej dane osobowe.',
-          'Źródło danych: publicznie dostępne strony internetowe drukarni. Zbieramy wyłącznie dane kontaktowe, które firma sama opublikowała w celu kontaktu z klientami. Ponieważ indywidualne powiadomienie każdej firmy wymagałoby niewspółmiernie dużego wysiłku, informacje wymagane przez art. 14 RODO udostępniamy publicznie w tym punkcie (art. 14 ust. 5 lit. b RODO).',
+          'Baza drukarni zawiera nazwy firm, miejscowości i województwa, adresy, służbowe numery telefonów, adresy e-mail i strony internetowe drukarni oraz rodzaje druku i krótki opis oferty. Jeśli drukarnię prowadzi osoba fizyczna (np. w ramach jednoosobowej działalności gospodarczej), część tych informacji może stanowić jej dane osobowe.',
+          'Źródło danych: publicznie dostępne strony internetowe drukarni. Zbieramy wyłącznie dane kontaktowe i informacje o ofercie, które firma sama opublikowała dla klientów. Ponieważ indywidualne powiadomienie każdej firmy wymagałoby niewspółmiernie dużego wysiłku, informacje wymagane przez art. 14 RODO udostępniamy publicznie w tym punkcie (art. 14 ust. 5 lit. b RODO).',
           'Cel i podstawa: udostępnienie bezpłatnej, informacyjnej listy drukarni (art. 6 ust. 1 lit. f RODO – prawnie uzasadniony interes polegający na ułatwieniu kontaktu z firmami poligraficznymi). Lista nie jest reklamą ani rankingiem i nie służy do wysyłania ofert.',
           `Odbiorcy: użytkownicy Serwisu oraz dostawca hostingu (pkt ${no('hosting')}). Dane przechowujemy do czasu zgłoszenia sprzeciwu lub prośby o usunięcie albo do chwili, gdy okażą się nieaktualne.`,
           'Drukarnia może w każdej chwili zażądać sprostowania lub usunięcia wpisu albo wnieść sprzeciw wobec przetwarzania – wystarczy napisać na adres kontaktowy Serwisu. Wpis poprawiamy lub usuwamy bez zbędnej zwłoki, najpóźniej w ciągu miesiąca.',
@@ -245,7 +262,7 @@ export function privacySections(): LegalSection[] {
         title: 'Twoje prawa',
         paragraphs: [
           'W zakresie, w jakim przetwarzamy Twoje dane, masz prawo dostępu do nich, ich sprostowania, usunięcia, ograniczenia przetwarzania i przenoszenia oraz prawo wniesienia sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie (art. 15–21 RODO).',
-          ...withAccounts('Dane konta widzisz w Serwisie po zalogowaniu. Nazwę i hasło zmienisz w Profilu, tam też usuniesz konto razem z danymi. Kopię danych konta prześlemy na Twoją prośbę.'),
+          ...withAccounts('Dane konta widzisz w Serwisie po zalogowaniu. Nazwę i hasło zmienisz w Profilu, tam też usuniesz konto razem z danymi. Adresu e-mail nie zmienisz w Profilu – jeśli wymaga poprawienia, napisz do nas. Kopię danych konta prześlemy na Twoją prośbę.'),
           `Aby skorzystać z tych praw, napisz: ${contactLine()}. Odpowiadamy bez zbędnej zwłoki, najpóźniej w ciągu miesiąca.`,
           'Masz prawo wnieść skargę do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa, uodo.gov.pl).',
         ],
@@ -286,12 +303,12 @@ export function cookiesSections(): LegalSection[] {
         key: 'storage',
         title: 'Co zapisujemy w przeglądarce',
         paragraphs: [
-          'Pamięć lokalna (localStorage), wpis „printcalc-v3” – ustawienia (motyw, jednostka, spady, marginesy, ceny, dane firmy do wydruków, jeśli je wpiszesz), dane bieżącego obliczenia, własne formaty i arkusze oraz historia obliczeń. Cel: zapamiętanie Twojej pracy między wizytami. Czas: do chwili, gdy usuniesz dane.',
+          'Pamięć lokalna (localStorage), wpis „printcalc-v3” – ustawienia (motyw, jednostka, domyślny spad, marginesy, gramatura i arkusz, naddatek i zaokrąglanie, cena arkusza, narzut i VAT, automatyczny zapis historii, dane firmy do wydruków, jeśli je wpiszesz), dane bieżącego obliczenia, własne formaty i arkusze oraz historia obliczeń razem z nazwami, które im nadasz. Cel: zapamiętanie Twojej pracy między wizytami. Czas: do chwili, gdy usuniesz dane.',
           ...withAccounts(
             'Pamięć lokalna (localStorage), wpis „printcalc-auth” – daty ostatnich zmian ustawień, formatów, arkuszy i historii (potrzebne, żeby po zalogowaniu poprawnie połączyć dane z kilku urządzeń), a gdy jesteś zalogowany także: klucz logowania, dane konta (adres e-mail, nazwa, data założenia), stan synchronizacji (numer wersji danych na koncie, data ostatniej synchronizacji) oraz lista pozycji usuniętych na tym urządzeniu. Cel: utrzymanie zalogowania i synchronizacja. Czas: klucz, dane konta i stan synchronizacji – do wylogowania; daty zmian – do chwili, gdy usuniesz dane.',
           ),
           'Pamięć sesji (sessionStorage), wpisy „printcalc-stale-reload” i „legacy-sw-cleared” – techniczne znaczniki, dzięki którym strona po aktualizacji Serwisu odświeża się tylko raz. Nie zawierają Twoich danych. Czas: do zamknięcia karty przeglądarki.',
-          'Pamięć podręczna plików (Cache Storage „printcalc-offline” i service worker „app-sw.js”) – kopia plików Serwisu (strony, skrypty, czcionki, ikony). Cel: działanie bez internetu i szybsze otwieranie. Nie zawiera Twoich danych ani parametrów otwieranych linków. Czas: do usunięcia danych witryny albo zastąpienia plików nowszą wersją Serwisu.',
+          'Pamięć podręczna plików (Cache Storage „printcalc-offline-v1” i service worker „app-sw.js”) – kopia plików Serwisu (strony, skrypty, czcionki, ikony). Cel: działanie bez internetu i szybsze otwieranie. Nie zawiera Twoich danych ani parametrów otwieranych linków. Czas: do usunięcia danych witryny albo zastąpienia plików nowszą wersją Serwisu.',
           ACCOUNTS_ENABLED
             ? 'Żadna z tych informacji nie służy do śledzenia. Dopóki nie zalogujesz się na konto, nie są też nigdzie wysyłane. Po zalogowaniu ustawienia, własne formaty i arkusze oraz historia trafiają na serwer kont, żeby były dostępne na Twoich pozostałych urządzeniach – opisuje to Polityka prywatności.'
             : 'Żadna z tych informacji nie jest wysyłana do nas ani do innych podmiotów i nie służy do rozpoznawania Cię ani śledzenia.',

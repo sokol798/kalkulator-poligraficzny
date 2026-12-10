@@ -190,7 +190,7 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     check(/co najmniej 8 znaków/.test(await da.innerText()), 'rejestracja: hasło co najmniej 8 znaków');
     await da.getByRole('textbox', { name: 'Hasło', exact: true }).fill(PASS1);
     await submit();
-    check(/Zaznacz zgodę na regulamin/.test(await da.innerText()), 'rejestracja: wymaga akceptacji regulaminu i polityki prywatności');
+    check(/akceptujesz regulamin i znasz politykę prywatności/.test(await da.innerText()), 'rejestracja: wymaga akceptacji regulaminu i potwierdzenia znajomości polityki prywatności');
     await da.getByRole('textbox', { name: 'Imię lub nazwa firmy', exact: true }).fill('Anna Nowak');
     await da.getByRole('checkbox', { name: /Akceptuję regulamin/ }).click();
     await submit();

@@ -580,6 +580,22 @@ describe('dostęp z przeglądarki (CORS) i limity', () => {
     assert.ok(limiter.hit('login:ofiara@example.com', 10, 3_600_000) > 0);
   });
 
+  test('licznik prób: wygasłe wpisy (z adresem IP lub e-mailem w kluczu) znikają z pamięci', () => {
+    let t = 0;
+    const limiter = new RateLimiter(() => t);
+    limiter.hit('login:ktos@example.com|203.0.113.9', 10, 900_000);
+    limiter.hit('forgot:ktos@example.com', 3, 3_600_000);
+    assert.equal(limiter.size, 2);
+    t = 900_000;
+    limiter.purge();
+    assert.equal(limiter.size, 1);
+    t = 3_600_000;
+    limiter.purge();
+    assert.equal(limiter.size, 0);
+    // Po wygaśnięciu licznik zaczyna od zera.
+    assert.equal(limiter.hit('forgot:ktos@example.com', 3, 3_600_000), 0);
+  });
+
   test('błędny adres żądania → 400 (i liczy się do limitu), bez błędu serwera', async () => {
     const before = ctx.logs.length;
     assert.equal(await rawGet(ctx, '//'), 400);

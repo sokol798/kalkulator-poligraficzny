@@ -30,6 +30,8 @@ export const API_VERSION = '1.0.0';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+// Czas sesji, liczba sesji i ważność linku do hasła są podane w regulaminie i polityce prywatności
+// (apps/app/src/features/legal/legal-texts.ts) – przy zmianie trzeba poprawić oba miejsca.
 /** Sesja wygasa po 60 dniach bez używania. */
 const SESSION_TTL = 60 * DAY;
 const SESSION_TOUCH = HOUR;
@@ -44,6 +46,8 @@ export interface AppDeps {
   now?: () => number;
   passwordParams?: ScryptParams;
   log?: (line: string) => void;
+  /** Licznik prób. Serwer podaje własny, żeby co minutę usuwać z niego wygasłe wpisy. */
+  limiter?: RateLimiter;
 }
 
 class HttpError extends Error {
@@ -128,7 +132,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
   const now = deps.now ?? Date.now;
   const params = deps.passwordParams ?? DEFAULT_PARAMS;
   const log = deps.log ?? ((line: string) => console.log(line));
-  const limiter = new RateLimiter(now);
+  const limiter = deps.limiter ?? new RateLimiter(now);
   const origins = new Set(config.allowedOrigins);
   /** Żądania odrzucone z powodu limitu od ostatniego wpisu w logu. */
   let limited = 0;

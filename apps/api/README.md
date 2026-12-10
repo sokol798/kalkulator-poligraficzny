@@ -210,7 +210,7 @@ Gdy strona DrukStudio przeniesie się pod własną domenę, dopisz jej adres do 
 - dane do synchronizacji: jeden dokument JSON na konto (ustawienia, własne formaty i arkusze, historia),
 - jednorazowe kody do ustawienia hasła (tylko skrót, 60 minut).
 
-Adresy IP służą wyłącznie do ograniczania liczby prób (w pamięci, do godziny) i nie trafiają do bazy. Dziennik serwera nie zawiera adresów e-mail ani IP i ma stały, mały rozmiar (3 pliki po 10 MB).
+Adresy IP – a przy logowaniu i prośbie o nowe hasło także wpisany adres e-mail – służą do ograniczania liczby prób: liczniki istnieją tylko w pamięci, wygasają najpóźniej po godzinie, serwer usuwa je wtedy w ciągu minuty i nie trafiają do bazy. Dziennik serwera nie zawiera adresów e-mail ani IP i ma stały, mały rozmiar (3 pliki po 10 MB).
 
 ## Zabezpieczenia w skrócie
 

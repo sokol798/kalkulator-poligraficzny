@@ -7,12 +7,14 @@ import { API_VERSION, createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { Store } from './db.ts';
 import { createMailer } from './mail.ts';
+import { RateLimiter } from './rate-limit.ts';
 
 const config = loadConfig();
 mkdirSync(config.dataDir, { recursive: true });
 const store = new Store(path.join(config.dataDir, 'drukstudio.db'));
 const mailer = createMailer(config.smtp);
-const server = createServer(createApp({ config, store, mailer }));
+const limiter = new RateLimiter();
+const server = createServer(createApp({ config, store, mailer, limiter }));
 
 // Ochrona przed powolnymi połączeniami, które blokowałyby serwer.
 server.headersTimeout = 15_000;
@@ -31,6 +33,10 @@ const cleanup = setInterval(tidy, 60 * 60 * 1000);
 cleanup.unref();
 tidy();
 
+// Liczniki prób mają w kluczu adres IP albo e-mail – wygasłe znikają z pamięci najpóźniej po minucie.
+const purge = setInterval(() => limiter.purge(), 60 * 1000);
+purge.unref();
+
 server.listen(config.port, config.host, () => {
   console.log(`DrukStudio API ${API_VERSION} – nasłuch na ${config.host}:${config.port}`);
   console.log(`  baza danych:      ${path.join(config.dataDir, 'drukstudio.db')}`);
@@ -42,6 +48,7 @@ server.listen(config.port, config.host, () => {
 function shutdown(signal: string): void {
   console.log(`${signal} – zamykam serwer`);
   clearInterval(cleanup);
+  clearInterval(purge);
   server.close(() => {
     store.close();
     process.exit(0);
