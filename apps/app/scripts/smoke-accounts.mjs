@@ -1,0 +1,310 @@
+// Test kont w przeglądarce (część testu dymnego): rejestracja, logowanie, profil, synchronizacja między
+// dwoma „urządzeniami”, zmiana i reset hasła, wylogowanie, usunięcie konta.
+// Aplikacja łączy się z adresem z buildu (EXPO_PUBLIC_API_URL); test kieruje te żądania do serwera kont
+// uruchomionego lokalnie z apps/api (baza w katalogu tymczasowym), więc prawdziwy serwer nie jest dotykany.
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const apiDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../api');
+const node = (...args) => [process.execPath, ['--disable-warning=ExperimentalWarning', ...args]];
+
+/** Uruchamia lokalny serwer kont, który przyjmuje żądania ze strony testowej (`origin`). */
+export async function startLocalApi(origin, appUrl) {
+  const port = await new Promise((resolve) => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const p = s.address().port;
+      s.close(() => resolve(p));
+    });
+  });
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'drukstudio-api-'));
+  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, ALLOWED_ORIGINS: origin, APP_URL: appUrl, SMTP_HOST: '' };
+  const [cmd, args] = node(path.join(apiDir, 'src/server.ts'));
+  const proc = spawn(cmd, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = '';
+  proc.stdout.on('data', (d) => (log += d));
+  proc.stderr.on('data', (d) => (log += d));
+  const local = `http://127.0.0.1:${port}`;
+  let up = false;
+  for (let i = 0; i < 100 && !up; i++) {
+    try {
+      up = (await fetch(`${local}/v1/health`)).ok;
+    } catch {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  if (!up) {
+    proc.kill();
+    throw new Error(`Lokalny serwer kont nie wystartował:\n${log}`);
+  }
+  return {
+    local,
+    log: () => log,
+    /** Polecenie administratora (apps/api/src/cli.ts) na tej samej bazie. */
+    cli: (...cliArgs) =>
+      new Promise((resolve) => {
+        const [c, a] = node(path.join(apiDir, 'src/cli.ts'), ...cliArgs);
+        const p = spawn(c, a, { env });
+        let out = '';
+        p.stdout.on('data', (d) => (out += d));
+        p.stderr.on('data', (d) => (out += d));
+        p.on('close', () => resolve(out));
+      }),
+    stop: () => {
+      proc.kill();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    },
+  };
+}
+
+export async function testAccounts({ browser, url, origin, apiUrl, check, errors }) {
+  const api = await startLocalApi(origin, url);
+  const contexts = [];
+  /** Nowe „urządzenie”: osobna pamięć przeglądarki, żądania do serwera kont kierowane lokalnie. */
+  const device = async (viewport) => {
+    const context = await browser.newContext({ viewport });
+    contexts.push(context);
+    await context.route(`${apiUrl}/**`, async (route) => {
+      const req = route.request();
+      try {
+        const headers = Object.fromEntries(Object.entries(req.headers()).filter(([k]) => !['host', 'content-length', 'connection'].includes(k)));
+        const res = await fetch(api.local + req.url().slice(apiUrl.length), { method: req.method(), headers, body: req.postDataBuffer() ?? undefined });
+        const out = Object.fromEntries(res.headers);
+        delete out['content-length'];
+        await route.fulfill({ status: res.status, headers: out, body: Buffer.from(await res.arrayBuffer()) });
+      } catch {
+        await route.abort('connectionrefused');
+      }
+    });
+    return openPage(context);
+  };
+  /** Nowa karta na tym samym urządzeniu (ta sama pamięć przeglądarki). */
+  const openPage = async (context) => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    // Odmowa serwera (np. złe hasło – 401) to oczekiwany wynik testu, a przeglądarka zgłasza ją w konsoli.
+    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+    page.on('dialog', (d) => void d.accept());
+    return page;
+  };
+  const body = (page) => page.innerText('body');
+  const store = (page) =>
+    page.evaluate(() => {
+      const app = JSON.parse(localStorage.getItem('printcalc-v3') ?? 'null')?.state ?? {};
+      const auth = JSON.parse(localStorage.getItem('printcalc-auth') ?? 'null')?.state ?? {};
+      return {
+        history: (app.history ?? []).map((h) => h.id),
+        formats: (app.formats ?? []).map((f) => f.id),
+        sheets: (app.sheets ?? []).map((s) => s.id),
+        settings: app.settings ?? {},
+        signedIn: !!auth.token,
+        token: auth.token ?? null,
+        dirty: !!auth.dirty,
+      };
+    });
+  /** Czeka, aż aplikacja skończy synchronizację (brak zmian do wysłania i brak komunikatu „Synchronizuję…”). */
+  const synced = async (page) => {
+    for (let i = 0; i < 60; i++) {
+      await page.waitForTimeout(250);
+      const s = await store(page);
+      if (!s.signedIn || (!s.dirty && !/Synchronizuję…|Łączę dane/.test(await body(page)))) return;
+    }
+  };
+  const field = (page, name) => page.getByRole('textbox', { name, exact: true }).last();
+  const signIn = async (page, email, password) => {
+    await field(page, 'E-mail').fill(email);
+    await field(page, 'Hasło').fill(password);
+    await page.getByRole('button', { name: 'Zaloguj się', exact: true }).last().click();
+    await page.waitForTimeout(900);
+  };
+
+  const EMAIL = 'anna.nowak@example.com';
+  const PASS1 = 'pierwsze-dobre-haslo';
+  const PASS2 = 'drugie-lepsze-haslo';
+  const PASS3 = 'trzecie-z-linku-haslo';
+
+  try {
+    /* ——— Urządzenie A (telefon): dane lokalne sprzed konta ——— */
+    const a = await device({ width: 390, height: 844 });
+    await a.goto(url, { waitUntil: 'networkidle' });
+    await a.getByRole('button', { name: 'Tryb ciemny: włączony' }).click();
+    await a.waitForTimeout(300);
+    await a.getByRole('button', { name: 'Tryb ciemny: wyłączony' }).click();
+    await a.waitForTimeout(300);
+    await a.evaluate(() => {
+      const raw = JSON.parse(localStorage.getItem('printcalc-v3'));
+      const s = raw.state;
+      const entry = (id, createdAt, starred) => ({ id, createdAt, name: '', starred, inputs: { ...s.inputs }, summary: { sheets: 63, ups: 16, sheetName: 'B1', weightKg: 5.7, formatName: 'A5', cost: null } });
+      s.history = [entry('h-test-2', Date.now() - 60_000, false), entry('h-test-1', Date.now() - 3_600_000, true)];
+      s.formats = [{ id: 'f-test-1', name: 'Zaproszenie testowe', width: 130, height: 130, bleed: 2 }];
+      s.sheets = [{ id: 's-test-1', name: 'Arkusz testowy', width: 480, height: 330, marginTop: 8, marginSides: 4, group: 'digital' }];
+      s.settings = { ...s.settings, companyName: 'Drukarnia A', bleed: 5 };
+      localStorage.setItem('printcalc-v3', JSON.stringify(raw));
+    });
+    await a.reload({ waitUntil: 'networkidle' });
+    check((await a.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 1, 'konto: przycisk „Zaloguj się” na ekranie głównym');
+    await a.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+    await a.waitForTimeout(600);
+    check(a.url().endsWith('/logowanie') && /Nie masz jeszcze konta\?/.test(await body(a)), 'konto: ekran logowania');
+    await signIn(a, EMAIL, PASS1);
+    check(/Nieprawidłowy e-mail lub hasło/.test(await body(a)) && a.url().endsWith('/logowanie'), 'logowanie: nieznane konto → czytelny błąd');
+
+    /* ——— Rejestracja ——— */
+    await a.getByRole('button', { name: 'Utwórz konto', exact: true }).click();
+    await a.waitForTimeout(600);
+    const submit = async () => {
+      await a.getByRole('button', { name: 'Utwórz konto', exact: true }).last().click();
+      await a.waitForTimeout(300);
+    };
+    await submit();
+    check(a.url().endsWith('/rejestracja') && /Podaj poprawny adres e-mail/.test(await body(a)), 'rejestracja: wymaga poprawnego e-maila');
+    await field(a, 'Imię lub nazwa firmy').fill('Anna Nowak');
+    await field(a, 'E-mail').fill(EMAIL);
+    await field(a, 'Hasło').fill('krotkie');
+    await submit();
+    check(/co najmniej 8 znaków/.test(await body(a)), 'rejestracja: hasło co najmniej 8 znaków');
+    await field(a, 'Hasło').fill(PASS1);
+    await submit();
+    check(/Zaznacz zgodę na regulamin/.test(await body(a)), 'rejestracja: wymaga akceptacji regulaminu i polityki prywatności');
+    await a.getByRole('checkbox', { name: /Akceptuję regulamin/ }).click();
+    await submit();
+    await synced(a);
+    const profileA = await body(a);
+    check(a.url().endsWith('/profil') && profileA.includes(EMAIL) && /Anna Nowak/.test(profileA) && /Konto od/.test(profileA), 'rejestracja: konto utworzone, otwiera się profil');
+    check(/Wszystko zapisane na koncie/.test(profileA) && /2\s+obliczenia/.test(profileA) && /1\s+własny format/.test(profileA) && /1\s+własny arkusz/.test(profileA), 'profil: stan synchronizacji i liczba zapisanych danych');
+    const tokenA = (await store(a)).token;
+    const remote1 = await (await fetch(`${api.local}/v1/sync`, { headers: { Authorization: `Bearer ${tokenA}` } })).json();
+    const alive = (list) => list.filter((e) => !e.del).map((e) => e.id).sort();
+    check(
+      remote1.rev >= 1 && alive(remote1.data.history).join() === 'h-test-1,h-test-2' && alive(remote1.data.formats).join() === 'f-test-1' && alive(remote1.data.sheets).join() === 's-test-1' && remote1.data.settings.companyName?.v === 'Drukarnia A' && remote1.data.settings.bleed?.v === 5,
+      'synchronizacja: dane z urządzenia trafiły na konto (historia, format, arkusz, ustawienia)',
+    );
+    check(/^ds_/.test(tokenA) && !(await api.cli('users')).includes(PASS1), 'konto: hasło nie jest zapisane jawnie (lista kont na serwerze)');
+
+    /* ——— Urządzenie B (komputer): logowanie pobiera dane ——— */
+    const b = await device({ width: 1440, height: 900 });
+    await b.goto(`${url}logowanie`, { waitUntil: 'networkidle' });
+    await b.waitForTimeout(400);
+    check((await b.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Zaloguj się' }).count()) === 1, 'komputer: w menu bocznym pozycja „Zaloguj się”');
+    await signIn(b, EMAIL, 'zle-haslo-zle');
+    check(/Nieprawidłowy e-mail lub hasło/.test(await body(b)), 'logowanie: złe hasło → błąd');
+    await signIn(b, EMAIL.toUpperCase(), PASS1);
+    await synced(b);
+    const sb = await store(b);
+    check(b.url().endsWith('/profil') && sb.signedIn && sb.history.join() === 'h-test-2,h-test-1' && sb.formats.join() === 'f-test-1' && sb.sheets.join() === 's-test-1', 'drugie urządzenie: po zalogowaniu są historia, format i arkusz z konta');
+    check(sb.settings.companyName === 'Drukarnia A' && sb.settings.bleed === 5, 'drugie urządzenie: ustawienia z konta');
+    check((await b.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: /^Konto: Anna Nowak/ }).count()) === 1, 'komputer: menu boczne pokazuje zalogowane konto');
+
+    // Zmiany na B: usunięcie własnego formatu i zmiana motywu.
+    await b.goto(`${url}library`, { waitUntil: 'networkidle' });
+    await b.waitForTimeout(400);
+    await b.getByRole('button', { name: 'Usuń Zaproszenie testowe' }).click();
+    await b.waitForTimeout(300);
+    await b.goto(url, { waitUntil: 'networkidle' });
+    await b.getByRole('button', { name: 'Tryb ciemny: włączony' }).click();
+    await b.waitForTimeout(2600);
+    await synced(b);
+    check((await store(b)).formats.length === 0 && !(await store(b)).dirty, 'drugie urządzenie: zmiany wysłane na konto same, po chwili');
+
+    // A pobiera zmiany: format znika, motyw się zmienia, a dane firmy zostają (ustawienia łączone pozycja po pozycji).
+    await a.getByRole('button', { name: /Synchronizuj teraz/ }).click();
+    await synced(a);
+    const sa = await store(a);
+    check(sa.formats.length === 0 && sa.history.length === 2 && sa.sheets.length === 1, 'pierwsze urządzenie: usunięty format znika, reszta zostaje');
+    check(sa.settings.theme === 'light' && sa.settings.companyName === 'Drukarnia A', 'pierwsze urządzenie: zmiana motywu z drugiego urządzenia, dane firmy bez zmian');
+    check(/0\s+własnych formatów/.test(await body(a)), 'profil: liczniki po synchronizacji');
+
+    /* ——— Profil: nazwa i hasło ——— */
+    await a.getByRole('button', { name: /^Nazwa/ }).click();
+    await field(a, 'Imię lub nazwa firmy').fill('Drukarnia Nowak');
+    await a.getByRole('button', { name: 'Zapisz', exact: true }).click();
+    await a.waitForTimeout(700);
+    check(/Zapisano\./.test(await body(a)) && (await a.getByRole('heading', { name: 'Drukarnia Nowak' }).count()) === 1, 'profil: zmiana nazwy');
+    await a.getByRole('button', { name: /^Hasło/ }).click();
+    await field(a, 'Obecne hasło').fill('nie-to-haslo');
+    await field(a, 'Nowe hasło').fill(PASS2);
+    await a.getByRole('button', { name: 'Zmień hasło' }).click();
+    await a.waitForTimeout(700);
+    check(/Nieprawidłowe obecne hasło/.test(await body(a)), 'profil: zmiana hasła wymaga obecnego hasła');
+    await field(a, 'Obecne hasło').fill(PASS1);
+    await a.getByRole('button', { name: 'Zmień hasło' }).click();
+    await a.waitForTimeout(900);
+    check(/Hasło zmienione/.test(await body(a)) && (await store(a)).signedIn, 'profil: hasło zmienione, to urządzenie zostaje zalogowane');
+
+    // B zostało wylogowane (sesja unieważniona), ale dane ma nadal.
+    await b.goto(`${url}profil`, { waitUntil: 'networkidle' });
+    await b.waitForTimeout(1500);
+    const expired = await store(b);
+    check(b.url().endsWith('/logowanie') && /Sesja wygasła/.test(await body(b)) && !expired.signedIn && expired.history.length === 2, 'po zmianie hasła inne urządzenia są wylogowane; dane zostają na urządzeniu');
+    await signIn(b, EMAIL, PASS1);
+    check(/Nieprawidłowy e-mail lub hasło/.test(await body(b)), 'logowanie: stare hasło już nie działa');
+    await signIn(b, EMAIL, PASS2);
+    await synced(b);
+    check(b.url().endsWith('/profil') && /Drukarnia Nowak/.test(await body(b)), 'logowanie nowym hasłem; profil pokazuje nową nazwę');
+
+    /* ——— Nie pamiętam hasła ——— */
+    const c = await device({ width: 390, height: 844 });
+    await c.goto(`${url}reset-hasla`, { waitUntil: 'networkidle' });
+    await c.waitForTimeout(500);
+    check(/Wysyłanie e-maili nie jest jeszcze włączone/.test(await body(c)), 'reset hasła: bez wysyłki e-maili strona mówi, jak uzyskać pomoc');
+    await c.goto(`${url}nowe-haslo`, { waitUntil: 'networkidle' });
+    await c.waitForTimeout(400);
+    check(/Ten link jest niepełny/.test(await body(c)), 'nowe hasło: adres bez kodu → informacja i prośba o nowy link');
+    const link = /https?:\/\/\S+nowe-haslo#kod=[\w-]+/.exec(await api.cli('reset-link', EMAIL))?.[0] ?? '';
+    check(link.startsWith(`${url}nowe-haslo#kod=`), 'reset hasła: polecenie administratora daje link do aplikacji');
+    // Ta sama strona z innym fragmentem (#…) nie wczytuje się ponownie – otwieramy link jak z e-maila, w nowej karcie.
+    const mail = await openPage(c.context());
+    await mail.goto(link, { waitUntil: 'networkidle' });
+    await mail.waitForTimeout(900);
+    check(!mail.url().includes('kod=') && /Ustaw nowe hasło/.test(await body(mail)), 'nowe hasło: kod znika z adresu strony');
+    await field(mail, 'Nowe hasło').fill(PASS3);
+    await mail.getByRole('button', { name: 'Zapisz hasło' }).click();
+    await mail.waitForTimeout(900);
+    check(/Hasło zostało zmienione/.test(await body(mail)), 'nowe hasło: zapisane');
+    await mail.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+    await mail.waitForTimeout(600);
+    await signIn(mail, EMAIL, PASS3);
+    await synced(mail);
+    check(mail.url().endsWith('/profil') && (await store(mail)).history.length === 2, 'logowanie hasłem z linku; dane z konta są na nowym urządzeniu');
+
+    /* ——— Wylogowanie i „usuń dane z urządzenia” ——— */
+    await mail.getByRole('button', { name: /^Wyloguj\b(?! na)/ }).click();
+    await mail.waitForTimeout(900);
+    const out = await store(mail);
+    check(mail.url().endsWith('/logowanie') && !out.signedIn && out.history.length === 2, 'wylogowanie: dane zostają na urządzeniu');
+    await signIn(mail, EMAIL, PASS3);
+    await synced(mail);
+    await mail.goto(`${url}settings`, { waitUntil: 'networkidle' });
+    await mail.waitForTimeout(400);
+    check(/dane zapisują się na koncie/.test(await body(mail)), 'ustawienia: pozycja konta u góry');
+    await mail.getByRole('button', { name: /Usuń dane z tego urządzenia/ }).click();
+    await mail.waitForTimeout(1200);
+    const wiped = await store(mail);
+    check(!wiped.signedIn && wiped.history.length === 0 && wiped.sheets.length === 0, 'ustawienia: „usuń dane z tego urządzenia” wylogowuje i czyści urządzenie');
+    await mail.goto(`${url}logowanie`, { waitUntil: 'networkidle' });
+    await signIn(mail, EMAIL, PASS3);
+    await synced(mail);
+    const back = await store(mail);
+    check(back.history.length === 2 && back.sheets.length === 1 && back.settings.companyName === 'Drukarnia A', '…a dane na koncie zostały: po zalogowaniu wracają');
+
+    /* ——— Usunięcie konta ——— */
+    await mail.getByRole('button', { name: /^Usuń konto/ }).click();
+    await field(mail, 'Hasło – dla potwierdzenia').fill('zle-haslo-zle');
+    await mail.getByRole('button', { name: 'Usuń konto na zawsze' }).click();
+    await mail.waitForTimeout(700);
+    check(/Nieprawidłowe obecne hasło/.test(await body(mail)) && mail.url().endsWith('/profil'), 'usunięcie konta wymaga hasła');
+    await field(mail, 'Hasło – dla potwierdzenia').fill(PASS3);
+    await mail.getByRole('button', { name: 'Usuń konto na zawsze' }).click();
+    await mail.waitForTimeout(900);
+    check(mail.url().endsWith('/logowanie') && !(await store(mail)).signedIn && /Brak kont/.test(await api.cli('users')), 'konto usunięte z serwera razem z danymi');
+    await signIn(mail, EMAIL, PASS3);
+    check(/Nieprawidłowy e-mail lub hasło/.test(await body(mail)), 'po usunięciu konta nie da się zalogować');
+    check(!/BŁĄD/.test(api.log()), `serwer kont: brak błędów w logu${/BŁĄD/.test(api.log()) ? `: ${api.log().split('\n').filter((l) => l.includes('BŁĄD')).slice(0, 2).join(' | ')}` : ''}`);
+  } finally {
+    for (const context of contexts) await context.close();
+    api.stop();
+  }
+}

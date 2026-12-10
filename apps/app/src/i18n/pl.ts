@@ -1,3 +1,4 @@
+import { ACCOUNTS_ENABLED } from '@/config/site';
 import { plural } from '@/lib/format';
 
 /** Wszystkie teksty UI w jednym miejscu. */
@@ -269,7 +270,7 @@ export const t = {
     privacy: 'Prywatność',
     cookies: 'Cookies',
     licenses: 'Licencje',
-    note: 'Wyniki są orientacyjne – sprawdź je z drukarnią. Dane zostają na Twoim urządzeniu.',
+    note: ACCOUNTS_ENABLED ? 'Wyniki są orientacyjne – sprawdź je z drukarnią. Bez konta dane zostają na Twoim urządzeniu.' : 'Wyniki są orientacyjne – sprawdź je z drukarnią. Dane zostają na Twoim urządzeniu.',
   },
   common: { back: 'Wstecz', close: 'Zamknij', mm: 'mm', cm: 'cm', pcs: 'szt.', ok: 'OK', sheets: 'ark.', entries: (n: number) => `${n} ${plural(n, 'wpis', 'wpisy', 'wpisów')}` },
 } as const;

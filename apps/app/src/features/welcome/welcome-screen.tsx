@@ -8,8 +8,11 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuButton } from '@/components/app-header';
-import { MoonIcon, SunIcon } from '@/components/icons';
+import { MoonIcon, SunIcon, UserIcon } from '@/components/icons';
 import { Footer, IconButton, Text } from '@/components/ui';
+import { ACCOUNTS_ENABLED } from '@/config/site';
+import { Avatar } from '@/features/account/account-ui';
+import { useSignedInUser } from '@/features/account/auth-store';
 import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
 import { parseCalcLink } from '@/lib/calc-link';
 import { CALC_ROUTE } from '@/lib/nav';
@@ -41,6 +44,7 @@ export function WelcomeScreen() {
   const setSetting = useAppStore((s) => s.setSetting);
   const params = useLocalSearchParams();
   const wide = useWide();
+  const account = useSignedInUser();
 
   // Starsze linki do obliczeń (…/?w=90&h=50…) prowadziły na adres główny – przekazujemy je do kalkulatora.
   useEffect(() => {
@@ -61,6 +65,11 @@ export function WelcomeScreen() {
             <View style={styles.top}>
               <MenuButton />
               <View style={{ flex: 1 }} />
+              {ACCOUNTS_ENABLED ? (
+                <IconButton accessibilityLabel={account ? `Konto: ${account.name || account.email}` : 'Zaloguj się'} onPress={() => router.push(account ? '/profil' : '/logowanie')} bordered={account ? false : undefined} style={account ? { backgroundColor: 'transparent' } : undefined}>
+                  {account ? <Avatar user={account} size={layout.control} /> : <UserIcon color={theme.ink} size={20} />}
+                </IconButton>
+              ) : null}
               <IconButton accessibilityLabel={`Tryb ciemny: ${dark ? 'włączony' : 'wyłączony'}`} onPress={() => setSetting('theme', dark ? 'light' : 'dark')}>
                 {dark ? <SunIcon color={theme.ink} size={20} /> : <MoonIcon color={theme.ink} size={19} />}
               </IconButton>

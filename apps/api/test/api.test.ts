@@ -1,0 +1,653 @@
+/** Testy API na prawdziwym serwerze HTTP z bazą w pamięci. Uruchomienie: npm test -w @printcalc/api */
+import assert from 'node:assert/strict';
+import { createServer, request, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, describe, test } from 'node:test';
+
+import { createApp, ipKey } from '../src/app.ts';
+import { loadConfig } from '../src/config.ts';
+import { Store } from '../src/db.ts';
+import type { Mailer, Message } from '../src/mail.ts';
+import { hashPassword, verifyPassword } from '../src/passwords.ts';
+import { RateLimiter } from '../src/rate-limit.ts';
+
+const ORIGIN = 'https://sokol798.github.io';
+/** Szybkie parametry scrypt – tylko w testach. */
+const FAST = { N: 1 << 10, r: 8, p: 1 };
+
+interface Ctx {
+  server: Server;
+  base: string;
+  store: Store;
+  sent: Message[];
+  logs: string[];
+  clock: { now: number };
+  call: (method: string, path: string, opts?: { body?: unknown; token?: string; origin?: string | null; headers?: Record<string, string> }) => Promise<{ status: number; json: any; headers: Headers }>;
+  close: () => Promise<void>;
+}
+
+async function start(env: Record<string, string> = {}, mail = true): Promise<Ctx> {
+  const config = loadConfig({ ALLOWED_ORIGINS: ORIGIN, DATA_DIR: '/tmp/unused', ...env });
+  const store = new Store(':memory:');
+  const sent: Message[] = [];
+  const logs: string[] = [];
+  const mailer: Mailer = { enabled: mail, send: async (m) => void sent.push(m) };
+  const clock = { now: Date.UTC(2026, 11, 10, 12, 0, 0) };
+  const server = createServer(createApp({ config, store, mailer, now: () => clock.now, passwordParams: FAST, log: (line) => void logs.push(line) }));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call: Ctx['call'] = async (method, path, opts = {}) => {
+    const headers: Record<string, string> = { ...(opts.headers ?? {}) };
+    if (opts.origin !== null) headers.Origin = opts.origin ?? ORIGIN;
+    if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+    if (opts.body !== undefined && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+    const res = await fetch(base + path, { method, headers, body: opts.body === undefined ? undefined : typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body) });
+    const text = await res.text();
+    return { status: res.status, json: text ? JSON.parse(text) : null, headers: res.headers };
+  };
+  return {
+    server,
+    base,
+    store,
+    sent,
+    logs,
+    clock,
+    call,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => {
+          store.close();
+          resolve();
+        });
+      }),
+  };
+}
+
+/**
+ * Żądanie wysyłane „na raty”: nagłówki i pół treści, potem `between()` (np. zmiana hasła gdzie indziej),
+ * potem reszta. Tak wygląda powolny klient – albo ktoś, kto celowo czeka z dokończeniem żądania.
+ */
+function slowCall(ctx: Ctx, method: string, path: string, token: string, body: unknown, between: () => Promise<unknown>): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const payload = Buffer.from(JSON.stringify(body));
+    const url = new URL(ctx.base + path);
+    const req = request(
+      { host: url.hostname, port: url.port, path: url.pathname, method, headers: { Origin: ORIGIN, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Content-Length': payload.length } },
+      (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode ?? 0));
+      },
+    );
+    req.on('error', reject);
+    const half = Math.floor(payload.length / 2);
+    req.write(payload.subarray(0, half), () => {
+      // Chwila, żeby serwer na pewno zaczął obsługę żądania, zanim zmienimy stan konta.
+      setTimeout(() => void between().then(() => req.end(payload.subarray(half)), reject), 50);
+    });
+  });
+}
+
+/** Żądanie z dokładnie taką ścieżką, jaką podano (fetch poprawiłby błędny adres). */
+function rawGet(ctx: Ctx, path: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(ctx.base);
+    const req = request({ host: url.hostname, port: url.port, path, method: 'GET' }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode ?? 0));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+const USER = { email: 'Anna.Nowak@Example.com', password: 'bardzo-dobre-haslo', name: '  Anna   Nowak ' };
+
+describe('hasła', () => {
+  test('skrót zawiera parametry i daje się zweryfikować', async () => {
+    const hash = await hashPassword('zażółć gęślą jaźń', FAST);
+    assert.match(hash, /^scrypt\$1024\$8\$1\$/);
+    assert.equal(await verifyPassword('zażółć gęślą jaźń', hash), true);
+    assert.equal(await verifyPassword('zazolc gesla jazn', hash), false);
+    assert.equal(await verifyPassword('x', 'śmieci'), false);
+  });
+
+  test('ten sam tekst daje różne skróty (sól)', async () => {
+    assert.notEqual(await hashPassword('to-samo-haslo', FAST), await hashPassword('to-samo-haslo', FAST));
+  });
+});
+
+describe('konto', () => {
+  let ctx: Ctx;
+  before(async () => {
+    ctx = await start();
+  });
+  after(() => ctx.close());
+
+  test('health pokazuje dostępne funkcje', async () => {
+    const res = await ctx.call('GET', '/v1/health');
+    assert.equal(res.status, 200);
+    assert.deepEqual({ ok: res.json.ok, registration: res.json.registration, passwordReset: res.json.passwordReset }, { ok: true, registration: true, passwordReset: true });
+    assert.equal(res.headers.get('access-control-allow-origin'), ORIGIN);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+  });
+
+  let token = '';
+
+  test('rejestracja: normalizuje e-mail i nazwę, zwraca token', async () => {
+    const res = await ctx.call('POST', '/v1/auth/register', { body: USER });
+    assert.equal(res.status, 201);
+    assert.equal(res.json.user.email, 'anna.nowak@example.com');
+    assert.equal(res.json.user.name, 'Anna Nowak');
+    assert.match(res.json.token, /^ds_[\w-]{43}$/);
+    assert.equal(res.json.user.password_hash, undefined);
+    token = res.json.token;
+    // W bazie nie ma hasła ani tokenu w jawnej postaci.
+    const row = ctx.store.userByEmail('anna.nowak@example.com')!;
+    assert.match(row.password_hash, /^scrypt\$/);
+    assert.equal(ctx.store.sessionByHash(token), undefined);
+  });
+
+  test('rejestracja: drugi raz ten sam adres → 409', async () => {
+    const res = await ctx.call('POST', '/v1/auth/register', { body: { ...USER, email: 'ANNA.NOWAK@example.com' } });
+    assert.equal(res.status, 409);
+    assert.equal(res.json.error.code, 'email_taken');
+  });
+
+  test('rejestracja: walidacja e-maila i hasła', async () => {
+    const bad = async (body: unknown, code: string) => {
+      const res = await ctx.call('POST', '/v1/auth/register', { body });
+      assert.equal(res.status, 400);
+      assert.equal(res.json.error.code, code);
+    };
+    await bad({ email: 'to-nie-email', password: 'bardzo-dobre-haslo' }, 'invalid_email');
+    await bad({ email: 'a@b.pl', password: 'krotkie' }, 'weak_password');
+    await bad({ email: 'a@b.pl', password: 'Password123' }, 'weak_password');
+    await bad({ email: 'jan.kowalski@b.pl', password: 'jan.kowalski' }, 'weak_password');
+    await bad({ email: 'a@b.pl', password: 'x'.repeat(201) }, 'weak_password');
+    await bad({ email: 'a@b.pl', password: 'bardzo-dobre-haslo', name: 'x'.repeat(81) }, 'bad_request');
+  });
+
+  test('rejestracja: „adresy”, które program pocztowy rozbiłby na kilku odbiorców, są odrzucane', async () => {
+    const fresh = await start();
+    try {
+      for (const email of ['a,ofiara@example.com', 'x;ofiara@example.com', 'ktos<ofiara@example.com>', '"a b"@example.com', 'a@example.com\u001b[2K', 'a\u0000@example.com', 'a@b', 'józef@example.com', 'a@-example.com']) {
+        const res = await fresh.call('POST', '/v1/auth/register', { body: { email, password: 'bardzo-dobre-haslo' } });
+        assert.equal(res.status, 400, email);
+        assert.equal(res.json.error.code, 'invalid_email', email);
+      }
+      assert.equal(fresh.store.stats().users, 0);
+    } finally {
+      await fresh.close();
+    }
+    // Zwykłe adresy – także z plusem i subdomeną – przechodzą.
+    const other = await start();
+    try {
+      for (const email of ['jan.kowalski+druk@poczta.example.pl', 'biuro@drukarnia-przyklad.pl', 'A_B-c@x.io']) {
+        assert.equal((await other.call('POST', '/v1/auth/register', { body: { email, password: 'bardzo-dobre-haslo' } })).status, 201, email);
+      }
+    } finally {
+      await other.close();
+    }
+  });
+
+  test('żądanie bez JSON-a albo z błędnym JSON-em jest odrzucane', async () => {
+    const plain = await ctx.call('POST', '/v1/auth/login', { body: 'email=a', headers: { 'Content-Type': 'text/plain' } });
+    assert.equal(plain.status, 415);
+    const broken = await ctx.call('POST', '/v1/auth/login', { body: '{"email":' });
+    assert.equal(broken.status, 400);
+    const array = await ctx.call('POST', '/v1/auth/login', { body: '[]' });
+    assert.equal(array.status, 400);
+    const big = await ctx.call('POST', '/v1/auth/login', { body: { email: 'a@b.pl', password: 'x'.repeat(20_000) } });
+    assert.equal(big.status, 413);
+  });
+
+  test('logowanie: dobre hasło, złe hasło, nieznane konto', async () => {
+    const ok = await ctx.call('POST', '/v1/auth/login', { body: { email: ' anna.nowak@EXAMPLE.com ', password: USER.password } });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.json.user.email, 'anna.nowak@example.com');
+    assert.notEqual(ok.json.token, token);
+    const wrong = await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'zle-haslo-123' } });
+    const unknown = await ctx.call('POST', '/v1/auth/login', { body: { email: 'nikt@example.com', password: 'zle-haslo-123' } });
+    // Ta sama odpowiedź – nie zdradzamy, czy konto istnieje.
+    assert.equal(wrong.status, 401);
+    assert.deepEqual(wrong.json, unknown.json);
+    assert.equal(wrong.json.error.code, 'invalid_credentials');
+  });
+
+  test('profil: odczyt, zmiana nazwy, brak dostępu bez tokenu', async () => {
+    assert.equal((await ctx.call('GET', '/v1/me')).status, 401);
+    assert.equal((await ctx.call('GET', '/v1/me', { token: 'ds_nieprawdziwy' })).status, 401);
+    const me = await ctx.call('GET', '/v1/me', { token });
+    assert.equal(me.json.user.name, 'Anna Nowak');
+    const renamed = await ctx.call('PATCH', '/v1/me', { token, body: { name: 'Drukarnia Nowak' } });
+    assert.equal(renamed.json.user.name, 'Drukarnia Nowak');
+    assert.equal((await ctx.call('GET', '/v1/me', { token })).json.user.name, 'Drukarnia Nowak');
+    // Żądanie bez nazwy niczego nie kasuje.
+    assert.equal((await ctx.call('PATCH', '/v1/me', { token, body: {} })).status, 400);
+    assert.equal((await ctx.call('PATCH', '/v1/me', { token, body: { name: null } })).status, 400);
+    assert.equal((await ctx.call('GET', '/v1/me', { token })).json.user.name, 'Drukarnia Nowak');
+  });
+
+  test('zmiana hasła: wymaga obecnego, wylogowuje inne urządzenia', async () => {
+    const other = (await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: USER.password } })).json.token as string;
+    const wrong = await ctx.call('POST', '/v1/me/password', { token, body: { currentPassword: 'nie-to-haslo', newPassword: 'nowe-lepsze-haslo' } });
+    assert.equal(wrong.status, 403);
+    assert.equal(wrong.json.error.code, 'wrong_password');
+    const weak = await ctx.call('POST', '/v1/me/password', { token, body: { currentPassword: USER.password, newPassword: '12345678' } });
+    assert.equal(weak.status, 400);
+    const ok = await ctx.call('POST', '/v1/me/password', { token, body: { currentPassword: USER.password, newPassword: 'nowe-lepsze-haslo' } });
+    assert.equal(ok.status, 204);
+    assert.equal((await ctx.call('GET', '/v1/me', { token })).status, 200);
+    assert.equal((await ctx.call('GET', '/v1/me', { token: other })).status, 401);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: USER.password } })).status, 401);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'nowe-lepsze-haslo' } })).status, 200);
+  });
+
+  test('wylogowanie unieważnia token; „wszędzie” unieważnia wszystkie', async () => {
+    const a = (await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'nowe-lepsze-haslo' } })).json.token as string;
+    const b = (await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'nowe-lepsze-haslo' } })).json.token as string;
+    assert.equal((await ctx.call('POST', '/v1/auth/logout', { token: a })).status, 204);
+    assert.equal((await ctx.call('GET', '/v1/me', { token: a })).status, 401);
+    assert.equal((await ctx.call('GET', '/v1/me', { token: b })).status, 200);
+    assert.equal((await ctx.call('POST', '/v1/auth/logout-all', { token: b })).status, 204);
+    assert.equal((await ctx.call('GET', '/v1/me', { token: b })).status, 401);
+    assert.equal((await ctx.call('GET', '/v1/me', { token })).status, 401);
+  });
+
+  test('sesja wygasa po 60 dniach bez używania, a używana się przedłuża', async () => {
+    const t = (await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'nowe-lepsze-haslo' } })).json.token as string;
+    ctx.clock.now += 59 * 24 * 3600 * 1000;
+    assert.equal((await ctx.call('GET', '/v1/me', { token: t })).status, 200);
+    ctx.clock.now += 59 * 24 * 3600 * 1000;
+    assert.equal((await ctx.call('GET', '/v1/me', { token: t })).status, 200);
+    ctx.clock.now += 61 * 24 * 3600 * 1000;
+    assert.equal((await ctx.call('GET', '/v1/me', { token: t })).status, 401);
+  });
+
+  test('usunięcie konta: wymaga hasła, usuwa dane, adres znów wolny', async () => {
+    const t = (await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'nowe-lepsze-haslo' } })).json.token as string;
+    await ctx.call('PUT', '/v1/sync', { token: t, body: { baseRev: 0, data: { v: 1 } } });
+    assert.equal((await ctx.call('POST', '/v1/me/delete', { token: t, body: { password: 'zle' } })).status, 403);
+    assert.equal((await ctx.call('POST', '/v1/me/delete', { token: t, body: { password: 'nowe-lepsze-haslo' } })).status, 204);
+    assert.equal((await ctx.call('GET', '/v1/me', { token: t })).status, 401);
+    assert.deepEqual(ctx.store.stats(), { users: 0, sessions: 0, documents: 0 });
+    assert.equal((await ctx.call('POST', '/v1/auth/register', { body: USER })).status, 201);
+  });
+});
+
+describe('zmiany konta w trakcie obsługi żądania', () => {
+  let ctx: Ctx;
+  before(async () => {
+    ctx = await start();
+  });
+  after(() => ctx.close());
+
+  const account = async (email: string) => (await ctx.call('POST', '/v1/auth/register', { body: { email, password: 'haslo-poczatkowe' } })).json.token as string;
+  const resetTo = async (email: string, password: string) => {
+    await ctx.call('POST', '/v1/auth/forgot', { body: { email } });
+    const token = /nowe-haslo#kod=([\w-]+)/.exec(ctx.sent.at(-1)!.text)![1]!;
+    assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token, password } })).status, 204);
+  };
+
+  test('zmiana hasła rozpoczęta przed resetem nie nadpisuje nowego hasła', async () => {
+    const stolen = await account('a@example.com');
+    // Ktoś z przejętą sesją i starym hasłem zaczyna zmianę hasła; właściciel w tym czasie ustawia nowe linkiem z e-maila.
+    const status = await slowCall(ctx, 'POST', '/v1/me/password', stolen, { currentPassword: 'haslo-poczatkowe', newPassword: 'haslo-napastnika' }, () => resetTo('a@example.com', 'haslo-wlasciciela'));
+    assert.equal(status, 401);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: 'a@example.com', password: 'haslo-wlasciciela' } })).status, 200);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: 'a@example.com', password: 'haslo-napastnika' } })).status, 401);
+  });
+
+  test('usunięcie konta rozpoczęte przed zmianą hasła nie usuwa konta', async () => {
+    const stolen = await account('b@example.com');
+    const status = await slowCall(ctx, 'POST', '/v1/me/delete', stolen, { password: 'haslo-poczatkowe' }, () => resetTo('b@example.com', 'haslo-wlasciciela'));
+    assert.equal(status, 401);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: 'b@example.com', password: 'haslo-wlasciciela' } })).status, 200);
+  });
+
+  test('zapis danych i zmiana nazwy po „wyloguj wszędzie” są odrzucane', async () => {
+    const first = await account('c@example.com');
+    const second = (await ctx.call('POST', '/v1/auth/login', { body: { email: 'c@example.com', password: 'haslo-poczatkowe' } })).json.token as string;
+    const logoutAll = () => ctx.call('POST', '/v1/auth/logout-all', { token: second });
+    assert.equal(await slowCall(ctx, 'PUT', '/v1/sync', first, { baseRev: 0, data: { v: 1, uwaga: 'nie powinno się zapisać' } }, logoutAll), 401);
+    const third = (await ctx.call('POST', '/v1/auth/login', { body: { email: 'c@example.com', password: 'haslo-poczatkowe' } })).json.token as string;
+    assert.equal((await ctx.call('GET', '/v1/sync', { token: third })).json.rev, 0);
+    const fourth = (await ctx.call('POST', '/v1/auth/login', { body: { email: 'c@example.com', password: 'haslo-poczatkowe' } })).json.token as string;
+    assert.equal(await slowCall(ctx, 'PATCH', '/v1/me', third, { name: 'Zmieniona po wylogowaniu' }, () => ctx.call('POST', '/v1/auth/logout-all', { token: fourth })), 401);
+  });
+
+  test('klient, który rozłączył się w połowie żądania, nie zostawia błędu serwera w logu', async () => {
+    const token = await account('d@example.com');
+    const before = ctx.logs.length;
+    await new Promise<void>((resolve) => {
+      const url = new URL(ctx.base);
+      const req = request({ host: url.hostname, port: url.port, path: '/v1/sync', method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Content-Length': 500 } });
+      req.on('error', () => undefined);
+      req.write('{"baseRev":0,', () => setTimeout(() => (req.destroy(), resolve()), 50));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const lines = ctx.logs.slice(before);
+    assert.equal(lines.filter((l) => l.startsWith('BŁĄD')).length, 0, lines.join('\n'));
+    assert.ok(lines.some((l) => l.includes('PUT /v1/sync 400')), lines.join('\n'));
+  });
+});
+
+describe('ustawienie nowego hasła z e-maila', () => {
+  let ctx: Ctx;
+  before(async () => {
+    ctx = await start({ APP_URL: 'https://sokol798.github.io/kalkulator-poligraficzny' });
+    await ctx.call('POST', '/v1/auth/register', { body: USER });
+  });
+  after(() => ctx.close());
+
+  const linkToken = (m: Message) => /nowe-haslo#kod=([\w-]+)/.exec(m.text)![1]!;
+
+  test('nieznany adres: ta sama odpowiedź, bez e-maila', async () => {
+    const res = await ctx.call('POST', '/v1/auth/forgot', { body: { email: 'nikt@example.com' } });
+    assert.equal(res.status, 202);
+    assert.equal(ctx.sent.length, 0);
+  });
+
+  test('znany adres: e-mail z jednorazowym linkiem do aplikacji', async () => {
+    const res = await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
+    assert.equal(res.status, 202);
+    assert.equal(ctx.sent.length, 1);
+    const mail = ctx.sent[0]!;
+    assert.equal(mail.to, 'anna.nowak@example.com');
+    assert.ok(mail.text.includes('https://sokol798.github.io/kalkulator-poligraficzny/nowe-haslo#kod='));
+    assert.ok(mail.html.includes('Ustaw nowe hasło'));
+  });
+
+  test('słabe hasło nie zużywa linku; dobry link działa raz i wylogowuje urządzenia', async () => {
+    const old = (await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: USER.password } })).json.token as string;
+    const token = linkToken(ctx.sent[0]!);
+    const weak = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'krotkie' } });
+    assert.equal(weak.status, 400);
+    assert.equal(weak.json.error.code, 'weak_password');
+    const ok = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'calkiem-nowe-haslo' } });
+    assert.equal(ok.status, 204);
+    const again = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'jeszcze-inne-haslo' } });
+    assert.equal(again.status, 400);
+    assert.equal(again.json.error.code, 'invalid_token');
+    assert.equal((await ctx.call('GET', '/v1/me', { token: old })).status, 401);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'calkiem-nowe-haslo' } })).status, 200);
+  });
+
+  test('kolejna prośba nie psuje wcześniejszego linku; użycie jednego unieważnia pozostałe', async () => {
+    await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
+    const first = linkToken(ctx.sent.at(-1)!);
+    // Np. obca osoba prosi o link na ten sam adres – link właściciela musi dalej działać.
+    await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
+    const second = linkToken(ctx.sent.at(-1)!);
+    assert.notEqual(first, second);
+    assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token: first, password: 'calkiem-nowe-haslo-2' } })).status, 204);
+    assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token: second, password: 'calkiem-nowe-haslo-3' } })).status, 400);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'calkiem-nowe-haslo-2' } })).status, 200);
+  });
+
+  test('link wygasa po godzinie', async () => {
+    ctx.clock.now += 2 * 3600 * 1000;
+    await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
+    const token = linkToken(ctx.sent.at(-1)!);
+    ctx.clock.now += 61 * 60 * 1000;
+    const res = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'calkiem-nowe-haslo-4' } });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'invalid_token');
+  });
+
+  test('hasło takie jak początek adresu e-mail jest odrzucane, ale nie zużywa linku', async () => {
+    ctx.clock.now += 2 * 3600 * 1000;
+    await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
+    const token = linkToken(ctx.sent.at(-1)!);
+    const weak = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'anna.nowak' } });
+    assert.equal(weak.status, 400);
+    assert.equal(weak.json.error.code, 'weak_password');
+    assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'calkiem-nowe-haslo-5' } })).status, 204);
+  });
+
+  test('zmiana hasła w profilu i „wyloguj wszędzie” unieważniają wysłane linki', async () => {
+    ctx.clock.now += 2 * 3600 * 1000;
+    const session = (await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'calkiem-nowe-haslo-5' } })).json.token as string;
+    await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
+    const beforeChange = linkToken(ctx.sent.at(-1)!);
+    assert.equal((await ctx.call('POST', '/v1/me/password', { token: session, body: { currentPassword: 'calkiem-nowe-haslo-5', newPassword: 'calkiem-nowe-haslo-6' } })).status, 204);
+    assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token: beforeChange, password: 'haslo-z-starego-linku' } })).status, 400);
+    await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
+    const beforeLogout = linkToken(ctx.sent.at(-1)!);
+    assert.equal((await ctx.call('POST', '/v1/auth/logout-all', { token: session })).status, 204);
+    assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token: beforeLogout, password: 'haslo-z-starego-linku' } })).status, 400);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: 'calkiem-nowe-haslo-6' } })).status, 200);
+  });
+
+  test('limit próśb o link na adres', async () => {
+    ctx.clock.now += 2 * 3600 * 1000;
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) statuses.push((await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } })).status);
+    assert.deepEqual(statuses, [202, 202, 202, 429]);
+  });
+
+  test('bez SMTP reset z e-maila jest wyłączony', async () => {
+    const noMail = await start({}, false);
+    try {
+      assert.equal((await noMail.call('GET', '/v1/health')).json.passwordReset, false);
+      const res = await noMail.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
+      assert.equal(res.status, 503);
+      assert.equal(res.json.error.code, 'reset_unavailable');
+    } finally {
+      await noMail.close();
+    }
+  });
+});
+
+describe('synchronizacja', () => {
+  let ctx: Ctx;
+  let token = '';
+  before(async () => {
+    ctx = await start({ MAX_DOC_KB: '8' });
+    token = (await ctx.call('POST', '/v1/auth/register', { body: USER })).json.token;
+  });
+  after(() => ctx.close());
+
+  test('nowe konto nie ma danych', async () => {
+    assert.equal((await ctx.call('GET', '/v1/sync')).status, 401);
+    const res = await ctx.call('GET', '/v1/sync', { token });
+    assert.deepEqual(res.json, { rev: 0, updatedAt: null, data: null });
+  });
+
+  test('zapis podnosi wersję; odczyt zwraca to samo', async () => {
+    const put = await ctx.call('PUT', '/v1/sync', { token, body: { baseRev: 0, data: { v: 1, history: [{ id: 'h-1' }] } } });
+    assert.equal(put.status, 200);
+    assert.equal(put.json.rev, 1);
+    const get = await ctx.call('GET', '/v1/sync', { token });
+    assert.deepEqual(get.json.data, { v: 1, history: [{ id: 'h-1' }] });
+    assert.equal(get.json.rev, 1);
+    const same = await ctx.call('GET', '/v1/sync?since=1', { token });
+    assert.deepEqual(same.json, { rev: 1, updatedAt: get.json.updatedAt, unchanged: true });
+    const older = await ctx.call('GET', '/v1/sync?since=0', { token });
+    assert.equal(older.json.rev, 1);
+    assert.ok(older.json.data);
+  });
+
+  test('zapis ze starą wersją → 409 z aktualnymi danymi (drugie urządzenie)', async () => {
+    const stale = await ctx.call('PUT', '/v1/sync', { token, body: { baseRev: 0, data: { v: 1, history: [] } } });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.json.rev, 1);
+    assert.deepEqual(stale.json.data, { v: 1, history: [{ id: 'h-1' }] });
+    const ok = await ctx.call('PUT', '/v1/sync', { token, body: { baseRev: 1, data: { v: 1, history: [{ id: 'h-1' }, { id: 'h-2' }] } } });
+    assert.equal(ok.json.rev, 2);
+  });
+
+  test('walidacja i limit rozmiaru', async () => {
+    assert.equal((await ctx.call('PUT', '/v1/sync', { token, body: { baseRev: -1, data: {} } })).status, 400);
+    assert.equal((await ctx.call('PUT', '/v1/sync', { token, body: { baseRev: 2, data: [] } })).status, 400);
+    assert.equal((await ctx.call('PUT', '/v1/sync', { token, body: { baseRev: 2, data: { blob: 'x'.repeat(9000) } } })).status, 413);
+    // Skrajnie zagnieżdżone dane to błąd żądania, a nie awaria serwera.
+    const deep = `{"baseRev":2,"data":{"a":${'['.repeat(3000)}${']'.repeat(3000)}}}`;
+    const nested = await ctx.call('PUT', '/v1/sync', { token, body: deep });
+    assert.ok(nested.status === 400 || nested.status === 200, `status ${nested.status}`);
+    assert.equal(ctx.logs.filter((l) => l.startsWith('BŁĄD')).length, 0);
+  });
+
+  test('dane jednego konta nie są widoczne dla drugiego', async () => {
+    const other = (await ctx.call('POST', '/v1/auth/register', { body: { email: 'inny@example.com', password: 'bardzo-dobre-haslo' } })).json.token as string;
+    assert.deepEqual((await ctx.call('GET', '/v1/sync', { token: other })).json, { rev: 0, updatedAt: null, data: null });
+  });
+});
+
+describe('dostęp z przeglądarki (CORS) i limity', () => {
+  let ctx: Ctx;
+  before(async () => {
+    ctx = await start({ TRUST_PROXY: '1' });
+  });
+  after(() => ctx.close());
+
+  test('preflight z dozwolonej strony', async () => {
+    const res = await ctx.call('OPTIONS', '/v1/sync', { headers: { 'Access-Control-Request-Method': 'PUT', 'Access-Control-Request-Headers': 'authorization,content-type' } });
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get('access-control-allow-origin'), ORIGIN);
+    assert.match(res.headers.get('access-control-allow-headers') ?? '', /Authorization/);
+    assert.match(res.headers.get('access-control-allow-methods') ?? '', /PUT/);
+  });
+
+  test('obca strona jest odrzucana', async () => {
+    const pre = await ctx.call('OPTIONS', '/v1/auth/login', { origin: 'https://zla-strona.example' });
+    assert.equal(pre.status, 403);
+    assert.equal(pre.headers.get('access-control-allow-origin'), null);
+    const post = await ctx.call('POST', '/v1/auth/login', { origin: 'https://zla-strona.example', body: { email: 'a@b.pl', password: 'bardzo-dobre-haslo' } });
+    assert.equal(post.status, 403);
+    assert.equal(post.json.error.code, 'origin_not_allowed');
+  });
+
+  test('bez nagłówka Origin (np. curl) API odpowiada', async () => {
+    assert.equal((await ctx.call('GET', '/v1/health', { origin: null })).status, 200);
+  });
+
+  test('nieznany adres → 404', async () => {
+    const res = await ctx.call('GET', '/v1/nic-tu-nie-ma');
+    assert.equal(res.status, 404);
+    assert.equal(res.json.error.code, 'not_found');
+  });
+
+  test('zgadywanie hasła: po 10 próbach z jednego adresu IP → 429; właściciel z innego adresu loguje się dalej', async () => {
+    await ctx.call('POST', '/v1/auth/register', { body: USER, headers: { 'X-Forwarded-For': '10.0.0.1' } });
+    const statuses: number[] = [];
+    let last: Awaited<ReturnType<Ctx['call']>> | undefined;
+    for (let i = 0; i < 11; i++) {
+      // Pierwszy wpis nagłówka podaje klient (zmienia go co próbę) – liczy się ostatni, dopisany przez proxy.
+      last = await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: `zle-haslo-${i}` }, headers: { 'X-Forwarded-For': `1.2.3.${i}, 10.0.1.1` } });
+      statuses.push(last.status);
+    }
+    assert.deepEqual(statuses, [...Array<number>(10).fill(401), 429]);
+    assert.equal(last!.json.error.code, 'rate_limited');
+    assert.ok(Number(last!.headers.get('retry-after')) > 0);
+    // Obca osoba nie zablokowała konta: z innego adresu dobre hasło działa od razu.
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: USER.password }, headers: { 'X-Forwarded-For': '10.0.9.9' } })).status, 200);
+    // A po upływie okna – także z tamtego adresu.
+    ctx.clock.now += 16 * 60 * 1000;
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: USER.password }, headers: { 'X-Forwarded-For': '10.0.1.1' } })).status, 200);
+  });
+
+  test('zgadywanie hasła z wielu adresów: limit 50 prób na konto na godzinę', async () => {
+    ctx.clock.now += 2 * 3600 * 1000;
+    const statuses: number[] = [];
+    for (let i = 0; i < 51; i++) {
+      const res = await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: `zle-haslo-${i}` }, headers: { 'X-Forwarded-For': `10.1.${Math.floor(i / 200)}.${i % 200}` } });
+      statuses.push(res.status);
+    }
+    assert.deepEqual(statuses, [...Array<number>(50).fill(401), 429]);
+    ctx.clock.now += 61 * 60 * 1000;
+  });
+
+  test('adres IPv6: cała podsieć /64 liczy się jak jeden adres', () => {
+    assert.equal(ipKey('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), '2001:db8:1:2::/64');
+    assert.equal(ipKey('2001:0db8:0001:0002::1'), '2001:db8:1:2::/64');
+    assert.equal(ipKey('2001:db8::1'), '2001:db8:0:0::/64');
+    assert.equal(ipKey('::1'), '0:0:0:0::/64');
+    assert.equal(ipKey('::ffff:192.168.1.7'), '192.168.1.7');
+    assert.equal(ipKey('203.0.113.9'), '203.0.113.9');
+  });
+
+  test('licznik prób: przy zalewie znikają najstarsze wpisy, a nie wszystkie', () => {
+    let t = 0;
+    const limiter = new RateLimiter(() => t);
+    for (let i = 0; i < 10; i++) limiter.hit('login:ofiara@example.com', 10, 3_600_000);
+    for (let i = 0; i < 2_500; i++) {
+      t += 1;
+      limiter.hit(`all:10.0.${Math.floor(i / 250)}.${i % 250}`, 300, 3_600_000);
+    }
+    // Licznik zgadywania hasła nadal pamięta 10 prób.
+    assert.ok(limiter.hit('login:ofiara@example.com', 10, 3_600_000) > 0);
+  });
+
+  test('błędny adres żądania → 400 (i liczy się do limitu), bez błędu serwera', async () => {
+    const before = ctx.logs.length;
+    assert.equal(await rawGet(ctx, '//'), 400);
+    assert.equal(await rawGet(ctx, '/v1/health%00'), 404);
+    assert.equal(ctx.logs.slice(before).filter((l) => l.startsWith('BŁĄD')).length, 0);
+  });
+
+  test('log: kontrola stanu nie jest zapisywana, a odrzucone z powodu limitu są zliczane razem', async () => {
+    const quiet = await start({ TRUST_PROXY: '1' });
+    try {
+      for (let i = 0; i < 5; i++) await quiet.call('GET', '/v1/health');
+      assert.equal(quiet.logs.length, 0);
+      for (let i = 0; i < 320; i++) await quiet.call('GET', '/v1/nic', { headers: { 'X-Forwarded-For': '10.3.0.1' } });
+      assert.equal(quiet.logs.filter((l) => l.includes(' 404 ')).length, 300);
+      assert.deepEqual(
+        quiet.logs.filter((l) => l.includes('429')).map((l) => l.replace(/^\S+ /, '')),
+        ['odrzucone z powodu limitu (429): 1'],
+      );
+      quiet.clock.now += 61_000;
+      await quiet.call('GET', '/v1/nic', { headers: { 'X-Forwarded-For': '10.3.0.1' } });
+      for (let i = 0; i < 301; i++) await quiet.call('GET', '/v1/nic', { headers: { 'X-Forwarded-For': '10.3.0.2' } });
+      assert.equal(quiet.logs.filter((l) => l.includes('429')).at(-1)?.replace(/^\S+ /, ''), 'odrzucone z powodu limitu (429): 20');
+    } finally {
+      await quiet.close();
+    }
+  });
+
+  test('rejestracja: limit na adres IP (ostatni wpis X-Forwarded-For)', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      const res = await ctx.call('POST', '/v1/auth/register', { body: { email: `u${i}@example.com`, password: 'bardzo-dobre-haslo' }, headers: { 'X-Forwarded-For': `9.9.9.${i}, 10.0.2.1` } });
+      statuses.push(res.status);
+    }
+    assert.deepEqual(statuses, [...Array<number>(10).fill(201), 429]);
+  });
+
+  test('rejestrację można zamknąć', async () => {
+    const closed = await start({ REGISTRATION: 'closed' });
+    try {
+      const res = await closed.call('POST', '/v1/auth/register', { body: USER });
+      assert.equal(res.status, 403);
+      assert.equal(res.json.error.code, 'registration_closed');
+      assert.equal((await closed.call('GET', '/v1/health')).json.registration, false);
+    } finally {
+      await closed.close();
+    }
+  });
+});
+
+describe('konfiguracja', () => {
+  test('wartości domyślne', () => {
+    const c = loadConfig({});
+    assert.deepEqual(c.allowedOrigins, ['https://sokol798.github.io']);
+    assert.equal(c.appUrl, 'https://sokol798.github.io/kalkulator-poligraficzny/');
+    assert.equal(c.port, 8787);
+    assert.equal(c.smtp, null);
+    assert.equal(c.registrationOpen, true);
+  });
+
+  test('SMTP i kilka dozwolonych stron', () => {
+    const c = loadConfig({ ALLOWED_ORIGINS: 'https://a.pl/, https://b.pl', SMTP_HOST: 'ssl0.ovh.net', SMTP_USER: 'konta@a.pl', SMTP_PASS: 'x', SMTP_PORT: '587' });
+    assert.deepEqual(c.allowedOrigins, ['https://a.pl', 'https://b.pl']);
+    assert.deepEqual(c.smtp, { host: 'ssl0.ovh.net', port: 587, secure: false, user: 'konta@a.pl', pass: 'x', from: 'DrukStudio <konta@a.pl>' });
+  });
+
+  test('błędne wartości są zgłaszane po polsku', () => {
+    assert.throws(() => loadConfig({ ALLOWED_ORIGINS: 'sokol798.github.io' }), /ALLOWED_ORIGINS/);
+    assert.throws(() => loadConfig({ PORT: 'abc' }), /PORT/);
+    assert.throws(() => loadConfig({ SMTP_HOST: 'smtp.x.pl' }), /MAIL_FROM/);
+  });
+});

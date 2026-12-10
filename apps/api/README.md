@@ -1,0 +1,263 @@
+# Serwer kont DrukStudio
+
+Mały serwer, dzięki któremu w DrukStudio można **założyć konto, zalogować się (e-mail + hasło) i mieć swoje dane na kilku urządzeniach** – historię obliczeń, własne formaty i arkusze oraz ustawienia.
+
+Strona DrukStudio dalej leży na GitHub Pages. Ten serwer uruchamiasz na swoim VPS (np. w OVH) pod własną subdomeną, np. `api.twojadomena.pl`. Dopóki go nie uruchomisz i nie wpiszesz jego adresu w ustawieniach publikacji (krok 6), strona działa jak dotąd – bez kont.
+
+- Jeden kontener Dockera z serwerem + drugi z Caddy, który sam załatwia certyfikat HTTPS.
+- Baza danych to jeden plik SQLite w wolumenie Dockera – nie trzeba instalować osobnej bazy.
+- Hasła są przechowywane wyłącznie jako skrót (scrypt). Serwer nie używa cookies.
+
+## Czego potrzebujesz
+
+- VPS z Ubuntu lub Debianem i dostępem przez SSH (wystarczy najmniejszy plan),
+- własnej domeny (subdomenę `api` dodasz w kroku 1),
+- wolnych portów 80 i 443 na serwerze. Jeśli działa już tam inna strona (nginx, Apache), zobacz [Serwer z działającą już stroną](#serwer-z-działającą-już-stroną).
+
+## Uruchomienie krok po kroku
+
+### 1. Subdomena
+
+W panelu OVH: **Domeny → twoja domena → Strefa DNS → Dodaj wpis → A**.
+
+- Subdomena: `api`
+- Cel: adres IP Twojego VPS (IPv4)
+
+Wystarczy sam wpis A. Wpisu AAAA (IPv6) nie dodawaj – Docker domyślnie nie przekazuje serwerowi adresów IPv6 odwiedzających, przez co ograniczanie liczby prób logowania liczyłoby ich wszystkich razem.
+
+Po kilku–kilkunastu minutach sprawdź na swoim komputerze, czy nazwa wskazuje na serwer:
+
+```bash
+ping api.twojadomena.pl
+```
+
+### 2. Docker na serwerze
+
+Zaloguj się na VPS przez SSH i zainstaluj Dockera oraz Gita:
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+```
+
+```bash
+sudo apt-get install -y git
+```
+
+### 3. Pobranie plików
+
+```bash
+git clone https://github.com/sokol798/kalkulator-poligraficzny.git
+```
+
+```bash
+cd kalkulator-poligraficzny/apps/api
+```
+
+### 4. Ustawienia
+
+```bash
+cp .env.example .env
+```
+
+```bash
+nano .env
+```
+
+Wystarczy zmienić jedną linię – wpisz swoją subdomenę:
+
+```
+API_DOMAIN=api.twojadomena.pl
+```
+
+Resztę możesz zostawić. Zapis w nano: `Ctrl+O`, `Enter`, wyjście: `Ctrl+X`.
+
+Plik `.env` zostaje tylko na serwerze. Nie wysyłaj go nikomu i nie dodawaj do repozytorium (Git go pomija).
+
+### 5. Start
+
+```bash
+sudo docker compose up -d --build
+```
+
+Sprawdzenie (z dowolnego komputera – certyfikat HTTPS pojawia się zwykle w ciągu minuty):
+
+```bash
+curl https://api.twojadomena.pl/v1/health
+```
+
+Poprawna odpowiedź zaczyna się od `{"ok":true`.
+
+Jeśli nie działa:
+
+```bash
+sudo docker compose ps
+```
+
+```bash
+sudo docker compose logs --tail 50
+```
+
+Najczęstsze przyczyny: rekord DNS jeszcze się nie rozszedł, porty 80/443 są zamknięte w zaporze (`sudo ufw allow 80,443/tcp`) albo zajęte przez inny serwer WWW.
+
+### 6. Włączenie kont na stronie
+
+W pliku `.github/workflows/pages.yml` (w repozytorium) wpisz adres serwera:
+
+```yaml
+env:
+  EXPO_PUBLIC_API_URL: 'https://api.twojadomena.pl'
+```
+
+oraz zmień datę dokumentów w `apps/app/src/config/site.ts` (`legalDate`) – po włączeniu kont regulamin i polityki mają dodatkowe punkty o koncie.
+
+Po wysłaniu zmiany na `main` strona zbuduje się z kontami: na ekranie głównym i w menu pojawi się **Zaloguj się**, a w Ustawieniach – **Konto**.
+
+## Codzienna obsługa
+
+Polecenia uruchamiaj na serwerze, w katalogu `kalkulator-poligraficzny/apps/api`.
+
+| Co | Polecenie |
+| --- | --- |
+| Lista kont | `sudo docker compose exec api node src/cli.ts users` |
+| Liczba kont i sesji | `sudo docker compose exec api node src/cli.ts stats` |
+| Link do ustawienia nowego hasła | `sudo docker compose exec api node src/cli.ts reset-link adres@przyklad.pl` |
+| Kopia danych jednego konta (JSON) | `sudo docker compose exec api node src/cli.ts export-user adres@przyklad.pl` |
+| Usunięcie konta z danymi | `sudo docker compose exec api node src/cli.ts delete-user adres@przyklad.pl` |
+| Kopia zapasowa bazy | `sudo docker compose exec api node src/cli.ts backup` |
+| Dziennik serwera | `sudo docker compose logs --tail 100 api` |
+| Zatrzymanie / start | `sudo docker compose stop` / `sudo docker compose start` |
+
+### Ktoś zapomniał hasła
+
+- **Bez wysyłki e-maili (ustawienie domyślne):** uruchom `reset-link` z adresem konta i przekaż tej osobie wyświetlony link. Link działa 60 minut i tylko raz. Upewnij się, że rozmawiasz z właścicielem konta – np. odpisując na adres e-mail, na który konto jest założone.
+- **Z wysyłką e-maili:** uzupełnij w `.env` dane skrzynki (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) i uruchom ponownie `sudo docker compose up -d`. Na ekranie logowania zacznie działać „Nie pamiętasz hasła?”. Dla skrzynki w OVH: `SMTP_HOST=ssl0.ovh.net`, `SMTP_PORT=465`, `SMTP_USER` = pełny adres skrzynki.
+
+### Kopie zapasowe
+
+Polecenie `backup` zapisuje kopię bazy w wolumenie z danymi, wypisuje jej nazwę i usuwa kopie starsze niż 30 dni (tyle obiecuje polityka prywatności). Kopię możesz skopiować z kontenera na serwer:
+
+```bash
+sudo docker compose cp api:/data/NAZWA-KOPII.db .
+```
+
+Codzienna kopia o 3:30 – dopisz w `sudo crontab -e` (popraw ścieżkę do katalogu):
+
+```
+30 3 * * * cd /home/ubuntu/kalkulator-poligraficzny/apps/api && docker compose exec -T api node src/cli.ts backup
+```
+
+Jeśli przenosisz kopie poza serwer, też usuwaj je po 30 dniach.
+
+### Aktualizacja serwera
+
+```bash
+git pull
+```
+
+```bash
+sudo docker compose up -d --build
+```
+
+Dane kont zostają – leżą w wolumenie `api_data`, a nie w kontenerze. Nie używaj `docker compose down -v`: opcja `-v` usuwa wolumeny razem z bazą.
+
+### Zamknięcie rejestracji
+
+Ustaw w `.env` `REGISTRATION=closed` i uruchom `sudo docker compose up -d`. Istniejące konta działają dalej, nowych nie da się założyć.
+
+## Serwer z działającą już stroną
+
+Jeśli porty 80/443 zajmuje nginx albo Apache, uruchom sam serwer kont (bez Caddy), z dodatkowym plikiem, który wystawia go lokalnie:
+
+```bash
+sudo docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d --build api
+```
+
+Tych samych dwóch opcji `-f` używaj potem przy każdym poleceniu `docker compose` (aktualizacja, `exec`, `logs`).
+
+Serwer słucha wtedy tylko lokalnie, na `127.0.0.1:8787`. W swoim serwerze WWW dodaj stronę dla subdomeny, która przekazuje ruch dalej. Przykład dla nginx (certyfikat np. z `certbot --nginx -d api.twojadomena.pl`):
+
+```nginx
+server {
+    server_name api.twojadomena.pl;
+    location / {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        client_max_body_size 2m;
+    }
+}
+```
+
+Nagłówek `X-Forwarded-For` jest potrzebny, żeby ograniczanie liczby prób logowania liczyło próby osobno dla każdego adresu IP.
+
+## Ustawienia (`.env`)
+
+| Zmienna | Znaczenie | Domyślnie |
+| --- | --- | --- |
+| `API_DOMAIN` | subdomena serwera kont (dla Caddy) | – (wymagana) |
+| `ALLOWED_ORIGINS` | strony, które mogą korzystać z kont (po przecinku, bez `/` na końcu) | `https://sokol798.github.io` |
+| `APP_URL` | adres aplikacji – do linków „ustaw nowe hasło” | adres DrukStudio na GitHub Pages |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | skrzynka do wysyłki linków; puste `SMTP_HOST` = bez e-maili | puste |
+| `REGISTRATION` | `open` – każdy może założyć konto, `closed` – tylko logowanie | `open` |
+| `MAX_DOC_KB` | największy rozmiar danych jednego konta | `1024` |
+
+Gdy strona DrukStudio przeniesie się pod własną domenę, dopisz jej adres do `ALLOWED_ORIGINS` i zmień `APP_URL`.
+
+## Co serwer przechowuje
+
+- konto: adres e-mail, nazwa (opcjonalna), skrót hasła, daty utworzenia i zmiany,
+- sesje: skrót klucza logowania, daty utworzenia i ostatniego użycia (sesja wygasa po 60 dniach bez używania; najwyżej 20 na konto),
+- dane do synchronizacji: jeden dokument JSON na konto (ustawienia, własne formaty i arkusze, historia),
+- jednorazowe kody do ustawienia hasła (tylko skrót, 60 minut).
+
+Adresy IP służą wyłącznie do ograniczania liczby prób (w pamięci, do godziny) i nie trafiają do bazy. Dziennik serwera nie zawiera adresów e-mail ani IP i ma stały, mały rozmiar (3 pliki po 10 MB).
+
+## Zabezpieczenia w skrócie
+
+- Hasła: scrypt z solą; hasło ma co najmniej 8 znaków, najczęstsze hasła są odrzucane.
+- Logowanie: najwyżej 10 prób na konto z jednego adresu IP na 15 minut i 50 prób na konto na godzinę łącznie; rejestracja – 10 kont na godzinę z jednego adresu.
+- Zmiana hasła wylogowuje pozostałe urządzenia; ustawienie hasła z linku – wszystkie. Linki działają 60 minut i tylko raz.
+- Z kont mogą korzystać tylko strony z `ALLOWED_ORIGINS`; serwer nie używa cookies.
+- Kontener działa bez uprawnień administratora, a serwer kont nie jest wystawiony do internetu bezpośrednio – tylko przez HTTPS.
+
+## Dla programistów
+
+Serwer nie ma etapu budowania – Node.js (≥ 22.18) uruchamia pliki TypeScript bezpośrednio. Jedyna zależność to `nodemailer`.
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```
+
+Lokalnie, razem z aplikacją:
+
+```bash
+DATA_DIR=./data ALLOWED_ORIGINS=http://localhost:8081 APP_URL=http://localhost:8081/ npm start
+```
+
+```bash
+EXPO_PUBLIC_API_URL=http://localhost:8787 npm run web -w @printcalc/app
+```
+
+### API
+
+Wszystkie żądania i odpowiedzi to JSON. Po zalogowaniu klient wysyła nagłówek `Authorization: Bearer <token>`.
+
+| Metoda i ścieżka | Opis |
+| --- | --- |
+| `GET /v1/health` | stan serwera, czy rejestracja i wysyłka e-maili są włączone |
+| `POST /v1/auth/register` | `{ email, password, name? }` → `{ token, user }` |
+| `POST /v1/auth/login` | `{ email, password }` → `{ token, user }` |
+| `POST /v1/auth/logout`, `POST /v1/auth/logout-all` | koniec sesji (tej / wszystkich) |
+| `POST /v1/auth/forgot` | `{ email }` – wysyła link (gdy ustawiono SMTP) |
+| `POST /v1/auth/reset` | `{ token, password }` – nowe hasło, kończy wszystkie sesje |
+| `GET /v1/me`, `PATCH /v1/me` | profil; zmiana nazwy `{ name }` |
+| `POST /v1/me/password` | `{ currentPassword, newPassword }` – kończy pozostałe sesje |
+| `POST /v1/me/delete` | `{ password }` – usuwa konto z danymi |
+| `GET /v1/sync?since=<rev>` | dokument konta `{ rev, data }` albo `{ rev, unchanged: true }` |
+| `PUT /v1/sync` | `{ baseRev, data }` → `{ rev }`; `409 conflict` z aktualnym dokumentem, gdy ktoś zapisał wcześniej |
+
+Serwer nie zagląda do dokumentu – łączeniem zmian z kilku urządzeń zajmuje się aplikacja (`apps/app/src/features/account/sync-doc.ts`). Dzięki temu zmiany w aplikacji rzadko wymagają aktualizacji serwera.

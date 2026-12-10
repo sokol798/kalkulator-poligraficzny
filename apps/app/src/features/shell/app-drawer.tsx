@@ -7,10 +7,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type PressableInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon } from '@/components/icons';
+import { ChevronRight, ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, UserIcon } from '@/components/icons';
 import { LogoMark } from '@/components/logo-mark';
 import { Hairline, IconButton, Text } from '@/components/ui';
-import { SITE } from '@/config/site';
+import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
+import { Avatar } from '@/features/account/account-ui';
+import { useSignedInUser } from '@/features/account/auth-store';
 import { TOOLS, ToolIcon } from '@/features/calculator/functions-menu';
 import { t } from '@/i18n/pl';
 import { SIDE_NAV_WIDTH, useDockedNav } from '@/hooks/use-wide';
@@ -69,6 +71,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
   const { width: screen } = useWindowDimensions();
   const width = Math.min(340, Math.round(screen * 0.86));
   const history = useAppStore((s) => s.history);
+  const account = useSignedInUser();
   const first = useRef<PressableInstance>(null);
 
   // Fokus na pierwszą pozycję – klawiatura i czytnik ekranu zaczynają w menu.
@@ -192,6 +195,32 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
           </View>
         ) : null}
 
+        {ACCOUNTS_ENABLED ? (
+          <Pressable
+            onPress={go(account ? '/profil' : '/logowanie')}
+            accessibilityRole="link"
+            accessibilityLabel={account ? `Konto: ${account.name || account.email}` : 'Zaloguj się'}
+            aria-current={pathname === '/profil' || pathname === '/logowanie' ? 'page' : undefined}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.account, { borderTopColor: theme.border, backgroundColor: hovered || pathname === '/profil' ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
+            {account ? (
+              <Avatar user={account} size={36} />
+            ) : (
+              <View style={[styles.accountIcon, { backgroundColor: theme.field }]}>
+                <UserIcon color={theme.ink} size={19} />
+              </View>
+            )}
+            <View style={styles.accountText}>
+              <Text variant="bodySemibold" numberOfLines={1}>
+                {account ? account.name || account.email : 'Zaloguj się'}
+              </Text>
+              <Text variant="small" color="muted" numberOfLines={1}>
+                {account?.name ? account.email : 'konto i synchronizacja'}
+              </Text>
+            </View>
+            <ChevronRight color={theme.muted} />
+          </Pressable>
+        ) : null}
+
         <View style={[styles.foot, { borderTopColor: theme.border }]}>
           <Pressable onPress={() => setChoosing((v) => !v)} accessibilityRole="button" aria-expanded={choosing} style={({ pressed }) => [styles.cta, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
             <ComposeIcon color={theme.onAccent} size={20} />
@@ -254,6 +283,9 @@ const styles = StyleSheet.create({
   recent: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 12 },
   recentText: { fontSize: 15, lineHeight: 20 },
   recentEmpty: { marginHorizontal: 12 },
+  account: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 10, paddingVertical: 8, marginTop: spacing.xs, marginBottom: spacing.sm, borderRadius: radius.md },
+  accountIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  accountText: { flex: 1, minWidth: 0, gap: 1 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingTop: spacing.lg, marginTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth },
   chooser: { borderWidth: 1, borderRadius: 22, paddingVertical: spacing.sm, marginTop: spacing.sm, boxShadow: '0 6px 24px rgba(17,17,17,0.10)' },
   chooserTitle: { marginHorizontal: 16, marginTop: 4, marginBottom: 2 },

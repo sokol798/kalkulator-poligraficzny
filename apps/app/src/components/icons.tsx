@@ -210,6 +210,28 @@ export const SunIcon = ({ size = 18, color }: P) => (
     <Path d="M9 1.8v1.6M9 14.6v1.6M1.8 9h1.6M14.6 9h1.6M3.9 3.9l1.1 1.1M13 13l1.1 1.1M3.9 14.1L5 13M13 5l1.1-1.1" {...line(color)} />
   </Svg>
 );
+export const UserIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Circle cx={9} cy={6.2} r={3.1} {...line(color)} />
+    <Path d="M3 15.4c.7-2.7 3.1-4.3 6-4.3s5.3 1.6 6 4.3" {...line(color)} />
+  </Svg>
+);
+export const LockIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Rect x={3.5} y={8} width={11} height={7.5} rx={1.8} {...line(color)} />
+    <Path d="M6 8V5.8a3 3 0 0 1 6 0V8M9 11.2v1.4" {...line(color)} />
+  </Svg>
+);
+export const LogoutIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M7.5 2.8H4.8a1.5 1.5 0 0 0-1.5 1.5v9.4a1.5 1.5 0 0 0 1.5 1.5h2.7M11.5 5.5L15 9l-3.5 3.5M15 9H7.2" {...line(color)} />
+  </Svg>
+);
+export const CloudIcon = ({ size = 18, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 18 18">
+    <Path d="M5.2 14.2a3.4 3.4 0 0 1-.4-6.78 4.4 4.4 0 0 1 8.5 1.08 2.9 2.9 0 0 1-.4 5.7z" {...line(color)} />
+  </Svg>
+);
 export const ShieldIcon = ({ size = 18, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 18 18">
     <Path d="M9 2.2l5.5 2v4.4c0 3.3-2.3 5.8-5.5 7.2-3.2-1.4-5.5-3.9-5.5-7.2V4.2z" {...line(color)} />

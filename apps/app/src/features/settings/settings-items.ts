@@ -1,4 +1,5 @@
 /** Definicje pozycji ustawień: każda pozycja listy otwiera własny ekran z opcjami. */
+import { ACCOUNTS_ENABLED } from '@/config/site';
 import { BLEED_OPTIONS, MARGIN_SIDES_OPTIONS, MARGIN_TOP_OPTIONS, QUICK_GRAMMAGES, WASTE_OPTIONS } from '@/lib/library-data';
 import type { Settings } from '@/store/app-store';
 
@@ -113,7 +114,7 @@ export const SETTINGS_ITEMS: SettingsItemDef[] = [
   {
     key: 'company',
     title: 'Dane firmy na wydrukach',
-    hint: 'Pojawiają się w nagłówku karty zlecenia, wyceny i specyfikacji (PDF i tekst). Zapisane tylko na tym urządzeniu.',
+    hint: `Pojawiają się w nagłówku karty zlecenia, wyceny i specyfikacji (PDF i tekst). ${ACCOUNTS_ENABLED ? 'Zapisane na tym urządzeniu, a po zalogowaniu także na Twoim koncie.' : 'Zapisane tylko na tym urządzeniu.'}`,
     fields: [
       { kind: 'text', key: 'companyName', title: 'Nazwa firmy', placeholder: 'np. Drukarnia Przykład' },
       { kind: 'text', key: 'companyContact', title: 'Kontakt', hint: 'telefon, e-mail lub adres strony', placeholder: 'np. tel. 600 000 000' },

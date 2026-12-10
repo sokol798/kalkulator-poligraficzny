@@ -5,7 +5,7 @@ import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ChevronRight } from '@/components/icons';
 import { Card, Hairline, Label, Screen, StackHeader, Text } from '@/components/ui';
-import { SITE } from '@/config/site';
+import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { cookiesSections, privacySections, termsSections, type LegalSection } from '@/features/legal/legal-texts';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -71,7 +71,17 @@ function Doc({ title, intro, sections, children, dated = true }: { title: string
 }
 
 export function TermsScreen() {
-  return <Doc title="Regulamin" intro="Krótko: narzędzia są bezpłatne i działają bez konta. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią." sections={termsSections()} />;
+  return (
+    <Doc
+      title="Regulamin"
+      intro={
+        ACCOUNTS_ENABLED
+          ? 'Krótko: narzędzia są bezpłatne i działają bez konta. Konto jest dobrowolne i służy tylko do tego, żeby mieć swoje dane na kilku urządzeniach. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią.'
+          : 'Krótko: narzędzia są bezpłatne i działają bez konta. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią.'
+      }
+      sections={termsSections()}
+    />
+  );
 }
 
 export function CookiesScreen() {
@@ -79,7 +89,17 @@ export function CookiesScreen() {
 }
 
 export function PrivacyScreen() {
-  return <Doc title="Polityka prywatności" intro="Krótko: nie zbieramy danych o Tobie – wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm)." sections={privacySections()} />;
+  return (
+    <Doc
+      title="Polityka prywatności"
+      intro={
+        ACCOUNTS_ENABLED
+          ? 'Krótko: bez konta wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Jeśli założysz konto, Twoje ustawienia, własne formaty i arkusze oraz historia są też przechowywane na naszym serwerze – po to, żeby były dostępne na innych urządzeniach. Poza tym dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm).'
+          : 'Krótko: nie zbieramy danych o Tobie – wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm).'
+      }
+      sections={privacySections()}
+    />
+  );
 }
 
 const LICENSES: LegalSection[] = [

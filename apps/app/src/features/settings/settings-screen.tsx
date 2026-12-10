@@ -26,9 +26,12 @@ import {
   SheetIcon,
   ShieldIcon,
   TrashIcon,
+  UserIcon,
 } from '@/components/icons';
 import { IconButton, Label, Screen, SectionLabel, Text, Toggle } from '@/components/ui';
-import { SITE } from '@/config/site';
+import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
+import { clearDeviceData, logoutAndClearDevice } from '@/features/account/account-actions';
+import { useSignedInUser } from '@/features/account/auth-store';
 import { ConverterIcon } from '@/features/converter/converter-icons';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
@@ -48,13 +51,13 @@ function confirm(message: string, onOk: () => void) {
 const ICON = 22;
 
 /** Zaokrąglona grupa pozycji. */
-function Group({ children }: PropsWithChildren) {
+export function Group({ children }: PropsWithChildren) {
   const theme = useTheme();
   return <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>{children}</View>;
 }
 
 /** Pozycja: ikona · nazwa (i podpis) · wartość · strzałka. Kreska oddzielająca zaczyna się za ikoną. */
-function Item({ icon, title, hint, value, onPress, last, right, danger }: { icon: (c: string) => ReactNode; title: string; hint?: string; value?: string; onPress?: () => void; last?: boolean; right?: ReactNode; danger?: boolean }) {
+export function Item({ icon, title, hint, value, onPress, last, right, danger }: { icon: (c: string) => ReactNode; title: string; hint?: string; value?: string; onPress?: () => void; last?: boolean; right?: ReactNode; danger?: boolean }) {
   const theme = useTheme();
   const color = danger ? theme.danger : theme.ink;
   const body = (
@@ -94,8 +97,14 @@ export function SettingsScreen() {
   const s = useAppStore((x) => x.settings);
   const mySheets = useAppStore((x) => x.sheets);
   const history = useAppStore((x) => x.history);
-  const { setSetting, resetSettings, clearHistory, clearLocalData } = useAppStore();
+  const { setSetting, resetSettings, clearHistory } = useAppStore();
+  const account = useSignedInUser();
   const defaultSheet = findSheet(s.defaultSheetId, mySheets);
+  // Przy zalogowanym koncie „usuń z urządzenia” najpierw wylogowuje – inaczej usunięcie przeszłoby na konto.
+  const clearDevice = () =>
+    account
+      ? confirm('Wylogujemy Cię i usuniemy z tego urządzenia historię, zapisane zlecenia, własne formaty i ustawienia. Dane zapisane na koncie zostaną.', () => void logoutAndClearDevice())
+      : confirm('Usunąć historię, zapisane zlecenia, własne formaty i ustawienia kalkulatora?', clearDeviceData);
   const open = (item: string) => () => router.push(`/settings/${item}` as never);
   const contact = () => void Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => (Platform.OS === 'web' ? globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`) : Alert.alert('Kontakt', SITE.contactEmail)));
   const pct = (v: number) => `${String(v).replace('.', ',')} %`;
@@ -115,6 +124,18 @@ export function SettingsScreen() {
           </IconButton>
         </View>
       }>
+      {ACCOUNTS_ENABLED ? (
+        <Group>
+          <Item
+            icon={(c) => <UserIcon color={c} size={ICON} />}
+            title={account ? account.name || account.email : 'Konto'}
+            hint={account ? 'dane zapisują się na koncie' : 'zaloguj się, aby mieć dane na każdym urządzeniu'}
+            onPress={() => router.push(account ? '/profil' : '/logowanie')}
+            last
+          />
+        </Group>
+      ) : null}
+
       <Group>
         <Item icon={(c) => <LibraryIcon color={c} size={ICON} />} title={t.library.title} hint={t.settings.libraryHint} onPress={() => router.push('/library')} />
         <Item icon={(c) => <HistoryIcon color={c} size={ICON} />} title={t.history.title} value={t.common.entries(history.length)} onPress={() => router.push('/history')} last />
@@ -170,7 +191,7 @@ export function SettingsScreen() {
 
       <Group>
         <Item icon={(c) => <RefreshIcon color={c} size={ICON} />} title={t.settings.resetSettings} onPress={() => confirm(t.settings.resetConfirm, resetSettings)} />
-        <Item danger icon={(c) => <TrashIcon color={c} size={ICON} />} title="Usuń dane z tego urządzenia" hint="historia, zlecenia, własne formaty i ustawienia" onPress={() => confirm('Usunąć historię, zapisane zlecenia, własne formaty i ustawienia kalkulatora?', clearLocalData)} last />
+        <Item danger icon={(c) => <TrashIcon color={c} size={ICON} />} title="Usuń dane z tego urządzenia" hint={account ? 'wyloguje i wyczyści urządzenie; dane na koncie zostaną' : 'historia, zlecenia, własne formaty i ustawienia'} onPress={clearDevice} last />
       </Group>
 
       <Label style={{ textAlign: 'center', marginTop: spacing.sm }}>{`${SITE.name} · ${t.settings.version} ${SITE.version}`}</Label>

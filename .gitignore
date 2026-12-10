@@ -9,3 +9,11 @@ android/
 *.log
 .DS_Store
 coverage/
+
+# Serwer kont: ustawienia z hasłami i lokalna baza
+.env
+!.env.example
+apps/api/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

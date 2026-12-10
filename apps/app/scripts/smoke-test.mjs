@@ -1,9 +1,13 @@
 // Test dymny gotowego buildu web: serwuje dist pod ścieżką bazową, przeklikuje główny scenariusz,
 // sprawdza dokumenty prawne i to, że strona NIE łączy się z żadnym zewnętrznym serwerem.
+// Gdy build ma włączone konta (EXPO_PUBLIC_API_URL), dodatkowo przechodzi cały scenariusz konta
+// na lokalnie uruchomionym serwerze (smoke-accounts.mjs).
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+
+import { testAccounts } from './smoke-accounts.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -18,7 +22,8 @@ const server = http.createServer((req, res) => {
   p = p.slice(base.length) || '/';
   let file = path.join(dist, p);
   if (p.endsWith('/')) file = path.join(file, 'index.html');
-  else if (!fs.existsSync(file) && fs.existsSync(file + '.html')) file += '.html';
+  else if (fs.existsSync(file + '.html')) file += '.html';
+  else if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!fs.existsSync(file)) file = path.join(dist, '404.html');
   res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file));
 });
@@ -26,6 +31,8 @@ await new Promise((r) => server.listen(0, r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const url = `${origin}${base}/`;
 const calc = `${url}poligraficzny`;
+/** Adres serwera kont wpisany w build (pusty = konta wyłączone). */
+const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
 
 const failures = [];
 const check = (ok, msg) => {
@@ -359,7 +366,20 @@ await desk.keyboard.press('Enter');
 await desk.waitForTimeout(600);
 check(desk.url().endsWith('/wynik') && /Dane obliczenia/.test(await desk.innerText('body')), 'komputer: wynik na osobnej stronie');
 await desk.close();
-check(external.size === 0, `brak połączeń z zewnętrznymi serwerami${external.size ? `: ${[...external].join(', ')}` : ''}`);
+// Konta: bez adresu serwera nie ma po nich śladu; z adresem – pełny scenariusz na lokalnym serwerze.
+const cspMeta = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)?.[1] ?? '';
+if (apiUrl) {
+  check(cspMeta.includes(`connect-src 'self' ${new URL(apiUrl).origin};`), 'zabezpieczenie strony (CSP) dopuszcza połączenia tylko z serwerem kont');
+  await testAccounts({ browser, url, origin, apiUrl, check, errors });
+} else {
+  check(cspMeta.includes("connect-src 'self';"), 'zabezpieczenie strony (CSP) nie dopuszcza żadnych zewnętrznych połączeń');
+  await page.goto(url, { waitUntil: 'networkidle' });
+  check((await page.getByRole('button', { name: 'Zaloguj się' }).count()) === 0, 'konta wyłączone: brak przycisku logowania');
+  await page.goto(`${url}logowanie`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(400);
+  check(/Konta nie są jeszcze dostępne/.test(await page.innerText('body')), 'konta wyłączone: adres logowania pokazuje informację');
+}
+check(external.size === 0, `bez zalogowania brak połączeń z zewnętrznymi serwerami${external.size ? `: ${[...external].join(', ')}` : ''}`);
 check(errors.length === 0, `brak błędów w konsoli${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 
 await browser.close();

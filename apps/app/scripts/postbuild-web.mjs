@@ -91,10 +91,17 @@ const PAGE_TITLES = {
   settings: 'Ustawienia – DrukStudio',
   'pick-sheet': 'Wybierz arkusz – DrukStudio',
   'pick-format': 'Wybierz format – DrukStudio',
+  logowanie: 'Logowanie – DrukStudio',
+  rejestracja: 'Nowe konto – DrukStudio',
+  'reset-hasla': 'Nowe hasło – DrukStudio',
+  'nowe-haslo': 'Ustaw nowe hasło – DrukStudio',
+  profil: 'Konto – DrukStudio',
 };
 /** Poradniki (te same dane co na stronach): tytuł, opis i pytania FAQ dla wyszukiwarek. */
 const GUIDES = JSON.parse(fs.readFileSync(path.join(appDir, 'src/features/guides/guides.json'), 'utf8'));
 for (const g of GUIDES) PAGE_TITLES[g.id] = g.title;
+/** Konta włączone (ustawiony adres serwera) – opisy stron mówią wtedy o opcjonalnym koncie. */
+const accountsOn = (process.env.EXPO_PUBLIC_API_URL ?? '').trim() !== '';
 const PAGE_DESCRIPTIONS = {
   ...Object.fromEntries(GUIDES.map((g) => [g.id, g.description])),
   poligraficzny:
@@ -105,15 +112,19 @@ const PAGE_DESCRIPTIONS = {
   specyfikacja:
     'Generator specyfikacji pliku do druku: format netto i brutto, spady, marginesy bezpieczeństwa, CMYK i profil ICC, rozdzielczość, fonty i PDF – gotowy tekst do skopiowania lub wysłania grafikowi.',
   drukarnie: 'Baza drukarni w Polsce: 800 drukarni ze wszystkich województw z telefonem, e-mailem i stroną. Filtry: województwo i rodzaj druku – offset, cyfrowy, wielki format, książki, opakowania, etykiety.',
-  'o-kalkulatorze': 'O DrukStudio: darmowe narzędzia dla drukarni, grafików i przygotowalni DTP. Dane zostają na Twoim urządzeniu, bez logowania i bez reklam.',
+  'o-kalkulatorze': accountsOn
+    ? 'O DrukStudio: darmowe narzędzia dla drukarni, grafików i przygotowalni DTP. Działają bez logowania i bez reklam; konto do synchronizacji danych jest opcjonalne.'
+    : 'O DrukStudio: darmowe narzędzia dla drukarni, grafików i przygotowalni DTP. Dane zostają na Twoim urządzeniu, bez logowania i bez reklam.',
   help: 'Jak DrukStudio liczy użytki i arkusze: spady, obszar zadruku i chwyt maszyny, obrót użytków o 90°, zaokrąglanie arkuszy w górę, naddatek, koszt i waga papieru.',
   regulamin: 'Regulamin serwisu DrukStudio – zasady korzystania z bezpłatnych narzędzi poligraficznych.',
-  'polityka-prywatnosci': 'Polityka prywatności DrukStudio – dane obliczeń i ustawienia zostają w przeglądarce na Twoim urządzeniu.',
+  'polityka-prywatnosci': accountsOn
+    ? 'Polityka prywatności DrukStudio – bez konta dane obliczeń i ustawienia zostają w przeglądarce na Twoim urządzeniu; konto jest dobrowolne.'
+    : 'Polityka prywatności DrukStudio – dane obliczeń i ustawienia zostają w przeglądarce na Twoim urządzeniu.',
   'polityka-cookies': 'Polityka cookies DrukStudio – serwis nie używa plików cookies; w przeglądarce zapisuje tylko ustawienia, historię i kopię plików do pracy bez internetu.',
   licencje: 'Licencje DrukStudio i bibliotek open source użytych w aplikacji.',
 };
 /** Strony pomocnicze (edycja, wybór) nie powinny trafiać do wyszukiwarki jako osobne wyniki. */
-const NOINDEX = /^(wynik|card|edit-|pick-|new-|settings|history|library|information|\+not-found|_sitemap)/;
+const NOINDEX = /^(wynik|card|edit-|pick-|new-|settings|history|library|information|logowanie|rejestracja|reset-hasla|nowe-haslo|profil|\+not-found|_sitemap)/;
 
 /** Dane strukturalne FAQPage dla poradników (pytania i odpowiedzi widoczne na stronie). */
 function faqJsonLd(route) {
@@ -128,8 +139,21 @@ function faqJsonLd(route) {
 }
 
 /**
+ * Adres serwera kont (EXPO_PUBLIC_API_URL – ta sama zmienna, którą widzi aplikacja). Pusty = konta wyłączone.
+ * To jedyny zewnętrzny serwer, z którym strona może się łączyć.
+ */
+const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? '').trim();
+let apiOrigin = '';
+if (apiUrl) {
+  const u = new URL(apiUrl);
+  if (u.protocol !== 'https:' && u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') throw new Error(`EXPO_PUBLIC_API_URL musi zaczynać się od https:// – jest: ${apiUrl}`);
+  apiOrigin = u.origin;
+}
+
+/**
  * Content-Security-Policy (meta – GitHub Pages nie pozwala ustawić nagłówków): skrypty tylko z tej domeny
- * oraz wbudowane skrypty strony po skrócie SHA-256; style inline potrzebne react-native-web; bez połączeń z zewnątrz.
+ * oraz wbudowane skrypty strony po skrócie SHA-256; style inline potrzebne react-native-web; połączenia
+ * tylko z tą domeną i – gdy konta są włączone – z serwerem kont.
  */
 function csp(html) {
   const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map(
@@ -141,7 +165,7 @@ function csp(html) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ''}`,
     "manifest-src 'self'",
     "worker-src 'self'",
     "frame-src 'self' about:",
@@ -227,4 +251,4 @@ const walk = (dir) => {
 };
 walk(path.join(dist, '_expo'));
 fs.writeFileSync(path.join(dist, 'build-files.txt'), own.sort().join('\n') + '\n');
-console.log(`postbuild: ${count} plików HTML uzupełnionych, baza ${base || '/'}`);
+console.log(`postbuild: ${count} plików HTML uzupełnionych, baza ${base || '/'}, konta: ${apiOrigin || 'wyłączone'}`);

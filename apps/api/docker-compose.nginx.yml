@@ -1,0 +1,8 @@
+# Dodatek dla serwera, na którym porty 80/443 zajmuje już nginx albo Apache:
+#   docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d --build api
+# Serwer kont słucha wtedy lokalnie na 127.0.0.1:8787, a Twój serwer WWW przekazuje do niego ruch
+# (przykład w README.md). Caddy nie jest uruchamiany.
+services:
+  api:
+    ports:
+      - "127.0.0.1:8787:8787"

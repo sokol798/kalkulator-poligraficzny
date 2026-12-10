@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
+import { startAccountSync } from '@/features/account/sync';
 import { AppDrawer, SideNav } from '@/features/shell/app-drawer';
 import { useDockedNav } from '@/hooks/use-wide';
 import { useAppFonts } from '@/hooks/use-app-fonts';
@@ -31,6 +32,9 @@ export default function RootLayout() {
     // Najpierw usuwamy stary service worker prototypu, potem włączamy tryb offline.
     void cleanupLegacyServiceWorker().then(registerOffline);
   }, []);
+
+  // Konto (jeśli jest włączone): śledzenie zmian i synchronizacja danych w tle.
+  useEffect(() => startAccountSync(), []);
 
   if (!fontsLoaded && !fontError && Platform.OS !== 'web') return null;
 
@@ -62,6 +66,11 @@ export default function RootLayout() {
         <Stack.Screen name="card" />
         <Stack.Screen name="new-format" />
         <Stack.Screen name="new-sheet" />
+        <Stack.Screen name="logowanie" />
+        <Stack.Screen name="rejestracja" />
+        <Stack.Screen name="reset-hasla" />
+        <Stack.Screen name="nowe-haslo" />
+        <Stack.Screen name="profil" />
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/[item]" />
         <Stack.Screen name="help" />
@@ -87,7 +96,11 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
   }, [stale, error]);
   const reset = () => {
     try {
-      if (Platform.OS === 'web') globalThis.localStorage?.removeItem('printcalc-v3');
+      if (Platform.OS === 'web') {
+        globalThis.localStorage?.removeItem('printcalc-v3');
+        // Wylogowujemy też konto: dane z konta wrócą po ponownym zalogowaniu.
+        globalThis.localStorage?.removeItem('printcalc-auth');
+      }
     } catch {
       // brak dostępu do pamięci – pomijamy
     }

@@ -1,0 +1,501 @@
+/**
+ * API kont DrukStudio (JSON po HTTPS). Logowanie tokenem w nagłówku Authorization (bez cookies),
+ * bo aplikacja działa pod innym adresem niż serwer.
+ *
+ *   GET    /v1/health                 stan serwera i dostępne funkcje
+ *   POST   /v1/auth/register          { email, password, name? }      → { token, user }
+ *   POST   /v1/auth/login             { email, password }             → { token, user }
+ *   POST   /v1/auth/logout                                            → 204
+ *   POST   /v1/auth/logout-all        wylogowanie na wszystkich urządzeniach → 204
+ *   POST   /v1/auth/forgot            { email }                       → 202 (zawsze, gdy adres jest poprawny)
+ *   POST   /v1/auth/reset             { token, password }             → 204
+ *   GET    /v1/me                                                     → { user }
+ *   PATCH  /v1/me                     { name }                        → { user }
+ *   POST   /v1/me/password            { currentPassword, newPassword } → 204
+ *   POST   /v1/me/delete              { password }                    → 204 (usuwa konto i dane)
+ *   GET    /v1/sync[?since=rev]                                       → { rev, updatedAt, data } | { rev, unchanged: true }
+ *   PUT    /v1/sync                   { baseRev, data }               → { rev, updatedAt } | 409 { rev, updatedAt, data }
+ */
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+import type { Config } from './config.ts';
+import type { Store, UserRow } from './db.ts';
+import { resetPasswordMessage, type Mailer } from './mail.ts';
+import { DEFAULT_PARAMS, hashPassword, verifyPassword, type ScryptParams } from './passwords.ts';
+import { RateLimiter } from './rate-limit.ts';
+
+export const API_VERSION = '1.0.0';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** Sesja wygasa po 60 dniach bez używania. */
+const SESSION_TTL = 60 * DAY;
+const SESSION_TOUCH = HOUR;
+const MAX_SESSIONS = 20;
+export const RESET_TTL_MINUTES = 60;
+const SMALL_BODY = 16 * 1024;
+
+export interface AppDeps {
+  config: Config;
+  store: Store;
+  mailer: Mailer;
+  now?: () => number;
+  passwordParams?: ScryptParams;
+  log?: (line: string) => void;
+}
+
+class HttpError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly extra: Record<string, unknown>;
+
+  constructor(status: number, code: string, message: string, extra: Record<string, unknown> = {}) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.extra = extra;
+  }
+}
+
+/** Najczęstsze hasła – odrzucamy je od razu (lista krótka, liczy się przede wszystkim długość hasła). */
+const COMMON_PASSWORDS = new Set([
+  '12345678', '123456789', '1234567890', '12341234', '11111111', '00000000', '87654321', 'password', 'password1', 'password123',
+  'qwertyui', 'qwerty123', 'qwertyuiop', 'qwerty12', '1qaz2wsx', 'zaq12wsx', 'zaq1@wsx', 'iloveyou', 'admin123', 'abc12345',
+  'haslo123', 'haslo1234', 'polska123', 'polska12', 'kochamcie', 'drukstudio', 'drukarnia', 'poligrafia', 'letmein123', 'welcome123',
+]);
+
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+function publicUser(user: UserRow) {
+  return { id: user.id, email: user.email, name: user.name, createdAt: user.created_at };
+}
+
+/**
+ * Tylko zwykłe adresy (litery łacińskie, cyfry, typowe znaki). Bez przecinków, średników, nawiasów i znaków
+ * sterujących – program pocztowy mógłby potraktować taki „adres” jako kilku odbiorców albo wysłać list komuś innemu.
+ */
+const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z][a-z0-9-]*[a-z0-9]$/;
+
+function parseEmail(value: unknown): string {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (email.length > 254 || !EMAIL.test(email)) throw new HttpError(400, 'invalid_email', 'Podaj poprawny adres e-mail.');
+  return email;
+}
+
+/**
+ * Klucz licznika prób dla adresu IP. Jeden klient IPv6 dostaje zwykle całą podsieć /64 –
+ * liczymy ją jak jeden adres, inaczej zmienianie końcówki adresu omijałoby limity.
+ */
+export function ipKey(ip: string): string {
+  const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (v4?.[1]) return v4[1];
+  if (!ip.includes(':')) return ip.slice(0, 64);
+  const [head = '', tail = ''] = (ip.split('%')[0] ?? '').toLowerCase().split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = ip.includes('::') ? [...left, ...new Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, '').slice(0, 4))
+    .join(':')}::/64`;
+}
+
+function parsePassword(value: unknown, email: string): string {
+  const password = typeof value === 'string' ? value : '';
+  const length = [...password].length;
+  if (length < 8) throw new HttpError(400, 'weak_password', 'Hasło musi mieć co najmniej 8 znaków.');
+  if (length > 200) throw new HttpError(400, 'weak_password', 'Hasło może mieć najwyżej 200 znaków.');
+  const lower = password.toLowerCase();
+  if (COMMON_PASSWORDS.has(lower) || lower === email || lower === email.split('@')[0]) {
+    throw new HttpError(400, 'weak_password', 'To hasło jest zbyt łatwe do odgadnięcia. Wybierz inne.');
+  }
+  return password;
+}
+
+function parseName(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value !== 'string') throw new HttpError(400, 'bad_request', 'Nieprawidłowa nazwa.');
+  // Bez znaków sterujących; nadmiarowe spacje sklejamy.
+  const name = value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if ([...name].length > 80) throw new HttpError(400, 'bad_request', 'Nazwa może mieć najwyżej 80 znaków.');
+  return name;
+}
+
+export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResponse) => void {
+  const { config, store, mailer } = deps;
+  const now = deps.now ?? Date.now;
+  const params = deps.passwordParams ?? DEFAULT_PARAMS;
+  const log = deps.log ?? ((line: string) => console.log(line));
+  const limiter = new RateLimiter(now);
+  const origins = new Set(config.allowedOrigins);
+  /** Żądania odrzucone z powodu limitu od ostatniego wpisu w logu. */
+  let limited = 0;
+  let limitedLoggedAt = -Infinity;
+
+  // Skrót „na niby”: przy logowaniu na nieistniejące konto liczymy go tak samo długo jak prawdziwy,
+  // żeby czas odpowiedzi nie zdradzał, czy konto istnieje.
+  let dummyHash: Promise<string> | null = null;
+  const getDummyHash = () => (dummyHash ??= hashPassword(randomBytes(18).toString('base64'), params));
+
+  function clientIp(req: IncomingMessage): string {
+    if (config.trustProxy) {
+      const header = req.headers['x-forwarded-for'];
+      const list = (Array.isArray(header) ? header.join(',') : (header ?? ''))
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      // Ostatni wpis dopisało nasze proxy – wcześniejsze mógł podać klient.
+      const last = list.at(-1);
+      if (last) return ipKey(last);
+    }
+    return ipKey(req.socket.remoteAddress ?? 'unknown');
+  }
+
+  function limit(key: string, max: number, windowMs: number): void {
+    const wait = limiter.hit(key, max, windowMs);
+    if (wait) throw new HttpError(429, 'rate_limited', 'Za dużo prób. Spróbuj ponownie za chwilę.', { retryAfter: wait });
+  }
+
+  async function readJson(req: IncomingMessage, maxBytes: number): Promise<Record<string, unknown>> {
+    if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
+      throw new HttpError(415, 'bad_request', 'Wymagany nagłówek Content-Type: application/json.');
+    }
+    const tooLarge = () => new HttpError(413, 'too_large', 'Za dużo danych w jednym żądaniu.');
+    if (Number(req.headers['content-length'] ?? 0) > maxBytes) throw tooLarge();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req as AsyncIterable<Buffer>) {
+      size += chunk.length;
+      if (size > maxBytes) throw tooLarge();
+      chunks.push(chunk);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+      throw new HttpError(400, 'bad_request', 'Nieprawidłowy JSON.');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new HttpError(400, 'bad_request', 'Oczekiwano obiektu JSON.');
+    return parsed as Record<string, unknown>;
+  }
+
+  function startSession(userId: string): string {
+    const token = `ds_${randomBytes(32).toString('base64url')}`;
+    const t = now();
+    store.createSession({ token_hash: sha256(token), user_id: userId, created_at: t, last_used_at: t, expires_at: t + SESSION_TTL }, MAX_SESSIONS);
+    return token;
+  }
+
+  const unauthorized = () => new HttpError(401, 'unauthorized', 'Sesja wygasła. Zaloguj się ponownie.');
+
+  function authenticate(req: IncomingMessage): { user: UserRow; tokenHash: string } {
+    const match = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ''));
+    if (!match?.[1]) throw unauthorized();
+    const tokenHash = sha256(match[1]);
+    const session = store.sessionByHash(tokenHash);
+    const t = now();
+    if (!session) throw unauthorized();
+    if (session.expires_at <= t) {
+      store.deleteSession(tokenHash);
+      throw unauthorized();
+    }
+    const user = store.userById(session.user_id);
+    if (!user) throw unauthorized();
+    if (t - session.last_used_at > SESSION_TOUCH) store.touchSession(tokenHash, t, t + SESSION_TTL);
+    return { user, tokenHash };
+  }
+
+  /**
+   * Czytanie żądania i liczenie skrótu hasła trwają – w tym czasie ktoś mógł zmienić hasło albo wylogować
+   * to urządzenie. Dlatego tuż przed zapisem (bez żadnego `await` po drodze) sprawdzamy jeszcze raz,
+   * że sesja istnieje, a hasło konta jest tym samym, które widzieliśmy na początku.
+   */
+  function assertStillSignedIn(tokenHash: string, user: UserRow): void {
+    const session = store.sessionByHash(tokenHash);
+    const current = session && session.user_id === user.id && session.expires_at > now() ? store.userById(user.id) : undefined;
+    if (!current || current.password_hash !== user.password_hash) throw unauthorized();
+  }
+
+  /** Sprawdza hasło konta; licznik chroni przed zgadywaniem hasła z przejętej sesji. */
+  async function requirePassword(user: UserRow, value: unknown): Promise<void> {
+    limit(`pw:${user.id}`, 10, 15 * MINUTE);
+    if (typeof value !== 'string' || !(await verifyPassword(value, user.password_hash))) {
+      throw new HttpError(403, 'wrong_password', 'Nieprawidłowe obecne hasło.');
+    }
+  }
+
+  async function route(req: IncomingMessage, url: URL, ip: string): Promise<{ status: number; body?: unknown }> {
+    switch (`${req.method} ${url.pathname}`) {
+      case 'GET /':
+      case 'GET /v1/health':
+        return { status: 200, body: { ok: true, service: 'drukstudio-api', version: API_VERSION, registration: config.registrationOpen, passwordReset: mailer.enabled } };
+
+      case 'POST /v1/auth/register': {
+        if (!config.registrationOpen) throw new HttpError(403, 'registration_closed', 'Zakładanie nowych kont jest teraz wyłączone.');
+        limit(`register:${ip}`, 10, HOUR);
+        const body = await readJson(req, SMALL_BODY);
+        const email = parseEmail(body.email);
+        const password = parsePassword(body.password, email);
+        const name = parseName(body.name);
+        if (store.userByEmail(email)) throw new HttpError(409, 'email_taken', 'Konto z tym adresem e-mail już istnieje. Zaloguj się albo ustaw nowe hasło.');
+        const t = now();
+        const user: UserRow = { id: randomUUID(), email, name, password_hash: await hashPassword(password, params), created_at: t, updated_at: t };
+        if (!store.createUser(user)) throw new HttpError(409, 'email_taken', 'Konto z tym adresem e-mail już istnieje. Zaloguj się albo ustaw nowe hasło.');
+        return { status: 201, body: { token: startSession(user.id), user: publicUser(user) } };
+      }
+
+      case 'POST /v1/auth/login': {
+        limit(`login-ip:${ip}`, 30, 15 * MINUTE);
+        const body = await readJson(req, SMALL_BODY);
+        const invalid = () => new HttpError(401, 'invalid_credentials', 'Nieprawidłowy e-mail lub hasło.');
+        let email: string;
+        try {
+          email = parseEmail(body.email);
+        } catch {
+          throw invalid();
+        }
+        // Ścisły limit liczy próby z jednego adresu IP na jedno konto – obca osoba nie zablokuje logowania
+        // właścicielowi. Luźniejszy limit na samo konto chroni przed zgadywaniem hasła z wielu adresów naraz.
+        limit(`login:${email}|${ip}`, 10, 15 * MINUTE);
+        limit(`login:${email}`, 50, HOUR);
+        const password = typeof body.password === 'string' ? body.password : '';
+        const user = store.userByEmail(email);
+        const ok = await verifyPassword(password, user?.password_hash ?? (await getDummyHash()));
+        if (!user || !ok) throw invalid();
+        // Sprawdzanie hasła trwa – jeśli w tym czasie zostało zmienione, stare już nie loguje.
+        if (store.userById(user.id)?.password_hash !== user.password_hash) throw invalid();
+        return { status: 200, body: { token: startSession(user.id), user: publicUser(user) } };
+      }
+
+      case 'POST /v1/auth/logout': {
+        const { tokenHash } = authenticate(req);
+        store.deleteSession(tokenHash);
+        return { status: 204 };
+      }
+
+      case 'POST /v1/auth/logout-all': {
+        const { user } = authenticate(req);
+        store.deleteUserSessions(user.id);
+        store.deleteUserResetTokens(user.id);
+        return { status: 204 };
+      }
+
+      case 'POST /v1/auth/forgot': {
+        if (!mailer.enabled) throw new HttpError(503, 'reset_unavailable', 'Wysyłka e-maili nie jest włączona. Napisz do nas – pomożemy ustawić nowe hasło.');
+        limit(`forgot-ip:${ip}`, 10, HOUR);
+        const body = await readJson(req, SMALL_BODY);
+        const email = parseEmail(body.email);
+        limit(`forgot:${email}`, 3, HOUR);
+        const user = store.userByEmail(email);
+        if (user) {
+          const token = randomBytes(32).toString('base64url');
+          const t = now();
+          store.createResetToken(sha256(token), user.id, t, t + RESET_TTL_MINUTES * MINUTE);
+          // Wysyłka w tle – odpowiedź jest taka sama i równie szybka niezależnie od tego, czy konto istnieje.
+          void mailer.send(resetPasswordMessage(user.email, resetLink(config.appUrl, token), RESET_TTL_MINUTES)).catch((err: unknown) => {
+            log(`BŁĄD wysyłki e-maila: ${err instanceof Error ? err.message : String(err)}`);
+          });
+        }
+        return { status: 202, body: { ok: true } };
+      }
+
+      case 'POST /v1/auth/reset': {
+        limit(`reset-ip:${ip}`, 20, HOUR);
+        const body = await readJson(req, SMALL_BODY);
+        const token = typeof body.token === 'string' ? body.token : '';
+        const invalid = () => new HttpError(400, 'invalid_token', 'Link do ustawienia hasła jest nieważny albo został już użyty. Poproś o nowy.');
+        if (token.length < 20 || token.length > 200) throw invalid();
+        const tokenHash = sha256(token);
+        // Kod na razie tylko sprawdzamy – błąd w haśle nie może zużyć jednorazowego linku.
+        const userId = store.resetTokenUser(tokenHash, now());
+        const user = userId ? store.userById(userId) : undefined;
+        if (!user) throw invalid();
+        const password = parsePassword(body.password, user.email);
+        const hash = await hashPassword(password, params);
+        // Zużycie kodu, nowe hasło i wylogowanie – jednym ciągiem. Gdy dwa żądania przyszły naraz, wygrywa jedno.
+        if (store.takeResetToken(tokenHash, now()) !== user.id) throw invalid();
+        store.updateUserPassword(user.id, hash, now());
+        store.deleteUserSessions(user.id);
+        store.deleteUserResetTokens(user.id);
+        return { status: 204 };
+      }
+
+      case 'GET /v1/me': {
+        const { user } = authenticate(req);
+        return { status: 200, body: { user: publicUser(user) } };
+      }
+
+      case 'PATCH /v1/me': {
+        const { user, tokenHash } = authenticate(req);
+        const body = await readJson(req, SMALL_BODY);
+        if (typeof body.name !== 'string') throw new HttpError(400, 'bad_request', 'Podaj nazwę (może być pusta).');
+        const name = parseName(body.name);
+        assertStillSignedIn(tokenHash, user);
+        store.updateUserName(user.id, name, now());
+        return { status: 200, body: { user: publicUser({ ...user, name }) } };
+      }
+
+      case 'POST /v1/me/password': {
+        const { user, tokenHash } = authenticate(req);
+        const body = await readJson(req, SMALL_BODY);
+        await requirePassword(user, body.currentPassword);
+        const password = parsePassword(body.newPassword, user.email);
+        const hash = await hashPassword(password, params);
+        assertStillSignedIn(tokenHash, user);
+        store.updateUserPassword(user.id, hash, now());
+        // Inne urządzenia trzeba zalogować od nowa; bieżące zostaje. Stare linki z e-maili przestają działać.
+        store.deleteUserSessions(user.id, tokenHash);
+        store.deleteUserResetTokens(user.id);
+        return { status: 204 };
+      }
+
+      case 'POST /v1/me/delete': {
+        const { user, tokenHash } = authenticate(req);
+        const body = await readJson(req, SMALL_BODY);
+        await requirePassword(user, body.password);
+        assertStillSignedIn(tokenHash, user);
+        store.deleteUser(user.id);
+        return { status: 204 };
+      }
+
+      case 'GET /v1/sync': {
+        const { user } = authenticate(req);
+        const doc = store.getDocument(user.id);
+        if (!doc) return { status: 200, body: { rev: 0, updatedAt: null, data: null } };
+        const since = url.searchParams.get('since');
+        if (since != null && since !== '' && Number(since) === doc.rev) return { status: 200, body: { rev: doc.rev, updatedAt: doc.updated_at, unchanged: true } };
+        return { status: 200, body: { rev: doc.rev, updatedAt: doc.updated_at, data: JSON.parse(doc.data) as unknown } };
+      }
+
+      case 'PUT /v1/sync': {
+        const { user, tokenHash } = authenticate(req);
+        limit(`sync:${user.id}`, 120, MINUTE);
+        const body = await readJson(req, config.maxDocBytes + SMALL_BODY);
+        assertStillSignedIn(tokenHash, user);
+        const baseRev = body.baseRev;
+        if (typeof baseRev !== 'number' || !Number.isInteger(baseRev) || baseRev < 0) throw new HttpError(400, 'bad_request', 'Pole baseRev musi być liczbą całkowitą.');
+        const data = body.data;
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(400, 'bad_request', 'Pole data musi być obiektem.');
+        let text: string;
+        try {
+          text = JSON.stringify(data);
+        } catch {
+          // Bardzo głęboko zagnieżdżone dane (przepełnienie stosu przy zapisie).
+          throw new HttpError(400, 'bad_request', 'Dane mają zbyt złożoną strukturę.');
+        }
+        if (Buffer.byteLength(text) > config.maxDocBytes) throw new HttpError(413, 'too_large', 'Dane konta przekraczają dozwolony rozmiar.');
+        const t = now();
+        const result = store.putDocument(user.id, baseRev, text, t);
+        if (result.ok) return { status: 200, body: { rev: result.rev, updatedAt: t } };
+        const current = result.current;
+        return {
+          status: 409,
+          body: {
+            error: { code: 'conflict', message: 'Dane na koncie zmieniły się na innym urządzeniu.' },
+            rev: current?.rev ?? 0,
+            updatedAt: current?.updated_at ?? null,
+            data: current ? (JSON.parse(current.data) as unknown) : null,
+          },
+        };
+      }
+
+      default:
+        throw new HttpError(404, 'not_found', 'Nie ma takiego adresu.');
+    }
+  }
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const started = now();
+    let pathname = '/';
+    let status = 500;
+    let body: unknown;
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    res.setHeader('Vary', 'Origin');
+
+    try {
+      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+      const allowed = origin !== '' && origins.has(origin);
+      if (allowed) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
+      }
+      // Licznik na samym początku – obejmuje też żądania, które za chwilę odrzucimy.
+      const ip = clientIp(req);
+      limit(`all:${ip}`, 300, MINUTE);
+      let url: URL;
+      try {
+        url = new URL(req.url ?? '/', 'http://localhost');
+      } catch {
+        throw new HttpError(400, 'bad_request', 'Nieprawidłowy adres.');
+      }
+      pathname = url.pathname;
+      if (req.method === 'OPTIONS') {
+        if (!allowed) throw new HttpError(403, 'origin_not_allowed', 'Ta strona nie ma dostępu do API.');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+        res.setHeader('Access-Control-Max-Age', '86400');
+        status = 204;
+      } else {
+        // Przeglądarka zawsze podaje Origin przy żądaniach z innej strony – obce strony odrzucamy.
+        if (origin !== '' && !allowed) throw new HttpError(403, 'origin_not_allowed', 'Ta strona nie ma dostępu do API.');
+        ({ status, body } = await route(req, url, ip));
+      }
+    } catch (err) {
+      if (err instanceof HttpError) {
+        status = err.status;
+        body = { error: { code: err.code, message: err.message }, ...err.extra };
+        if (typeof err.extra.retryAfter === 'number') res.setHeader('Retry-After', String(err.extra.retryAfter));
+        // Nieprzeczytana reszta zbyt dużego żądania – zamykamy połączenie.
+        if (status === 413) res.setHeader('Connection', 'close');
+      } else if (!req.complete && (req.destroyed || (err as { code?: string }).code === 'ECONNRESET')) {
+        // Klient rozłączył się w trakcie wysyłania – to nie błąd serwera i nie ma komu odpowiadać.
+        status = 400;
+        body = { error: { code: 'bad_request', message: 'Połączenie zostało przerwane.' } };
+      } else {
+        status = 500;
+        body = { error: { code: 'server_error', message: 'Błąd serwera. Spróbuj ponownie za chwilę.' } };
+        log(`BŁĄD ${req.method} ${pathname.slice(0, 60)}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+      }
+    }
+
+    if (body === undefined) {
+      res.writeHead(status).end();
+    } else {
+      const payload = JSON.stringify(body);
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(payload) }).end(payload);
+    }
+    // W logu nie ma adresów IP, e-maili ani treści żądań. Kontroli stanu (co 30 s z Dockera) nie zapisujemy,
+    // a odrzucone z powodu limitu zliczamy razem – inaczej zalew żądań zapełniałby dysk logami.
+    const t = now();
+    if (status === 429) {
+      limited += 1;
+      if (t - limitedLoggedAt >= MINUTE) {
+        log(`${new Date(t).toISOString()} odrzucone z powodu limitu (429): ${limited}`);
+        limited = 0;
+        limitedLoggedAt = t;
+      }
+    } else if (!(status === 200 && pathname === '/v1/health')) {
+      log(`${new Date(t).toISOString()} ${req.method} ${pathname.slice(0, 60)} ${status} ${t - started}ms`);
+    }
+  }
+
+  return (req, res) => {
+    handle(req, res).catch((err: unknown) => {
+      log(`BŁĄD krytyczny: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+  };
+}
+
+/** Link z e-maila: kod jest po znaku #, więc nie trafia do logów serwera strony. */
+export function resetLink(appUrl: string, token: string): string {
+  return `${appUrl}nowe-haslo#kod=${token}`;
+}

@@ -1,0 +1,5 @@
+# Caddy sam pobiera i odnawia certyfikat HTTPS dla domeny z pliku .env (API_DOMAIN).
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8787
+}

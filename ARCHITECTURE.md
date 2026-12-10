@@ -12,6 +12,7 @@ Prosty, profesjonalny kalkulator dla drukarni: **ile użytków mieści się na a
 | Podgląd arkusza | react-native-svg | Wektorowy, skalowalny rysunek arkusza na każdej platformie. |
 | Testy | Vitest | Szybkie testy jednostkowe silnika. |
 | Monorepo | npm workspaces | Bez dodatkowych narzędzi; `@printcalc/core` importowany bezpośrednio przez aplikację. |
+| Konta (opcjonalne) | Node.js ≥ 22.18 (TypeScript bez budowania), `node:sqlite`, `node:http`, scrypt (`apps/api`) | Własny, mały serwer na VPS: logowanie e-mail + hasło i synchronizacja danych. Jedna zależność (`nodemailer`), jeden plik bazy, Docker + Caddy. Szczegóły w § 11. |
 
 ## 2. Struktura katalogów
 
@@ -28,6 +29,10 @@ print-calc/
 │   │   ├── compare.ts           # porównanie formatów arkusza
 │   │   └── units.ts, index.ts
 │   └── tests/                   # 26 testów (Vitest)
+├── apps/api/                    # @printcalc/api – serwer kont (opcjonalny; README.md = instrukcja uruchomienia na VPS)
+│   ├── src/                     # app.ts (trasy), db.ts (SQLite), passwords.ts, rate-limit.ts, mail.ts, config.ts, server.ts, cli.ts
+│   ├── test/                    # testy API (node:test)
+│   └── Dockerfile, docker-compose.yml, Caddyfile, .env.example
 └── apps/app/                    # @printcalc/app – Expo (iOS / Android / web)
     ├── app.json, eas.json
     └── src/
@@ -96,7 +101,7 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.23)
+## 6. Ekrany i narzędzia (wersja 1.24)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
@@ -119,7 +124,9 @@ Komputer (`hooks/use-wide.ts`): od 1100 px szerokości okna menu boczne jest sta
 | `/card` | Karta zlecenia | Dokument: nazwa i data, cztery najważniejsze liczby, rozkład użytków, sekcje Produkt / Arkusz i układ / Arkusze i papier / Koszt lub Wycena (`cardSections` w `lib/export.ts` – te same w PDF i tekście), dane firmy (z ustawień), PDF, udostępnianie, kopiowanie linku. |
 | `/library`, `/history` | Biblioteka, Historia | Formaty (foldery jak w kalkulatorze) i arkusze – te same kafelki z rysunkiem arkusza, grupy serii i filtry co przy wyborze arkusza; dotknięcie ustawia arkusz domyślny, własny arkusz otwiera edycję (z usuwaniem). Historia: zapisane obliczenia. |
 | `/settings`, `/settings/[item]` | Ustawienia | Kafelki Biblioteka/Historia, wartości domyślne, motyw (domyślnie czarny), jednostki, dane, dokumenty. |
-| `/regulamin`, `/polityka-prywatnosci`, `/polityka-cookies`, `/licencje`, `/help` | Dokumenty i pomoc | |
+| `/logowanie`, `/rejestracja`, `/reset-hasla`, `/nowe-haslo` | Konto: logowanie, nowe konto, hasło | E-mail + hasło (min. 8 znaków), zgoda na regulamin przy rejestracji, „Nie pamiętasz hasła?” (link e-mailem, gdy serwer ma SMTP; inaczej link od administratora). `/nowe-haslo#kod=…` – kod jest od razu usuwany z adresu. `features/account/auth-screens.tsx`. Gdy konta są wyłączone, ekrany pokazują „Konta nie są jeszcze dostępne”. |
+| `/profil` | Profil | Nazwa i e-mail, stan synchronizacji (ile obliczeń, formatów i arkuszy jest na koncie, „Synchronizuj teraz”), zmiana nazwy i hasła, wylogowanie (także na wszystkich urządzeniach), usunięcie konta (z hasłem). `features/account/profile-screen.tsx`. Wejście: przycisk na ekranie głównym, wiersz w menu bocznym, „Konto” w Ustawieniach. |
+| `/regulamin`, `/polityka-prywatnosci`, `/polityka-cookies`, `/licencje`, `/help` | Dokumenty i pomoc | Treść w `features/legal/legal-texts.ts` – dwa warianty (z kontami i bez), wybierane przez `ACCOUNTS_ENABLED`. |
 | `/kalkulator-uzytkow`, `/kalkulator-arkuszy`, `/kalkulator-papieru`, `/kalkulator-grzbietu`, `/kalkulator-dpi`, `/specyfikacja-do-druku`, `/baza-drukarni` | Poradniki (SEO) | Jak liczyć, przykład policzony na żywo silnikiem `@printcalc/core`, pytania i odpowiedzi, przycisk do narzędzia. Treść: `features/guides/guides.json` (z niej również tytuły, opisy, mapa strony i dane FAQPage w `scripts/postbuild-web.mjs`); ekran: `features/guides/guide-screen.tsx`. |
 
 ## 7. Warstwa wizualna – gdzie designer wprowadza zmiany
@@ -135,7 +142,8 @@ Komputer (`hooks/use-wide.ts`): od 1100 px szerokości okna menu boczne jest sta
 ```bash
 npm install
 npm run core:test          # testy silnika
-npm run typecheck          # TypeScript w obu pakietach
+npm test                   # wszystkie testy: silnik, łączenie danych (apps/app/tests), serwer kont (apps/api/test)
+npm run typecheck          # TypeScript we wszystkich pakietach
 npm run app:web            # web dev server
 npm run app:ios            # iOS (Expo Go / symulator)
 npm run app:android        # Android
@@ -151,15 +159,51 @@ Buildy sklepowe: `cd apps/app && npx eas-cli build --profile production --platfo
 3. Kierunek włókna (grain) jako ograniczenie orientacji i ostrzeżenie dla składek.
 4. Druk dwustronny z odwracaniem (work-and-turn / work-and-tumble) – liczba form.
 5. Rozbudowa wyceny o cenniki uszlachetnień (lakier, folia, big) per arkusz.
-6. Ewentualna synchronizacja presetów przez konto.
 
 Tryb offline (od 1.6): `public/app-sw.js` – strony „najpierw sieć”, pliki statyczne „najpierw pamięć”, cache `printcalc-offline-v1`; rejestracja w `src/lib/offline.ts` po usunięciu starego `sw.js` prototypu.
 
 
 ## 10. Publikacja web i zgodność (od wersji 1.1.0)
 
-- **Brak zewnętrznych połączeń.** Czcionka Inter jest serwowana z `public/fonts` (woff2, łacina + łacina rozszerzona), bez Google Fonts. Test dymny sprawdza, że strona nie łączy się z żadnym obcym serwerem.
+- **Brak zewnętrznych połączeń.** Czcionka Inter jest serwowana z `public/fonts` (woff2, łacina + łacina rozszerzona), bez Google Fonts. Test dymny sprawdza, że strona nie łączy się z żadnym obcym serwerem. Jedyny wyjątek to własny serwer kont – tylko gdy konta są włączone (§ 11) i tylko na ekranach konta albo po zalogowaniu.
 - **Dokumenty:** `/regulamin` (wymagany przez art. 8 ustawy o świadczeniu usług drogą elektroniczną), `/polityka-prywatnosci`, `/licencje` + `licencje.txt` generowany przy buildzie (`scripts/third-party-licenses.mjs`) i `fonts/OFL.txt`. Linki w stopce i w Ustawieniach.
-- **Brak cookies i analityki.** Dane zapisywane tylko w localStorage (wyjątek „niezbędne do świadczenia usługi”), więc baner zgody nie jest potrzebny.
+- **Brak cookies i analityki.** Dane zapisywane tylko w localStorage (wyjątek „niezbędne do świadczenia usługi”), więc baner zgody nie jest potrzebny. Logowanie też nie używa cookies – klucz sesji leży w localStorage (`printcalc-auth`).
 - **Build web:** `npm run export:web` = `expo export` + `scripts/postbuild-web.mjs` (lang="pl", osobny tytuł, meta description i Open Graph/Twitter dla każdej podstrony, `og.png`, manifest PWA i ikony, `robots.txt`, `sitemap.xml`, `404.html`, `.nojekyll`). Każda strona dostaje też meta Content-Security-Policy (skrypty tylko z tej domeny + skrót SHA-256 wbudowanego skryptu hydratacji; bez połączeń z zewnątrz) – nowy skrypt inline w HTML trzeba objąć tą samą funkcją `csp()`.
 - **Odporność:** `ErrorBoundary` w `src/app/_layout.tsx` (ekran awaryjny z opcją wyczyszczenia danych), bezpieczna nawigacja `src/lib/nav.ts` przy wejściu z bezpośredniego linku, sprzątanie starego service workera.
+
+## 11. Konta i synchronizacja (od wersji 1.24.0)
+
+Konto jest dodatkiem: wszystkie narzędzia działają bez niego, a dane zawsze są najpierw na urządzeniu. Po zalogowaniu historia, własne formaty i arkusze oraz ustawienia są też na koncie i na pozostałych urządzeniach. Bieżące obliczenie (wpisane parametry) nie jest synchronizowane.
+
+**Włączanie.** Adres serwera to zmienna `EXPO_PUBLIC_API_URL` ustawiana przy budowaniu (`.github/workflows/pages.yml`). Czyta ją aplikacja (`config/site.ts` → `API_URL`, `ACCOUNTS_ENABLED`), `postbuild-web.mjs` (dopisuje serwer do `connect-src` w CSP, zmienia opisy stron) i test dymny. Pusta = konta wyłączone: nie ma przycisków logowania, strona z niczym się nie łączy, dokumenty mają wariant „bez kont”. Przy włączaniu trzeba zmienić `SITE.legalDate`.
+
+**Serwer (`apps/api`).** Celowo ogólny i stały: konta, sesje, profil oraz jeden nieprzezroczysty dokument JSON na konto z numerem wersji. Nie zna struktury danych aplikacji, więc zmiany w aplikacji rzadko wymagają jego aktualizacji.
+
+- Hasła: scrypt (N = 2¹⁵, r = 8, p = 3) z solą, zapis `scrypt$N$r$p$sól$skrót`.
+- Sesje: losowy klucz `ds_…` w nagłówku `Authorization: Bearer`, w bazie tylko SHA-256; ważność 60 dni od ostatniego użycia, najwyżej 20 na konto. Bez cookies – strona i serwer są w różnych domenach, a CORS wpuszcza tylko adresy z `ALLOWED_ORIGINS`.
+- Zmiana hasła kończy pozostałe sesje, ustawienie hasła z linku – wszystkie. Link `…/nowe-haslo#kod=…` działa 60 minut i raz (w bazie tylko skrót kodu).
+- Ograniczanie liczby prób (w pamięci): logowanie, rejestracja, przypomnienie hasła, zapis danych. Dziennik bez adresów e-mail i IP.
+- Zapis danych z kontrolą wersji: `GET /v1/sync?since=rev` i `PUT /v1/sync { baseRev, data }`; gdy ktoś zapisał wcześniej, serwer odpowiada `409` z aktualnym dokumentem.
+- Lista tras i obsługa serwera: `apps/api/README.md`.
+
+**Dokument konta (`features/account/sync-doc.ts`, czysta logika z testami w `apps/app/tests`).**
+
+```
+{ v: 1,
+  settings: { <nazwa ustawienia>: { t, v } },      // każde ustawienie osobno
+  formats | sheets | history: [ { id, t, v } | { id, t, del: 1 } ] }
+```
+
+- `t` = czas ostatniej zmiany. Przy łączeniu wygrywa nowszy wpis; przy równym czasie – usunięcie, a potem stałe, symetryczne rozstrzygnięcie, żeby wszystkie urządzenia doszły do tego samego wyniku.
+- Usunięcie to wpis `del` („nagrobek”), dzięki czemu usunięta pozycja nie wraca z innego urządzenia; nagrobki znikają po 180 dniach.
+- Ustawienia łączone są **pojedynczo** – zmiana motywu na nowym urządzeniu przed zalogowaniem nie nadpisuje danych firmy zapisanych na koncie.
+- Historia ma limit 200 pozycji (najpierw oznaczone gwiazdką, potem najnowsze).
+
+**Aplikacja (`features/account/`).**
+
+- `auth-store.ts` – zustand + persist `printcalc-auth`: klucz sesji, dane konta, numer wersji dokumentu, czasy zmian (`stamps`), lista usunięć, znacznik „są niewysłane zmiany”.
+- `sync.ts` – subskrybuje magazyn aplikacji i notuje czasy zmian (zawsze późniejsze od poprzednich, więc źle ustawiony zegar nie psuje kolejności); usunięcia zapisuje tylko przy zalogowanym koncie. Synchronizacja: po starcie, po zalogowaniu, 2 s po zmianie, po powrocie do karty lub sieci, co 5 minut i ręcznie. Przebieg: pobierz → połącz → zastosuj lokalnie → wyślij; przy `409` połącz jeszcze raz (do 5 prób). `401` = sesja wygasła: wylogowanie z komunikatem, dane na urządzeniu zostają.
+- `account-actions.ts` – rejestracja, logowanie, wylogowanie, profil, hasło, usunięcie konta. „Usuń dane z tego urządzenia” przy zalogowanym koncie najpierw wylogowuje – inaczej usunięcie przeszłoby na konto.
+- `api.ts` – `fetch` z limitem czasu i polskimi komunikatami błędów (`ApiError`).
+
+**Testy.** `apps/api/test` (konto, hasła, reset, synchronizacja, CORS, limity), `apps/app/tests/sync-doc.test.mjs` (łączenie danych) oraz scenariusz w przeglądarce `scripts/smoke-accounts.mjs`: test dymny uruchamia prawdziwy serwer kont na czas testu i przechodzi cały cykl na trzech „urządzeniach” (rejestracja, synchronizacja w obie strony, zmiana i reset hasła, wygasła sesja, usunięcie konta). Uruchamia się, gdy ustawiono `EXPO_PUBLIC_API_URL`; bez niej test sprawdza, że kont nie widać.

@@ -1,0 +1,44 @@
+# Serwer kont DrukStudio + Caddy (automatyczny certyfikat HTTPS z Let's Encrypt).
+# Start:  docker compose up -d --build
+# Serwer z działającym już nginx/Apache: zobacz docker-compose.nginx.yml.
+
+# Logi mają stały, mały rozmiar (3 pliki po 10 MB) – nie zapełnią dysku.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TRUST_PROXY: "1"
+    volumes:
+      - api_data:/data
+    # Bez publikowania portu: z internetu API jest dostępne wyłącznie przez HTTPS (Caddy),
+    # który łączy się z nim wewnętrzną siecią Dockera.
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    logging: *logging
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Ustaw API_DOMAIN w pliku .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  api_data:
+  caddy_data:
+  caddy_config:

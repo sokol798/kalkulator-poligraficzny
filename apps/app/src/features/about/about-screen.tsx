@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
-import { SITE } from '@/config/site';
+import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { TOOLS, ToolIcon } from '@/features/calculator/functions-menu';
 import { openContact } from '@/features/tools/tool-header';
 import { spacing } from '@/theme/tokens';
@@ -42,7 +42,11 @@ export function AboutScreen() {
 
       <Card style={{ gap: spacing.sm }}>
         <Text variant="bodySemibold">Bez logowania, bez śledzenia</Text>
-        <Label style={styles.p}>Nie ma kont, cookies ani analityki. Ustawienia, własne formaty i historia obliczeń są zapisane wyłącznie w Twojej przeglądarce.</Label>
+        <Label style={styles.p}>
+          {ACCOUNTS_ENABLED
+            ? 'Wszystko działa bez konta. Nie ma cookies ani analityki. Ustawienia, własne formaty i historia obliczeń są zapisane w Twojej przeglądarce – a jeśli założysz konto, także na nim, żeby były na innych urządzeniach.'
+            : 'Nie ma kont, cookies ani analityki. Ustawienia, własne formaty i historia obliczeń są zapisane wyłącznie w Twojej przeglądarce.'}
+        </Label>
       </Card>
 
       <View style={styles.actions}>

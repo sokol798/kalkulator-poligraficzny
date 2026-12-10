@@ -12,10 +12,19 @@ export const SITE = {
   contactEmail: 'kontakt.drukstudio@gmail.com',
   /** Publiczny kanał zgłoszeń (zawsze dostępny). */
   issuesUrl: 'https://github.com/sokol798/kalkulator-poligraficzny/issues',
-  /** Data wejścia w życie dokumentów. */
+  /** Firma, w której wynajmowany jest serwer kont (wymieniana w polityce prywatności, gdy konta są włączone). */
+  accountsHost: 'OVHcloud',
+  /** Data wejścia w życie dokumentów. Zmień ją także przy włączaniu kont – treść dokumentów jest wtedy inna. */
   legalDate: '9 grudnia 2026 r.',
-  version: '1.23.0',
+  version: '1.24.0',
 } as const;
+
+/**
+ * Adres serwera kont (bez ukośnika na końcu). Ustawiany przy budowaniu strony zmienną EXPO_PUBLIC_API_URL
+ * (.github/workflows/pages.yml). Pusty = konta wyłączone – aplikacja działa wyłącznie na urządzeniu.
+ */
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+export const ACCOUNTS_ENABLED = API_URL !== '';
 
 export function contactLine(): string {
   return SITE.contactEmail ? `e-mail: ${SITE.contactEmail}` : `formularz zgłoszeń: ${SITE.issuesUrl}`;

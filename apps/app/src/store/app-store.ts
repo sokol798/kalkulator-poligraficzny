@@ -158,7 +158,7 @@ function inputsFromSettings(s: Settings): CalcInputs {
   };
 }
 
-const HISTORY_LIMIT = 200;
+export const HISTORY_LIMIT = 200;
 
 export const useAppStore = create<AppState>()(
   persist(
