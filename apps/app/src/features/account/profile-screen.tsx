@@ -94,10 +94,10 @@ function AccountPanel({ user }: { user: AccountUser }) {
     setPanel((cur) => (cur === p ? null : p));
   };
   // Po wylogowaniu stronę logowania otwiera ProfileScreen (reaguje na zniknięcie sesji).
-  const leave = (everywhere: boolean) => async () => {
+  const leave = async () => {
     if (leaving) return;
     setLeaving(true);
-    await logout(everywhere);
+    await logout();
   };
   const done = (message: string) => {
     setPanel(null);
@@ -133,8 +133,7 @@ function AccountPanel({ user }: { user: AccountUser }) {
 
       <SectionLabel>Sesja</SectionLabel>
       <Group>
-        <Item icon={(c) => <LogoutIcon color={c} size={ICON} />} title={leaving ? 'Wylogowuję…' : 'Wyloguj'} hint="dane zostaną na tym urządzeniu i na koncie" onPress={leave(false)} />
-        <Item icon={(c) => <LogoutIcon color={c} size={ICON} />} title="Wyloguj na wszystkich urządzeniach" onPress={leave(true)} last />
+        <Item icon={(c) => <LogoutIcon color={c} size={ICON} />} title={leaving ? 'Wylogowuję…' : 'Wyloguj'} hint="dane zostaną na tym urządzeniu i na koncie" onPress={leave} last />
       </Group>
 
       <Group>
