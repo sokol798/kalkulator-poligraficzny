@@ -25,7 +25,7 @@ import { resetPasswordMessage, type Mailer } from './mail.ts';
 import { DEFAULT_PARAMS, hashPassword, verifyPassword, type ScryptParams } from './passwords.ts';
 import { RateLimiter } from './rate-limit.ts';
 
-export const API_VERSION = '1.0.0';
+export const API_VERSION = '1.1.0';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

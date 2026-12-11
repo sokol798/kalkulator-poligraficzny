@@ -1,12 +1,15 @@
 /** Testy API na prawdziwym serwerze HTTP z bazą w pamięci. Uruchomienie: npm test -w @printcalc/api */
 import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { createApp, ipKey } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
-import { Store } from '../src/db.ts';
+import { dailyBackup, listBackups, pruneBackups, Store, storePaths } from '../src/db.ts';
 import type { Mailer, Message } from '../src/mail.ts';
 import { hashPassword, verifyPassword } from '../src/passwords.ts';
 import { RateLimiter } from '../src/rate-limit.ts';
@@ -28,7 +31,7 @@ interface Ctx {
 
 async function start(env: Record<string, string> = {}, mail = true): Promise<Ctx> {
   const config = loadConfig({ ALLOWED_ORIGINS: ORIGIN, DATA_DIR: '/tmp/unused', ...env });
-  const store = new Store(':memory:');
+  const store = new Store({ users: ':memory:', data: ':memory:' });
   const sent: Message[] = [];
   const logs: string[] = [];
   const mailer: Mailer = { enabled: mail, send: async (m) => void sent.push(m) };
@@ -720,5 +723,82 @@ describe('konfiguracja', () => {
     assert.throws(() => loadConfig({ ALLOWED_ORIGINS: 'sokol798.github.io' }), /ALLOWED_ORIGINS/);
     assert.throws(() => loadConfig({ PORT: 'abc' }), /PORT/);
     assert.throws(() => loadConfig({ SMTP_HOST: 'smtp.x.pl' }), /MAIL_FROM/);
+  });
+});
+
+describe('katalogi z danymi: uzytkownicy, baza, kopia', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const T0 = Date.UTC(2026, 11, 11, 3, 30, 0);
+  const user = (id: string, email: string) => ({ id, email, name: '', password_hash: 'x', created_at: T0, updated_at: T0 });
+  let dir = '';
+
+  before(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'drukstudio-test-'));
+  });
+  after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('konta i ich dane leżą w osobnych plikach, a kopia zawiera oba', () => {
+    const data = path.join(dir, 'a');
+    const paths = storePaths(data);
+    assert.deepEqual(readdirSync(data).sort(), ['baza', 'kopia', 'uzytkownicy']);
+    const store = new Store(paths);
+    assert.ok(store.createUser(user('u1', 'anna@przyklad.pl')));
+    assert.deepEqual(store.putDocument('u1', 0, '{"historia":[1]}', T0), { ok: true, rev: 1 });
+    assert.ok(existsSync(path.join(data, 'uzytkownicy', 'konta.db')));
+    assert.ok(existsSync(path.join(data, 'baza', 'dane.db')));
+
+    const copy = store.backup(paths.backupDir, T0);
+    assert.equal(copy, path.join(data, 'kopia', '2026-12-11_03-30-00'));
+    assert.deepEqual(readdirSync(copy).sort(), ['dane.db', 'konta.db']);
+    store.close();
+
+    // Kopia otwiera się jak zwykła baza i ma te same dane; po ponownym starcie serwera dane też są na miejscu.
+    for (const p of [{ users: path.join(copy, 'konta.db'), data: path.join(copy, 'dane.db') }, paths]) {
+      const again = new Store(p);
+      assert.equal(again.userByEmail('anna@przyklad.pl')?.id, 'u1');
+      assert.equal(again.getDocument('u1')?.data, '{"historia":[1]}');
+      again.close();
+    }
+  });
+
+  test('usunięcie konta usuwa też jego dane z drugiego pliku; porządki usuwają dane bez konta', () => {
+    const store = new Store({ users: ':memory:', data: ':memory:' });
+    for (const id of ['u1', 'u2']) {
+      store.createUser(user(id, `${id}@przyklad.pl`));
+      store.putDocument(id, 0, '{}', T0);
+    }
+    assert.equal(store.deleteUser('u1'), true);
+    assert.equal(store.getDocument('u1'), undefined);
+    assert.equal(store.getDocument('u2')?.rev, 1);
+    assert.equal(store.deleteUser('u1'), false);
+
+    store.putDocument('nikt', 0, '{}', T0);
+    store.cleanup(T0);
+    assert.equal(store.getDocument('nikt'), undefined);
+    assert.equal(store.getDocument('u2')?.rev, 1);
+    assert.deepEqual(store.stats(), { users: 1, sessions: 0, documents: 1 });
+    store.close();
+  });
+
+  test('kopia powstaje raz na dobę, a starsze niż 30 dni znikają', () => {
+    const paths = storePaths(path.join(dir, 'b'));
+    const store = new Store(paths);
+    const names = () => listBackups(paths.backupDir).map((b) => b.name);
+
+    assert.ok(dailyBackup(store, paths.backupDir, T0));
+    assert.equal(dailyBackup(store, paths.backupDir, T0 + DAY - 1000), null);
+    assert.ok(dailyBackup(store, paths.backupDir, T0 + DAY));
+    assert.deepEqual(names(), ['2026-12-11_03-30-00', '2026-12-12_03-30-00']);
+
+    // Po 30 dniach od pierwszej kopii zostaje tylko druga (i nowa z tego dnia); obce pliki w katalogu są nietknięte.
+    writeFileSync(path.join(paths.backupDir, 'notatka.txt'), 'x');
+    mkdirSync(path.join(paths.backupDir, 'moje'));
+    assert.ok(dailyBackup(store, paths.backupDir, T0 + 30 * DAY + 1000));
+    assert.deepEqual(names(), ['2026-12-12_03-30-00', '2027-01-10_03-30-01']);
+    assert.deepEqual(pruneBackups(paths.backupDir, T0 + 100 * DAY), ['2026-12-12_03-30-00', '2027-01-10_03-30-01']);
+    assert.deepEqual(readdirSync(paths.backupDir).sort(), ['moje', 'notatka.txt']);
+    store.close();
   });
 });

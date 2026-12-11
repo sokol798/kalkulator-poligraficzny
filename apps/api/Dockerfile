@@ -13,8 +13,8 @@ COPY package.json ./
 RUN npm pkg delete devDependencies && npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY src ./src
 
-# Baza danych leży w /data (wolumen) i należy do użytkownika bez uprawnień administratora.
-RUN mkdir -p /data && chown node:node /data
+# Dane leżą w /data (katalog z dysku serwera): uzytkownicy, baza, kopia. Serwer działa bez uprawnień administratora.
+RUN mkdir -p /data/uzytkownicy /data/baza /data/kopia && chown -R node:node /data
 USER node
 VOLUME /data
 EXPOSE 8787

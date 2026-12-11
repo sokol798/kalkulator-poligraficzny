@@ -9,15 +9,39 @@ x-logging: &logging
     max-size: "10m"
     max-file: "3"
 
+# Dane leżą na dysku serwera, obok pobranych plików (po instalatorze: /opt/drukstudio/dane), w trzech katalogach:
+#   uzytkownicy – konta (e-mail, nazwa, skrót hasła, sesje),
+#   baza        – to, co konta zapisują (historia obliczeń, formaty, ustawienia),
+#   kopia       – codzienne kopie zapasowe obu, trzymane 30 dni.
+x-dane: &dane
+  - ../../dane:/data
+
 services:
+  # Jednorazowo przed startem: tworzy katalogi z danymi i oddaje je użytkownikowi, na którym działa serwer.
+  katalogi:
+    build: .
+    image: drukstudio-api
+    user: "0:0"
+    restart: "no"
+    network_mode: none
+    command:
+      - sh
+      - -c
+      - cd /data && mkdir -p uzytkownicy baza kopia && chown node:node . uzytkownicy baza kopia && chmod 700 . uzytkownicy baza kopia
+    volumes: *dane
+    logging: *logging
+
   api:
     build: .
+    image: drukstudio-api
     restart: unless-stopped
+    depends_on:
+      katalogi:
+        condition: service_completed_successfully
     env_file: .env
     environment:
       TRUST_PROXY: "1"
-    volumes:
-      - api_data:/data
+    volumes: *dane
     # Bez publikowania portu: z internetu API jest dostępne wyłącznie przez HTTPS (Caddy),
     # który łączy się z nim wewnętrzną siecią Dockera.
     logging: *logging
@@ -39,6 +63,5 @@ services:
       - caddy_config:/config
 
 volumes:
-  api_data:
   caddy_data:
   caddy_config:

@@ -5,24 +5,22 @@
  *   docker compose exec api node src/cli.ts reset-link <e-mail>   jednorazowy link do ustawienia hasła (gdy nie ma SMTP)
  *   docker compose exec api node src/cli.ts export-user <e-mail>  kopia danych jednego konta (JSON) – np. na prośbę właściciela konta
  *   docker compose exec api node src/cli.ts delete-user <e-mail>  usuwa konto z danymi
- *   docker compose exec api node src/cli.ts backup                kopia bazy do katalogu z danymi; usuwa kopie starsze niż 30 dni
+ *   docker compose exec api node src/cli.ts backup                kopia zapasowa od ręki (katalog „kopia”); usuwa kopie starsze niż 30 dni
+ *   docker compose exec api node src/cli.ts backups               lista kopii zapasowych
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { readdirSync, statSync, unlinkSync } from 'node:fs';
-import path from 'node:path';
 
 import { RESET_TTL_MINUTES, resetLink } from './app.ts';
 import { loadConfig } from './config.ts';
-import { Store } from './db.ts';
+import { BACKUP_DAYS, listBackups, pruneBackups, Store, storePaths } from './db.ts';
 
 const [command, arg] = process.argv.slice(2);
 const config = loadConfig();
-const store = new Store(path.join(config.dataDir, 'drukstudio.db'));
+const paths = storePaths(config.dataDir);
+const store = new Store(paths);
 const date = (ms: number | null) => (ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') : '—');
 /** Tekst wpisany przez użytkownika (e-mail, nazwa) bez znaków sterujących – nie może mieszać w oknie terminala. */
 const plain = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
-/** Kopie zapasowe starsze niż tyle dni są usuwane (tyle obiecuje polityka prywatności). */
-const BACKUP_DAYS = 30;
 
 function findUser(email: string | undefined) {
   if (!email) {
@@ -83,22 +81,18 @@ switch (command) {
     break;
   }
   case 'backup': {
-    const file = path.join(config.dataDir, `kopia-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.db`);
-    store.backup(file);
-    console.log(`Kopia bazy: ${file}`);
-    const cutoff = Date.now() - BACKUP_DAYS * 24 * 60 * 60 * 1000;
-    for (const name of readdirSync(config.dataDir)) {
-      if (!/^kopia-[\d-]+\.db$/.test(name)) continue;
-      const old = path.join(config.dataDir, name);
-      if (statSync(old).mtimeMs < cutoff) {
-        unlinkSync(old);
-        console.log(`Usunięto starą kopię (ponad ${BACKUP_DAYS} dni): ${name}`);
-      }
-    }
+    console.log(`Kopia zapasowa: ${store.backup(paths.backupDir)}`);
+    for (const name of pruneBackups(paths.backupDir)) console.log(`Usunięto starą kopię (ponad ${BACKUP_DAYS} dni): ${name}`);
+    break;
+  }
+  case 'backups': {
+    const copies = listBackups(paths.backupDir);
+    if (!copies.length) console.log('Brak kopii zapasowych.');
+    for (const c of copies) console.log(c.name);
     break;
   }
   default:
-    console.log('Polecenia: users | stats | reset-link <e-mail> | export-user <e-mail> | delete-user <e-mail> | backup');
+    console.log('Polecenia: users | stats | reset-link <e-mail> | export-user <e-mail> | delete-user <e-mail> | backup | backups');
     process.exitCode = command ? 2 : 0;
 }
 store.close();

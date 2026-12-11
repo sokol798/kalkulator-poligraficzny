@@ -12,7 +12,7 @@ Prosty, profesjonalny kalkulator dla drukarni: **ile użytków mieści się na a
 | Podgląd arkusza | react-native-svg | Wektorowy, skalowalny rysunek arkusza na każdej platformie. |
 | Testy | Vitest | Szybkie testy jednostkowe silnika. |
 | Monorepo | npm workspaces | Bez dodatkowych narzędzi; `@printcalc/core` importowany bezpośrednio przez aplikację. |
-| Konta (opcjonalne) | Node.js ≥ 22.18 (TypeScript bez budowania), `node:sqlite`, `node:http`, scrypt (`apps/api`) | Własny, mały serwer na VPS: logowanie e-mail + hasło i synchronizacja danych. Jedna zależność (`nodemailer`), jeden plik bazy, Docker + Caddy. Szczegóły w § 11. |
+| Konta (opcjonalne) | Node.js ≥ 22.18 (TypeScript bez budowania), `node:sqlite`, `node:http`, scrypt (`apps/api`) | Własny, mały serwer na VPS: logowanie e-mail + hasło i synchronizacja danych. Jedna zależność (`nodemailer`), baza w plikach SQLite, Docker + Caddy. Szczegóły w § 11. |
 
 ## 2. Struktura katalogów
 
@@ -189,6 +189,7 @@ Kalkulatory, przelicznik i poradniki działają bez konta, a dane zawsze są naj
 - Ograniczanie liczby prób (w pamięci): logowanie, rejestracja, pytanie „czy konto istnieje”, przypomnienie hasła, zapis danych. Dziennik bez adresów e-mail i IP.
 - `POST /v1/auth/lookup { email }` → `{ exists }` – pierwszy krok okna logowania. To, czy konto istnieje, zdradza już rejestracja („adres zajęty”), więc osobne pytanie nie ujawnia nic nowego; ma własny limit (30 na 15 minut z jednego adresu IP). Adres bez konta nie jest nigdzie zapisywany.
 - Zapis danych z kontrolą wersji: `GET /v1/sync?since=rev` i `PUT /v1/sync { baseRev, data }`; gdy ktoś zapisał wcześniej, serwer odpowiada `409` z aktualnym dokumentem.
+- Dane na dysku serwera (`DATA_DIR`, po instalatorze `/opt/drukstudio/dane`) w trzech katalogach: `uzytkownicy/konta.db` (konta, sesje, kody), `baza/dane.db` (dokumenty kont; plik dołączony przez `ATTACH`, więc dane konta usuwa `deleteUser`, a nie klucz obcy) i `kopia/` (kopia obu plików raz na dobę, robiona przez serwer i trzymana 30 dni).
 - Lista tras i obsługa serwera: `apps/api/README.md`.
 
 **Dokument konta (`features/account/sync-doc.ts`, czysta logika z testami w `apps/app/tests`).**

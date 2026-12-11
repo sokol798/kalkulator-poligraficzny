@@ -1,8 +1,42 @@
 /**
- * Baza danych: SQLite wbudowany w Node.js (node:sqlite) – jeden plik w katalogu DATA_DIR, bez osobnego serwera bazy.
- * Tabele: konta, sesje (w bazie tylko skrót tokenu), jednorazowe kody do ustawienia hasła, dane do synchronizacji.
+ * Baza danych: SQLite wbudowany w Node.js (node:sqlite), bez osobnego serwera bazy. Dane leżą w DATA_DIR w trzech katalogach:
+ *   uzytkownicy/konta.db – konta, sesje (w bazie tylko skrót tokenu), jednorazowe kody do ustawienia hasła,
+ *   baza/dane.db         – to, co konta zapisują: dane do synchronizacji (historia, formaty, ustawienia),
+ *   kopia/               – kopie zapasowe obu plików (osobny katalog na każdą kopię).
  */
+import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import path from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
+
+/** Nazwy katalogów w DATA_DIR. */
+export const DIR_USERS = 'uzytkownicy';
+export const DIR_DATA = 'baza';
+export const DIR_BACKUP = 'kopia';
+const FILE_USERS = 'konta.db';
+const FILE_DATA = 'dane.db';
+
+/** Kopie zapasowe starsze niż tyle dni są usuwane (tyle obiecuje polityka prywatności). */
+export const BACKUP_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Katalog jednej kopii: data i godzina (UTC), np. 2026-12-11_03-30-00. */
+const BACKUP_NAME = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/;
+
+export interface StorePaths {
+  /** Plik z kontami (albo ":memory:"). */
+  users: string;
+  /** Plik z danymi kont (albo ":memory:"). */
+  data: string;
+}
+
+/** Ścieżki plików bazy w katalogu z danymi; tworzy brakujące katalogi. */
+export function storePaths(dataDir: string): StorePaths & { backupDir: string } {
+  for (const dir of [DIR_USERS, DIR_DATA, DIR_BACKUP]) mkdirSync(path.join(dataDir, dir), { recursive: true });
+  return {
+    users: path.join(dataDir, DIR_USERS, FILE_USERS),
+    data: path.join(dataDir, DIR_DATA, FILE_DATA),
+    backupDir: path.join(dataDir, DIR_BACKUP),
+  };
+}
 
 export interface UserRow {
   id: string;
@@ -27,7 +61,7 @@ export interface DocumentRow {
   updated_at: number;
 }
 
-const SCHEMA = `
+const USERS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
@@ -51,8 +85,15 @@ CREATE TABLE IF NOT EXISTS reset_tokens (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS reset_tokens_user ON reset_tokens(user_id);
-CREATE TABLE IF NOT EXISTS documents (
-  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+`;
+
+/**
+ * Dane kont leżą w osobnym pliku (dołączonym jako „dane”). Klucz obcy nie sięga do innego pliku,
+ * więc dane usuwamy razem z kontem samodzielnie (deleteUser), a porządki usuwają ewentualne sieroty.
+ */
+const DATA_SCHEMA = `
+CREATE TABLE IF NOT EXISTS dane.documents (
+  user_id TEXT PRIMARY KEY,
   rev INTEGER NOT NULL,
   data TEXT NOT NULL,
   updated_at INTEGER NOT NULL
@@ -63,11 +104,18 @@ export class Store {
   private readonly db: DatabaseSync;
   private readonly statements = new Map<string, StatementSync>();
 
-  /** `file` = ścieżka do pliku bazy albo ":memory:" (testy). */
-  constructor(file: string) {
-    this.db = new DatabaseSync(file);
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-    this.db.exec(SCHEMA);
+  /** Ścieżki do obu plików bazy; ":memory:" = baza w pamięci (testy). */
+  constructor(paths: StorePaths) {
+    this.db = new DatabaseSync(paths.users);
+    this.db.prepare('ATTACH DATABASE ? AS dane').run(paths.data);
+    this.db.exec('PRAGMA main.journal_mode = WAL; PRAGMA dane.journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    this.db.exec(USERS_SCHEMA);
+    this.db.exec(DATA_SCHEMA);
+  }
+
+  /** Baza w katalogu z danymi (tworzy katalogi uzytkownicy, baza i kopia). */
+  static open(dataDir: string): Store {
+    return new Store(storePaths(dataDir));
   }
 
   close(): void {
@@ -127,9 +175,12 @@ export class Store {
     this.sql('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(passwordHash, now, id);
   }
 
-  /** Usuwa konto razem z sesjami, kodami i danymi (ON DELETE CASCADE). */
+  /** Usuwa konto razem z danymi (osobny plik) oraz sesjami i kodami (ON DELETE CASCADE). */
   deleteUser(id: string): boolean {
-    return Number(this.sql('DELETE FROM users WHERE id = ?').run(id).changes) === 1;
+    return this.transaction(() => {
+      this.sql('DELETE FROM documents WHERE user_id = ?').run(id);
+      return Number(this.sql('DELETE FROM users WHERE id = ?').run(id).changes) === 1;
+    });
   }
 
   listUsers(): Array<Pick<UserRow, 'id' | 'email' | 'name' | 'created_at'> & { last_used_at: number | null; doc_bytes: number | null }> {
@@ -240,10 +291,11 @@ export class Store {
 
   /* ——— Porządki i administracja ——— */
 
-  /** Usuwa wygasłe sesje i kody. */
+  /** Usuwa wygasłe sesje i kody oraz dane, po których nie ma już konta. */
   cleanup(now: number): void {
     this.sql('DELETE FROM sessions WHERE expires_at <= ?').run(now);
     this.sql('DELETE FROM reset_tokens WHERE expires_at <= ?').run(now);
+    this.sql('DELETE FROM documents WHERE user_id NOT IN (SELECT id FROM users)').run();
   }
 
   stats(): { users: number; sessions: number; documents: number } {
@@ -251,8 +303,70 @@ export class Store {
     return { users: count('users'), sessions: count('sessions'), documents: count('documents') };
   }
 
-  /** Spójna kopia całej bazy do nowego pliku (można ją robić przy działającym serwerze). */
-  backup(file: string): void {
-    this.db.prepare('VACUUM INTO ?').run(file);
+  /**
+   * Spójna kopia obu plików bazy do nowego katalogu w `backupDir` (można ją robić przy działającym serwerze).
+   * Zwraca ścieżkę katalogu z kopią.
+   */
+  backup(backupDir: string, now = Date.now()): string {
+    const dir = path.join(backupDir, backupName(now));
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try {
+      this.db.prepare('VACUUM main INTO ?').run(path.join(dir, FILE_USERS));
+      this.db.prepare('VACUUM dane INTO ?').run(path.join(dir, FILE_DATA));
+    } catch (err) {
+      // Niepełna kopia (np. zabrakło miejsca) nie może udawać dobrej.
+      rmSync(dir, { recursive: true, force: true });
+      throw err;
+    }
+    return dir;
   }
+}
+
+function backupName(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-');
+}
+
+/** Kiedy powstała kopia o tej nazwie katalogu (ms) albo null, gdy to nie jest katalog kopii. */
+function backupTime(name: string): number | null {
+  if (!BACKUP_NAME.test(name)) return null;
+  const ms = Date.parse(`${name.slice(0, 10)}T${name.slice(11).replaceAll('-', ':')}Z`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** Kopie w katalogu `backupDir`, od najstarszej. Inne pliki i katalogi pomija. */
+export function listBackups(backupDir: string): Array<{ name: string; time: number }> {
+  let names: string[];
+  try {
+    names = readdirSync(backupDir);
+  } catch {
+    return [];
+  }
+  const found: Array<{ name: string; time: number }> = [];
+  for (const name of names) {
+    const time = backupTime(name);
+    if (time != null && statSync(path.join(backupDir, name)).isDirectory()) found.push({ name, time });
+  }
+  return found.sort((a, b) => a.time - b.time);
+}
+
+/** Usuwa kopie starsze niż BACKUP_DAYS dni; zwraca nazwy usuniętych. */
+export function pruneBackups(backupDir: string, now = Date.now()): string[] {
+  const removed: string[] = [];
+  for (const { name, time } of listBackups(backupDir)) {
+    if (time >= now - BACKUP_DAYS * DAY_MS) continue;
+    rmSync(path.join(backupDir, name), { recursive: true, force: true });
+    removed.push(name);
+  }
+  return removed;
+}
+
+/**
+ * Codzienna kopia: robi nową, gdy ostatnia ma ponad dobę (albo nie ma żadnej), i usuwa przeterminowane.
+ * Zwraca ścieżkę nowej kopii albo null, gdy nie była potrzebna.
+ */
+export function dailyBackup(store: Store, backupDir: string, now = Date.now()): string | null {
+  pruneBackups(backupDir, now);
+  const last = listBackups(backupDir).at(-1);
+  if (last && now - last.time < DAY_MS) return null;
+  return store.backup(backupDir, now);
 }

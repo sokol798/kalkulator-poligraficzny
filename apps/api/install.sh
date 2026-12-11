@@ -5,6 +5,7 @@
 #
 # Instaluje Dockera i Gita (jeśli ich nie ma), pobiera pliki do /opt/drukstudio, zapisuje ustawienia (.env),
 # uruchamia serwer z automatycznym certyfikatem HTTPS i sprawdza, czy odpowiada.
+# Dane leżą w /opt/drukstudio/dane, w katalogach: uzytkownicy (konta), baza (zapisane dane), kopia (kopie zapasowe).
 # Można uruchamiać wielokrotnie – aktualizuje serwer, a kont i ich danych nie rusza.
 set -euo pipefail
 
@@ -198,5 +199,10 @@ cat <<EOF
  na niej przycisk „Zaloguj się”.
 
  Pliki serwera:  $DIR/apps/api   (obsługa: README.md)
+
+ Dane:           $DIR/dane
+     uzytkownicy   konta
+     baza          to, co konta zapisują (historia, formaty, ustawienia)
+     kopia         kopie zapasowe – robią się same, raz na dobę
 ============================================================
 EOF

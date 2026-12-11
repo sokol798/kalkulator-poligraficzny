@@ -5,7 +5,8 @@ Mały serwer, dzięki któremu w DrukStudio można **założyć konto, zalogowa�
 Strona DrukStudio dalej leży na GitHub Pages. Ten serwer uruchamiasz na swoim VPS (np. w OVH) pod własną subdomeną, np. `api.twojadomena.pl`. Dopóki go nie uruchomisz i nie wpiszesz jego adresu w ustawieniach publikacji (krok 6), strona działa jak dotąd – bez kont.
 
 - Jeden kontener Dockera z serwerem + drugi z Caddy, który sam załatwia certyfikat HTTPS.
-- Baza danych to jeden plik SQLite w wolumenie Dockera – nie trzeba instalować osobnej bazy.
+- Baza danych to pliki SQLite na dysku serwera – nie trzeba instalować osobnej bazy. Dane leżą w trzech katalogach: `uzytkownicy`, `baza` i `kopia` ([Gdzie leżą dane](#gdzie-leżą-dane)).
+- Kopia zapasowa robi się sama, raz na dobę.
 - Hasła są przechowywane wyłącznie jako skrót (scrypt). Serwer nie używa cookies.
 
 ## Czego potrzebujesz
@@ -140,7 +141,8 @@ Polecenia uruchamiaj na serwerze, w katalogu z plikami serwera: po instalatorze 
 | Link do ustawienia nowego hasła | `sudo docker compose exec api node src/cli.ts reset-link adres@przyklad.pl` |
 | Kopia danych jednego konta (JSON) | `sudo docker compose exec api node src/cli.ts export-user adres@przyklad.pl` |
 | Usunięcie konta z danymi | `sudo docker compose exec api node src/cli.ts delete-user adres@przyklad.pl` |
-| Kopia zapasowa bazy | `sudo docker compose exec api node src/cli.ts backup` |
+| Kopia zapasowa od ręki | `sudo docker compose exec api node src/cli.ts backup` |
+| Lista kopii zapasowych | `sudo docker compose exec api node src/cli.ts backups` |
 | Dziennik serwera | `sudo docker compose logs --tail 100 api` |
 | Zatrzymanie / start | `sudo docker compose stop` / `sudo docker compose start` |
 
@@ -149,21 +151,43 @@ Polecenia uruchamiaj na serwerze, w katalogu z plikami serwera: po instalatorze 
 - **Bez wysyłki e-maili (ustawienie domyślne):** uruchom `reset-link` z adresem konta i przekaż tej osobie wyświetlony link. Link działa 60 minut i tylko raz. Upewnij się, że rozmawiasz z właścicielem konta – np. odpisując na adres e-mail, na który konto jest założone.
 - **Z wysyłką e-maili:** uzupełnij w `.env` dane skrzynki (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) i uruchom ponownie `sudo docker compose up -d`. Na ekranie logowania zacznie działać „Nie pamiętasz hasła?”. Dla skrzynki w OVH: `SMTP_HOST=ssl0.ovh.net`, `SMTP_PORT=465`, `SMTP_USER` = pełny adres skrzynki.
 
-### Kopie zapasowe
+### Gdzie leżą dane
 
-Polecenie `backup` zapisuje kopię bazy w wolumenie z danymi, wypisuje jej nazwę i usuwa kopie starsze niż 30 dni (tyle obiecuje polityka prywatności). Kopię możesz skopiować z kontenera na serwer:
+Dane leżą na dysku serwera, w katalogu `dane` obok pobranych plików: po instalatorze jest to `/opt/drukstudio/dane`, po instalacji ręcznej – `kalkulator-poligraficzny/dane`. Katalogi tworzą się same przy pierwszym starcie.
+
+| Katalog | Co w nim jest |
+| --- | --- |
+| `uzytkownicy` | konta: adres e-mail, nazwa, skrót hasła, sesje logowania (plik `konta.db`) |
+| `baza` | to, co konta zapisują: historia obliczeń, własne formaty i arkusze, ustawienia (plik `dane.db`) |
+| `kopia` | kopie zapasowe obu plików – osobny katalog na każdą kopię, nazwany datą i godziną (UTC), np. `2026-12-11_03-30-00` |
+
+Zajrzeć do nich może tylko administrator serwera:
 
 ```bash
-sudo docker compose cp api:/data/NAZWA-KOPII.db .
+sudo ls -R /opt/drukstudio/dane
 ```
 
-Codzienna kopia o 3:30 – dopisz w `sudo crontab -e` (popraw ścieżkę do katalogu):
+Plików `konta.db` i `dane.db` (oraz plików `-wal` i `-shm` obok nich) nie zmieniaj ani nie kopiuj ręcznie przy działającym serwerze – do kopiowania służy katalog `kopia`.
 
-```
-30 3 * * * cd /home/ubuntu/kalkulator-poligraficzny/apps/api && docker compose exec -T api node src/cli.ts backup
+### Kopie zapasowe
+
+Serwer sam robi kopię raz na dobę (pierwszą zaraz po starcie) i usuwa kopie starsze niż 30 dni – tyle obiecuje polityka prywatności. Niczego nie trzeba ustawiać. Polecenie `backup` robi dodatkową kopię od ręki, np. przed aktualizacją.
+
+Kopie leżą na tym samym dysku co dane, więc nie ochronią przed awarią całego serwera. Jeśli przenosisz je też poza serwer, usuwaj je tam po 30 dniach.
+
+Przywrócenie kopii (w miejsce `DATA` wpisz nazwę katalogu kopii):
+
+```bash
+sudo docker compose stop api
 ```
 
-Jeśli przenosisz kopie poza serwer, też usuwaj je po 30 dniach.
+```bash
+cd /opt/drukstudio/dane && sudo rm -f uzytkownicy/konta.db* baza/dane.db* && sudo cp -p kopia/DATA/konta.db uzytkownicy/ && sudo cp -p kopia/DATA/dane.db baza/
+```
+
+```bash
+cd /opt/drukstudio/apps/api && sudo docker compose start api
+```
 
 ### Aktualizacja serwera
 
@@ -177,7 +201,7 @@ git pull
 sudo docker compose up -d --build
 ```
 
-Dane kont zostają – leżą w wolumenie `api_data`, a nie w kontenerze. Nie używaj `docker compose down -v`: opcja `-v` usuwa wolumeny razem z bazą.
+Dane kont zostają – leżą w katalogu `dane` na dysku serwera, a nie w kontenerze. Nie usuwaj tego katalogu.
 
 ### Zamknięcie rejestracji
 
@@ -228,6 +252,8 @@ Gdy strona DrukStudio przeniesie się pod własną domenę, dopisz jej adres do 
 - sesje: skrót klucza logowania, daty utworzenia i ostatniego użycia (sesja wygasa po 60 dniach bez używania; najwyżej 20 na konto),
 - dane do synchronizacji: jeden dokument JSON na konto (ustawienia, własne formaty i arkusze, historia),
 - jednorazowe kody do ustawienia hasła (tylko skrót, 60 minut).
+
+Konta, sesje i kody są w katalogu `uzytkownicy`, dane do synchronizacji – w katalogu `baza`, a kopie obu – w katalogu `kopia`, najwyżej 30 dni ([Gdzie leżą dane](#gdzie-leżą-dane)).
 
 Adresy IP – a przy logowaniu i prośbie o nowe hasło także wpisany adres e-mail – służą do ograniczania liczby prób: liczniki istnieją tylko w pamięci, wygasają najpóźniej po godzinie, serwer usuwa je wtedy w ciągu minuty i nie trafiają do bazy. Dziennik serwera nie zawiera adresów e-mail ani IP i ma stały, mały rozmiar (3 pliki po 10 MB).
 
