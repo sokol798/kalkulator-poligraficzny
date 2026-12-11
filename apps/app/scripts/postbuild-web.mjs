@@ -111,9 +111,9 @@ const PAGE_DESCRIPTIONS = {
     'Przelicznik dla drukarni i grafików: mm, cm, cale i punkty, piksele i DPI, czy zdjęcie wystarczy do druku, waga papieru (kg ↔ arkusze), grubość stosu, grzbiet książki, m² i skalowanie.',
   specyfikacja:
     'Generator specyfikacji pliku do druku: format netto i brutto, spady, marginesy bezpieczeństwa, CMYK i profil ICC, rozdzielczość, fonty i PDF – gotowy tekst do skopiowania lub wysłania grafikowi.',
-  drukarnie: 'Baza drukarni w Polsce: 800 drukarni ze wszystkich województw z telefonem, e-mailem i stroną. Filtry: województwo i rodzaj druku – offset, cyfrowy, wielki format, książki, opakowania, etykiety.',
+  drukarnie: `Baza drukarni w Polsce: 800 drukarni ze wszystkich województw z telefonem, e-mailem i stroną. Filtry: województwo i rodzaj druku – offset, cyfrowy, wielki format, książki, opakowania, etykiety.${accountsOn ? ' Dostępna po zalogowaniu na bezpłatne konto.' : ''}`,
   'o-kalkulatorze': accountsOn
-    ? 'O DrukStudio: darmowe narzędzia dla drukarni, grafików i przygotowalni DTP. Działają bez logowania i bez reklam; konto do synchronizacji danych jest opcjonalne.'
+    ? 'O DrukStudio: darmowe narzędzia dla drukarni, grafików i przygotowalni DTP, bez reklam. Kalkulatory działają bez logowania; baza drukarni i historia obliczeń – po założeniu bezpłatnego konta.'
     : 'O DrukStudio: darmowe narzędzia dla drukarni, grafików i przygotowalni DTP. Dane zostają na Twoim urządzeniu, bez logowania i bez reklam.',
   help: 'Jak DrukStudio liczy użytki i arkusze: spady, obszar zadruku i chwyt maszyny, obrót użytków o 90°, zaokrąglanie arkuszy w górę, naddatek, koszt i waga papieru.',
   regulamin: 'Regulamin serwisu DrukStudio – zasady korzystania z bezpłatnych narzędzi poligraficznych.',

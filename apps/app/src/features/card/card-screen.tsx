@@ -11,7 +11,10 @@ import { BookmarkIcon, DownloadIcon, LinkIcon, ShareIcon } from '@/components/ic
 import { SheetPreview } from '@/components/sheet-preview';
 import { TextField } from '@/components/text-field';
 import { Card, IconButton, Label, PillButton, Screen, SectionLabel, StackHeader, Text } from '@/components/ui';
+import { openMembersDialog } from '@/features/account/auth-dialog';
+import { hasMemberAccess } from '@/features/account/members';
 import { summaryOf } from '@/features/calculator/use-auto-save';
+import { useCurrentEntry } from '@/features/history/use-history';
 import { computeCalculation, useCalculation } from '@/hooks/use-calculation';
 import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
@@ -28,7 +31,7 @@ export function CardScreen() {
   const wide = useWide();
   const currentInputs = useAppStore((s) => s.inputs);
   const { saveCurrent, toggleStar, renameEntry, newCalculation } = useAppStore();
-  const entry = useAppStore((s) => (s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId) : undefined));
+  const entry = useCurrentEntry();
   const inputs = entry?.inputs ?? currentInputs;
   const liveCalc = useCalculation();
   const settings = useAppStore((s) => s.settings);
@@ -59,6 +62,8 @@ export function CardScreen() {
     if (entry) renameEntry(entry.id, name);
   };
   const onStar = () => {
+    // Historia jest dla zalogowanych – zamiast zapisu otwieramy okno logowania.
+    if (!hasMemberAccess()) return openMembersDialog();
     if (entry) toggleStar(entry.id);
     else if (calc.ups) saveCurrent(summaryOf(calc, settings), { name, star: true });
   };

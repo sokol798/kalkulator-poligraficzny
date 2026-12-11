@@ -15,6 +15,7 @@ import {
   HistoryIcon,
   InfoIcon,
   LibraryIcon,
+  LockIcon,
   MailIcon,
   MarginIcon,
   MoonIcon,
@@ -31,9 +32,11 @@ import {
 import { IconButton, Label, Screen, SectionLabel, Text, Toggle } from '@/components/ui';
 import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { clearDeviceData, logoutAndClearDevice } from '@/features/account/account-actions';
-import { openAuthDialog } from '@/features/account/auth-dialog';
+import { openAuthDialog, openMembersDialog } from '@/features/account/auth-dialog';
 import { useSignedInUser } from '@/features/account/auth-store';
+import { useMemberAccess } from '@/features/account/members';
 import { ConverterIcon } from '@/features/converter/converter-icons';
+import { useHistory } from '@/features/history/use-history';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { exportHistoryCsv } from '@/lib/export';
@@ -97,7 +100,9 @@ export function SettingsScreen() {
   const unit = useUnit();
   const s = useAppStore((x) => x.settings);
   const mySheets = useAppStore((x) => x.sheets);
-  const history = useAppStore((x) => x.history);
+  const history = useHistory();
+  // Historia jest dla zalogowanych – niezalogowanej osobie zamiast jej ustawień pokazujemy zachętę.
+  const historyLocked = useMemberAccess() === 'locked';
   const { setSetting, resetSettings, clearHistory } = useAppStore();
   const account = useSignedInUser();
   const defaultSheet = findSheet(s.defaultSheetId, mySheets);
@@ -130,7 +135,7 @@ export function SettingsScreen() {
           <Item
             icon={(c) => <UserIcon color={c} size={ICON} />}
             title={account ? account.name || account.email : 'Konto'}
-            hint={account ? 'dane zapisują się na koncie' : 'zaloguj się, aby mieć dane na każdym urządzeniu'}
+            hint={account ? 'dane zapisują się na koncie' : 'baza drukarni, historia i dane na każdym urządzeniu'}
             onPress={() => (account ? router.push('/profil') : openAuthDialog())}
             last
           />
@@ -139,7 +144,7 @@ export function SettingsScreen() {
 
       <Group>
         <Item icon={(c) => <LibraryIcon color={c} size={ICON} />} title={t.library.title} hint={t.settings.libraryHint} onPress={() => router.push('/library')} />
-        <Item icon={(c) => <HistoryIcon color={c} size={ICON} />} title={t.history.title} value={t.common.entries(history.length)} onPress={() => router.push('/history')} last />
+        <Item icon={(c) => <HistoryIcon color={c} size={ICON} />} title={t.history.title} value={historyLocked ? 'po zalogowaniu' : t.common.entries(history.length)} onPress={() => router.push('/history')} last />
       </Group>
 
       <Group>
@@ -170,9 +175,15 @@ export function SettingsScreen() {
 
       <SectionLabel>{t.settings.history}</SectionLabel>
       <Group>
-        <Item icon={(c) => <HistoryIcon color={c} size={ICON} />} title={t.settings.autoSave} hint={t.settings.autoSaveHint} right={<Toggle value={s.autoSave} onChange={(v) => setSetting('autoSave', v)} accessibilityLabel={t.settings.autoSave} />} />
-        <Item icon={(c) => <DownloadIcon color={c} size={ICON} />} title={t.settings.exportCsv} onPress={() => void exportHistoryCsv(history)} />
-        <Item icon={(c) => <TrashIcon color={c} size={ICON} />} title={t.settings.clearHistory} hint={t.settings.clearHistoryHint} onPress={() => confirm(t.settings.clearHistoryConfirm, clearHistory)} last />
+        {historyLocked ? (
+          <Item icon={(c) => <LockIcon color={c} size={ICON} />} title="Historia jest dla zalogowanych" hint="zaloguj się albo załóż konto, żeby zapisywać obliczenia" onPress={openMembersDialog} last />
+        ) : (
+          <>
+            <Item icon={(c) => <HistoryIcon color={c} size={ICON} />} title={t.settings.autoSave} hint={t.settings.autoSaveHint} right={<Toggle value={s.autoSave} onChange={(v) => setSetting('autoSave', v)} accessibilityLabel={t.settings.autoSave} />} />
+            <Item icon={(c) => <DownloadIcon color={c} size={ICON} />} title={t.settings.exportCsv} onPress={() => void exportHistoryCsv(history)} />
+            <Item icon={(c) => <TrashIcon color={c} size={ICON} />} title={t.settings.clearHistory} hint={t.settings.clearHistoryHint} onPress={() => confirm(t.settings.clearHistoryConfirm, clearHistory)} last />
+          </>
+        )}
       </Group>
 
       <SectionLabel>{t.settings.help}</SectionLabel>

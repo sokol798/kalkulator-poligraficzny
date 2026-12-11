@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, RefreshIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { ValueTile } from '@/components/value-tile';
 import { Card, Chip, Label, PillButton, Screen, Text } from '@/components/ui';
+import { hasMemberAccess } from '@/features/account/members';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { summaryOf } from '@/features/calculator/use-auto-save';
 import { useCalculation } from '@/hooks/use-calculation';
@@ -85,7 +86,7 @@ export function CalculatorScreen() {
       setShowIssue(true);
       return;
     }
-    if (settings.autoSave) saveCurrent(summaryOf(calc, settings));
+    if (settings.autoSave && hasMemberAccess()) saveCurrent(summaryOf(calc, settings));
     router.push(RESULT_ROUTE);
   };
 

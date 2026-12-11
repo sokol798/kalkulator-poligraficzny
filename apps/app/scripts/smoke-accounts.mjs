@@ -1,6 +1,7 @@
 // Test kont w przeglądarce (część testu dymnego): okno „Zaloguj się lub zarejestruj” (e-mail → hasło albo nowe
 // konto), przyciski na ekranie głównym i karta w menu, profil, synchronizacja między
-// dwoma „urządzeniami”, zmiana i reset hasła, wylogowanie, usunięcie konta.
+// dwoma „urządzeniami”, zmiana i reset hasła, wylogowanie, usunięcie konta. Sprawdza też, że baza drukarni i historia
+// są zamknięte dla osoby bez konta i otwierają się po zalogowaniu.
 // Aplikacja łączy się z adresem z buildu (EXPO_PUBLIC_API_URL); test kieruje te żądania do serwera kont
 // uruchomionego lokalnie z apps/api (baza w katalogu tymczasowym), więc prawdziwy serwer nie jest dotykany.
 import fs from 'node:fs';
@@ -61,7 +62,7 @@ export async function startLocalApi(origin, appUrl) {
   };
 }
 
-export async function testAccounts({ browser, url, origin, apiUrl, check, errors }) {
+export async function testAccounts({ browser, url, origin, apiUrl, check, errors, testPrinters, dist }) {
   const api = await startLocalApi(origin, url);
   const contexts = [];
   /** Nowe „urządzenie”: osobna pamięć przeglądarki, żądania do serwera kont kierowane lokalnie. */
@@ -147,6 +148,76 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
   const PASS3 = 'trzecie-z-linku-haslo';
 
   try {
+    /* ——— Gość (bez konta): baza drukarni i historia są dla zalogowanych ——— */
+    check(!/href="tel:/.test(fs.readFileSync(path.join(dist, 'drukarnie.html'), 'utf8')), 'baza drukarni: gotowy plik strony nie zawiera listy drukarni');
+    const g = await device({ width: 390, height: 844 });
+    await g.goto(url, { waitUntil: 'networkidle' });
+    await g.getByRole('button', { name: 'Tryb ciemny: włączony' }).click();
+    await g.waitForTimeout(300);
+    await g.getByRole('button', { name: 'Tryb ciemny: wyłączony' }).click();
+    await g.waitForTimeout(300);
+    // Historia zapisana na tym urządzeniu, zanim pojawiły się konta, i włączony automatyczny zapis.
+    await g.evaluate(() => {
+      const raw = JSON.parse(localStorage.getItem('printcalc-v3'));
+      const s = raw.state;
+      const entry = (id, createdAt) => ({ id, createdAt, name: 'Ulotka gościa', starred: false, inputs: { ...s.inputs }, summary: { sheets: 63, ups: 16, sheetName: 'B1', weightKg: 5.7, formatName: 'A5', cost: null } });
+      s.history = [entry('h-guest-2', Date.now() - 60_000), entry('h-guest-1', Date.now() - 3_600_000)];
+      s.settings = { ...s.settings, autoSave: true };
+      localStorage.setItem('printcalc-v3', JSON.stringify(raw));
+    });
+    await g.reload({ waitUntil: 'networkidle' });
+    await g.waitForTimeout(400);
+    const printersLink = g.getByRole('link', { name: /^Baza drukarni: po zalogowaniu/ });
+    check((await printersLink.count()) === 1, 'gość: na ekranie głównym baza drukarni jest oznaczona „po zalogowaniu”');
+    await printersLink.click();
+    await g.waitForTimeout(700);
+    const gate = await body(g);
+    check(
+      g.url().endsWith('/drukarnie') && /Baza drukarni jest dla zalogowanych/.test(gate) && !/drukar\S+ w bazie/.test(gate) && (await g.locator('a[href^="tel:"]').count()) === 0 && (await g.getByLabel('Szukaj drukarni lub miasta').count()) === 0,
+      'gość: zamiast bazy drukarni jest karta z zachętą do zalogowania (bez żadnego wpisu)',
+    );
+    await g.getByRole('button', { name: 'Zaloguj się lub załóż konto' }).click();
+    await g.waitForTimeout(500);
+    check((await dialog(g).count()) === 1 && g.url().endsWith('/drukarnie') && /Konto otwiera bazę drukarni i historię obliczeń/.test(await dialog(g).innerText()), 'gość: przycisk na karcie otwiera okno logowania nad tą samą stroną');
+    await g.keyboard.press('Escape');
+    await g.waitForTimeout(300);
+    await g.goto(`${url}history`, { waitUntil: 'networkidle' });
+    await g.waitForTimeout(500);
+    const gateHistory = await body(g);
+    check(
+      /Historia jest dla zalogowanych/.test(gateHistory) && /Na tym urządzeniu: 2 zapisane obliczenia – zobaczysz je po zalogowaniu\./.test(gateHistory) && !/Ulotka gościa|ostatnie 30 dni/i.test(gateHistory),
+      'gość: historia jest ukryta; karta mówi, ile obliczeń czeka na urządzeniu',
+    );
+    await g.goto(url, { waitUntil: 'networkidle' });
+    await g.getByRole('button', { name: 'Otwórz menu' }).click();
+    await g.waitForTimeout(400);
+    const guestDrawer = g.getByRole('dialog', { name: 'Menu' });
+    const guestDrawerText = await guestDrawer.innerText();
+    check(
+      (await guestDrawer.getByRole('link', { name: 'Baza drukarni – po zalogowaniu' }).count()) === 1 && (await guestDrawer.getByRole('link', { name: 'Historia – po zalogowaniu' }).count()) === 1 && /Zapisane obliczenia zobaczysz po zalogowaniu\./.test(guestDrawerText) && !/Ulotka gościa/.test(guestDrawerText),
+      'gość: w menu kłódki przy bazie drukarni i historii, bez ostatnich obliczeń',
+    );
+    await g.goto(`${url}settings`, { waitUntil: 'networkidle' });
+    await g.waitForTimeout(400);
+    const guestSettings = await body(g);
+    check(/Historia jest dla zalogowanych/.test(guestSettings) && !/Zapisuj automatycznie|Eksport historii/.test(guestSettings) && /Usuń dane z tego urządzenia/.test(guestSettings), 'gość: w ustawieniach zamiast opcji historii jest zachęta do zalogowania');
+    await g.goto(`${url}poligraficzny`, { waitUntil: 'networkidle' });
+    await g.getByRole('button', { name: 'Oblicz' }).click();
+    await g.waitForTimeout(600);
+    check(g.url().endsWith('/wynik') && /Potrzebujesz/.test(await body(g)) && (await store(g)).history.join() === 'h-guest-2,h-guest-1', 'gość: kalkulator liczy bez konta, a automatyczny zapis niczego nie dopisuje do historii');
+    await g.getByRole('button', { name: 'Zapisz w historii' }).click();
+    await g.waitForTimeout(500);
+    check((await dialog(g).count()) === 1 && g.url().endsWith('/wynik') && (await store(g)).history.length === 2, 'gość: „Zapisz w historii” otwiera okno logowania i niczego nie zapisuje');
+    await g.keyboard.press('Escape');
+    await g.waitForTimeout(300);
+    await g.getByRole('button', { name: 'Karta zlecenia' }).click();
+    await g.waitForTimeout(500);
+    await g.getByRole('button', { name: 'Zapisz w historii' }).click();
+    await g.waitForTimeout(500);
+    check(g.url().endsWith('/card') && (await dialog(g).count()) === 1 && (await store(g)).history.length === 2, 'gość: gwiazdka na karcie zlecenia też prowadzi do logowania');
+    await g.keyboard.press('Escape');
+    await g.waitForTimeout(300);
+
     /* ——— Urządzenie A (telefon): dane lokalne sprzed konta ——— */
     const a = await device({ width: 390, height: 844 });
     await a.goto(url, { waitUntil: 'networkidle' });
@@ -215,7 +286,8 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     const banner = b.getByRole('banner');
     check((await banner.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 1 && (await banner.getByRole('button', { name: 'Zarejestruj się', exact: true }).count()) === 1, 'komputer: u góry ekranu głównego „Zaloguj się” i „Zarejestruj się”');
     const sideNav = b.getByRole('navigation', { name: 'Menu' });
-    check(/Twoje dane na każdym urządzeniu/.test(await sideNav.innerText()) && (await sideNav.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 1, 'komputer: w menu bocznym karta z zachętą do zalogowania');
+    check(/Bezpłatne konto/.test(await sideNav.innerText()) && (await sideNav.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 1, 'komputer: w menu bocznym karta z zachętą do zalogowania');
+    check((await sideNav.getByRole('link', { name: /– po zalogowaniu$/ }).count()) === 2, 'komputer: przed zalogowaniem kłódki przy bazie drukarni i historii');
     await banner.getByRole('button', { name: 'Zarejestruj się', exact: true }).click();
     await b.waitForTimeout(400);
     check((await dialog(b).count()) === 1 && (await b.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'E-mail', '„Zarejestruj się” otwiera to samo okno, kursor jest w polu e-mail');
@@ -234,7 +306,8 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     check(sb.signedIn && sb.history.join() === 'h-test-2,h-test-1' && sb.formats.join() === 'f-test-1' && sb.sheets.join() === 's-test-1', 'drugie urządzenie: po zalogowaniu są historia, format i arkusz z konta');
     check(sb.settings.companyName === 'Drukarnia A' && sb.settings.bleed === 5, 'drugie urządzenie: ustawienia z konta');
     check((await banner.getByRole('button', { name: /^Konto: Anna Nowak/ }).count()) === 1 && (await banner.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 0, 'komputer: zamiast przycisków logowania jest awatar konta');
-    check((await sideNav.getByRole('link', { name: /^Konto: Anna Nowak/ }).count()) === 1 && !/Twoje dane na każdym urządzeniu/.test(await sideNav.innerText()), 'komputer: menu boczne pokazuje zalogowane konto zamiast zachęty');
+    check((await sideNav.getByRole('link', { name: /^Konto: Anna Nowak/ }).count()) === 1 && !/Bezpłatne konto/.test(await sideNav.innerText()), 'komputer: menu boczne pokazuje zalogowane konto zamiast zachęty');
+    check((await sideNav.getByRole('link', { name: /– po zalogowaniu$/ }).count()) === 0 && (await sideNav.getByRole('link', { name: 'Baza drukarni', exact: true }).count()) === 1 && (await sideNav.getByRole('link', { name: 'Historia', exact: true }).count()) === 1, 'komputer: po zalogowaniu kłódki znikają');
 
     // Zmiany na B: usunięcie własnego formatu i zmiana motywu.
     await b.goto(`${url}library`, { waitUntil: 'networkidle' });
@@ -289,7 +362,7 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await c.getByRole('button', { name: 'Otwórz menu' }).click();
     await c.waitForTimeout(400);
     const drawer = c.getByRole('dialog', { name: 'Menu' });
-    check(/Twoje dane na każdym urządzeniu/.test(await drawer.innerText()), 'telefon: w menu karta z zachętą do zalogowania');
+    check(/Bezpłatne konto/.test(await drawer.innerText()), 'telefon: w menu karta z zachętą do zalogowania');
     await drawer.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
     await c.waitForTimeout(500);
     check((await dialog(c).count()) === 1 && (await drawer.count()) === 0, 'telefon: przycisk w menu zamyka menu i otwiera okno logowania');
@@ -318,6 +391,14 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await synced(mail);
     check(mail.url().endsWith('/profil') && (await store(mail)).history.length === 2, 'logowanie hasłem z linku; dane z konta są na nowym urządzeniu');
 
+    /* ——— Zalogowany: baza drukarni i historia są otwarte ——— */
+    await testPrinters(mail);
+    await mail.goto(`${url}history`, { waitUntil: 'networkidle' });
+    await mail.waitForTimeout(500);
+    check(!/Historia jest dla zalogowanych/.test(await body(mail)) && /ostatnie 30 dni/i.test(await body(mail)) && (await mail.getByRole('button', { name: 'Zapisz w historii', exact: true }).count()) === 2, 'zalogowany: historia pokazuje obliczenia z konta');
+    await mail.goto(`${url}profil`, { waitUntil: 'networkidle' });
+    await mail.waitForTimeout(400);
+
     /* ——— Wylogowanie i „usuń dane z urządzenia” ——— */
     await mail.getByRole('button', { name: /^Wyloguj\b(?! na)/ }).click();
     await mail.waitForTimeout(900);
@@ -339,6 +420,13 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await synced(mail);
     const back = await store(mail);
     check(back.history.length === 2 && back.sheets.length === 1 && back.settings.companyName === 'Drukarnia A', '…a dane na koncie zostały: po zalogowaniu wracają');
+    await mail.goto(`${url}poligraficzny`, { waitUntil: 'networkidle' });
+    await mail.getByRole('button', { name: 'Oblicz' }).click();
+    await mail.waitForTimeout(600);
+    await mail.getByRole('button', { name: 'Zapisz w historii', exact: true }).click();
+    await mail.waitForTimeout(500);
+    await synced(mail);
+    check((await dialog(mail).count()) === 0 && (await mail.getByRole('button', { name: 'Zapisano w historii' }).count()) === 1 && (await store(mail)).history.length === 3, 'zalogowany: „Zapisz w historii” zapisuje obliczenie');
 
     /* ——— Usunięcie konta ——— */
     await mail.goto(`${url}profil`, { waitUntil: 'networkidle' });
@@ -355,6 +443,24 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     check((await enterEmail(mail, EMAIL)) === 'Utwórz konto', 'po usunięciu konta adres jest znów wolny – formularz proponuje nowe konto');
     const gone = await fetch(`${api.local}/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: EMAIL, password: PASS3 }) });
     check(gone.status === 401, 'po usunięciu konta nie da się zalogować starym hasłem');
+
+    /* ——— Rejestracja z zablokowanej strony: zostajesz na niej ——— */
+    await mail.goto(`${url}history`, { waitUntil: 'networkidle' });
+    await mail.waitForTimeout(500);
+    check(/Historia jest dla zalogowanych/.test(await body(mail)) && /Na tym urządzeniu: 3 zapisane obliczenia/.test(await body(mail)), 'po usunięciu konta historia na urządzeniu jest ukryta, nie usunięta');
+    await mail.getByRole('button', { name: 'Zaloguj się lub załóż konto' }).click();
+    await mail.waitForTimeout(500);
+    await enterEmail(mail, EMAIL);
+    const dm = dialog(mail);
+    await dm.getByRole('textbox', { name: 'Hasło', exact: true }).fill(PASS1);
+    await dm.getByRole('checkbox', { name: /Akceptuję regulamin/ }).click();
+    await dm.getByRole('button', { name: 'Utwórz konto', exact: true }).click();
+    await mail.waitForTimeout(1200);
+    await synced(mail);
+    check(
+      mail.url().endsWith('/history') && (await dialog(mail).count()) === 0 && (await store(mail)).signedIn && /ostatnie 30 dni/i.test(await body(mail)) && (await mail.getByRole('button', { name: 'Zapisz w historii', exact: true }).count()) === 3,
+      'rejestracja z zablokowanej strony: okno się zamyka, zostajesz na tej stronie i od razu widzisz historię',
+    );
     check(!/BŁĄD/.test(api.log()), `serwer kont: brak błędów w logu${/BŁĄD/.test(api.log()) ? `: ${api.log().split('\n').filter((l) => l.includes('BŁĄD')).slice(0, 2).join(' | ')}` : ''}`);
   } finally {
     for (const context of contexts) await context.close();

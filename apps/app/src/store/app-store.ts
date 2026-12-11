@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { hasMemberAccess } from '@/features/account/members';
 import { BUILTIN_FORMATS, BUILTIN_SHEETS, newId, type LibraryFormat, type LibrarySheet } from '@/lib/library-data';
 
 export type Rounding = 'up' | 'ten';
@@ -130,6 +131,7 @@ interface AppState {
   removeSheet: (id: string) => void;
 
   /** Zapisuje/aktualizuje wpis bieżącego obliczenia. Zwraca id wpisu. */
+  /** Zapisuje bieżące obliczenie w historii i zwraca jego id („” – gdy historia wymaga zalogowania). */
   saveCurrent: (summary: HistoryEntry['summary'], opts?: { star?: boolean; name?: string }) => string;
   toggleStar: (id: string) => void;
   renameEntry: (id: string, name: string) => void;
@@ -203,6 +205,8 @@ export const useAppStore = create<AppState>()(
         })),
 
       saveCurrent: (summary, opts) => {
+        // Historia jest tylko dla zalogowanych (gdy konta są włączone) – ekrany pytają wtedy o logowanie; to drugie zabezpieczenie.
+        if (!hasMemberAccess()) return '';
         const s = get();
         const existing = s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId) : undefined;
         const id = existing?.id ?? newId('h');

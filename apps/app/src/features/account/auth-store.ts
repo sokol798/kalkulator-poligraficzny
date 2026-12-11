@@ -1,6 +1,6 @@
 /**
  * Stan konta na tym urządzeniu (zustand + persist, wpis „printcalc-auth”): token sesji, dane profilu
- * i znaczniki synchronizacji. Aplikacja działa bez konta – wtedy token jest pusty.
+ * i znaczniki synchronizacji. Kalkulatory działają bez konta – wtedy token jest pusty (baza drukarni i historia wymagają zalogowania, zob. members.ts).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';

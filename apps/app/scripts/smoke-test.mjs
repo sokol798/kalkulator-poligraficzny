@@ -81,7 +81,7 @@ await page.waitForTimeout(500);
 await page.getByRole('button', { name: 'O DrukStudio' }).first().click();
 await page.waitForTimeout(600);
 const about = await page.innerText('body');
-check(page.url().endsWith('/o-kalkulatorze') && /Co to jest/.test(about) && /Bez logowania/.test(about) && about.includes('Wersja'), 'ustawienia › „i” otwiera stronę z opisem');
+check(page.url().endsWith('/o-kalkulatorze') && /Co to jest/.test(about) && /bez logowania/i.test(about) && about.includes('Wersja'), 'ustawienia › „i” otwiera stronę z opisem');
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'Otwórz menu' }).click();
 await page.waitForTimeout(400);
@@ -279,23 +279,28 @@ await page.goto(`${url}pick-sheet`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
 const sheetB1 = page.getByRole('button', { name: 'B1, 707 × 1000 mm', exact: true });
 check((await sheetB1.count()) === 1 && (await sheetB1.locator('svg').count()) > 0 && !/użytk|ark\./.test(await sheetB1.innerText()), 'wybór arkusza: kafelek to ikona, nazwa i wymiar');
-await page.goto(`${url}drukarnie`, { waitUntil: 'networkidle' });
-await page.waitForTimeout(500);
-const printersBody = await page.innerText('body');
-const printersTotal = Number((printersBody.match(/(\d+) drukar\S+ w bazie/) ?? [])[1] ?? 0);
-const printersShown = await page.locator('a[href^="http"][target="_blank"]').count();
-check(printersTotal >= 150 && printersShown === 30 && (await page.locator('a[href^="tel:+48"]').count()) >= 20 && (await page.locator('a[href^="mailto:"]').count()) >= 15, `baza drukarni: ${printersTotal} wpisów, pierwsze ${printersShown} z telefonem, e-mailem i stroną`);
-await page.getByRole('button', { name: /^Pokaż kolejne/ }).click();
-await page.waitForTimeout(200);
-check((await page.locator('a[href^="http"][target="_blank"]').count()) === 60, 'baza drukarni: „Pokaż kolejne” dokłada 30 wpisów');
-await page.getByRole('button', { name: 'Mazowieckie', exact: true }).click();
-await page.getByRole('button', { name: 'Offset', exact: true }).click();
-await page.waitForTimeout(200);
-const printersFiltered = Number(((await page.innerText('body')).match(/(\d+) drukar\S+ pasuj/) ?? [])[1] ?? 0);
-check(printersFiltered > 0 && printersFiltered < printersTotal, `baza drukarni: filtr województwa i rodzaju druku (${printersFiltered})`);
-await page.getByLabel('Szukaj drukarni lub miasta').fill('zzzqqq');
-await page.waitForTimeout(200);
-check(/Żadna drukarnia nie pasuje/.test(await page.innerText('body')), 'baza drukarni: wyszukiwarka bez wyników');
+/** Baza drukarni: lista, „Pokaż kolejne”, filtry i wyszukiwarka. Gdy konta są włączone, baza jest dla zalogowanych –
+ *  wtedy ten sam zestaw sprawdza scenariusz konta, już po zalogowaniu. */
+const testPrinters = async (p) => {
+  await p.goto(`${url}drukarnie`, { waitUntil: 'networkidle' });
+  await p.waitForTimeout(500);
+  const printersBody = await p.innerText('body');
+  const printersTotal = Number((printersBody.match(/(\d+) drukar\S+ w bazie/) ?? [])[1] ?? 0);
+  const printersShown = await p.locator('a[href^="http"][target="_blank"]').count();
+  check(printersTotal >= 150 && printersShown === 30 && (await p.locator('a[href^="tel:+48"]').count()) >= 20 && (await p.locator('a[href^="mailto:"]').count()) >= 15, `baza drukarni: ${printersTotal} wpisów, pierwsze ${printersShown} z telefonem, e-mailem i stroną`);
+  await p.getByRole('button', { name: /^Pokaż kolejne/ }).click();
+  await p.waitForTimeout(200);
+  check((await p.locator('a[href^="http"][target="_blank"]').count()) === 60, 'baza drukarni: „Pokaż kolejne” dokłada 30 wpisów');
+  await p.getByRole('button', { name: 'Mazowieckie', exact: true }).click();
+  await p.getByRole('button', { name: 'Offset', exact: true }).click();
+  await p.waitForTimeout(200);
+  const printersFiltered = Number(((await p.innerText('body')).match(/(\d+) drukar\S+ pasuj/) ?? [])[1] ?? 0);
+  check(printersFiltered > 0 && printersFiltered < printersTotal, `baza drukarni: filtr województwa i rodzaju druku (${printersFiltered})`);
+  await p.getByLabel('Szukaj drukarni lub miasta').fill('zzzqqq');
+  await p.waitForTimeout(200);
+  check(/Żadna drukarnia nie pasuje/.test(await p.innerText('body')), 'baza drukarni: wyszukiwarka bez wyników');
+};
+if (!apiUrl) await testPrinters(page);
 for (const f of ['manifest.webmanifest', 'og.png', 'licencje.txt', 'fonts/OFL.txt', 'robots.txt', 'sitemap.xml', 'build-files.txt', 'app-sw.js']) {
   const r = await page.request.get(`${url}${f}`);
   check(r.ok() && (await r.body()).length > 0, `plik ${f}`);
@@ -370,7 +375,7 @@ await desk.close();
 const cspMeta = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)?.[1] ?? '';
 if (apiUrl) {
   check(cspMeta.includes(`connect-src 'self' ${new URL(apiUrl).origin};`), 'zabezpieczenie strony (CSP) dopuszcza połączenia tylko z serwerem kont');
-  await testAccounts({ browser, url, origin, apiUrl, check, errors });
+  await testAccounts({ browser, url, origin, apiUrl, check, errors, testPrinters, dist });
 } else {
   check(cspMeta.includes("connect-src 'self';"), 'zabezpieczenie strony (CSP) nie dopuszcza żadnych zewnętrznych połączeń');
   await page.goto(url, { waitUntil: 'networkidle' });

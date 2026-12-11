@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppHeader } from '@/components/app-header';
 import { ChevronRight } from '@/components/icons';
 import { Card, Hairline, KV, Label, Screen, Text } from '@/components/ui';
+import { MEMBERS_ONLY } from '@/features/account/members';
 import { PRINTERS, PRINTERS_UPDATED } from '@/features/printers/printers-data';
 import { PRINT_TYPES } from '@/features/printers/printers-types';
 import { CATEGORY_SPEC } from '@/features/spec/spec-data';
@@ -162,6 +163,8 @@ export function GuideScreen({ id }: { id: GuideId }) {
             </Text>
           </Pressable>
         </Link>
+
+        {MEMBERS_ONLY && g.id === 'baza-drukarni' ? <Label>Baza drukarni jest dostępna po zalogowaniu – konto jest bezpłatne.</Label> : null}
 
         <Card style={{ gap: spacing.sm }}>
           <Text variant="bodySemibold" accessibilityRole="header" aria-level={2}>

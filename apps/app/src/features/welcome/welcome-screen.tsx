@@ -8,12 +8,13 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuButton } from '@/components/app-header';
-import { MoonIcon, SunIcon } from '@/components/icons';
+import { LockIcon, MoonIcon, SunIcon } from '@/components/icons';
 import { Footer, IconButton, PillButton, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED } from '@/config/site';
 import { Avatar } from '@/features/account/account-ui';
 import { openAuthDialog } from '@/features/account/auth-dialog';
 import { useAuthReady, useSignedInUser } from '@/features/account/auth-store';
+import { useMemberAccess } from '@/features/account/members';
 import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
 import { parseCalcLink } from '@/lib/calc-link';
 import { CALC_ROUTE } from '@/lib/nav';
@@ -36,6 +37,8 @@ interface Hit {
   hint: string;
   icon: (color: string) => ReactNode;
   open: () => void;
+  /** Narzędzie tylko dla zalogowanych, a ta osoba nie jest zalogowana. */
+  locked: boolean;
 }
 
 export function WelcomeScreen() {
@@ -57,7 +60,12 @@ export function WelcomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const rows: Hit[] = TOOLS.map((tool) => ({ key: tool.key, label: tool.label, hint: HINTS[tool.key], icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={22} />, open: () => router.push(tool.route) }));
+  // Baza drukarni jest dla zalogowanych – niezalogowanej osobie pokazujemy przy niej kłódkę (wejście prowadzi do zachęty).
+  const membersLocked = useMemberAccess() === 'locked';
+  const rows: Hit[] = TOOLS.map((tool) => {
+    const locked = membersLocked && tool.key === 'printers';
+    return { key: tool.key, label: tool.label, hint: locked ? `po zalogowaniu: ${HINTS[tool.key]}` : HINTS[tool.key], icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={22} />, open: () => router.push(tool.route), locked };
+  });
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>
@@ -105,6 +113,11 @@ export function WelcomeScreen() {
                     accessibilityLabel={`${r.label}: ${r.hint}`}
                     style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.card, { backgroundColor: theme.surface, borderColor: hovered ? theme.ink : theme.surface, opacity: pressed ? 0.7 : 1 }]}>
                     <View style={[styles.cardIcon, { backgroundColor: theme.field }]}>{r.icon(theme.ink)}</View>
+                    {r.locked ? (
+                      <View style={styles.cardLock}>
+                        <LockIcon color={theme.muted} size={18} />
+                      </View>
+                    ) : null}
                     <Text variant="item" style={styles.rowLabel}>
                       {r.label}
                     </Text>
@@ -124,6 +137,7 @@ export function WelcomeScreen() {
                         {r.label}
                       </Text>
                     </View>
+                    {r.locked ? <LockIcon color={theme.muted} size={17} /> : null}
                   </Pressable>
                 ))}
               </View>
@@ -153,4 +167,5 @@ const styles = StyleSheet.create({
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingBottom: spacing.xl },
   card: { width: 'calc((100% - 20px) / 3)' as unknown as number, borderWidth: 1, borderRadius: 20, padding: 20, gap: 6, minHeight: 150 },
   cardIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  cardLock: { position: 'absolute', top: 20, right: 20 },
 });

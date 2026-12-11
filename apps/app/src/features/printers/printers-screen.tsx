@@ -1,4 +1,7 @@
-/** Baza drukarni: lista firm z kontaktem (telefon, e-mail, strona), wyszukiwarka i filtry. Dane są wbudowane – bez połączeń z serwerem. */
+/**
+ * Baza drukarni: lista firm z kontaktem (telefon, e-mail, strona), wyszukiwarka i filtry. Dane są wbudowane – bez połączeń z serwerem.
+ * Gdy konta są włączone, bazę widzą tylko zalogowani; pozostałym pokazujemy zachętę do zalogowania.
+ */
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -9,6 +12,8 @@ import { TextField } from '@/components/text-field';
 import { Card, Label, PillButton, Screen, SectionLabel, Text } from '@/components/ui';
 import { useWide } from '@/hooks/use-wide';
 import { SITE } from '@/config/site';
+import { useMemberAccess } from '@/features/account/members';
+import { MembersGate } from '@/features/account/members-gate';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { plural } from '@/lib/format';
 import { radius, spacing } from '@/theme/tokens';
@@ -37,6 +42,17 @@ const VOIVODESHIPS = [...new Set(PRINTERS.map((p) => p.voivodeship))].sort(colla
 const SORTED = [...PRINTERS].sort((a, b) => collator.compare(a.voivodeship, b.voivodeship) || collator.compare(a.city, b.city) || collator.compare(a.name, b.name));
 
 export function PrintersScreen() {
+  const access = useMemberAccess();
+  if (access === 'granted') return <PrintersList />;
+  // Do chwili odczytania stanu konta strona jest pusta (tak jak w gotowym HTML) – zalogowanej osobie nie miga zachęta.
+  return (
+    <Screen footer wide header={<ToolHeader active="printers" />}>
+      {access === 'locked' ? <MembersGate feature="printers" /> : null}
+    </Screen>
+  );
+}
+
+function PrintersList() {
   const wide = useWide();
   const [q, setQ] = useState('');
   const [type, setType] = useState<string>(ALL);

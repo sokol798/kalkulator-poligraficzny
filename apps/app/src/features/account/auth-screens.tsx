@@ -1,7 +1,7 @@
 /**
  * Ekrany przed zalogowaniem: logowanie i nowe konto (wspólny formularz z auth-flow.tsx), prośba o link do nowego
- * hasła i ustawienie hasła z linku. Aplikacja działa bez konta – te ekrany są dodatkiem dla osób, które chcą
- * mieć dane na kilku urządzeniach.
+ * hasła i ustawienie hasła z linku. Kalkulatory działają bez konta; konto otwiera bazę drukarni i historię
+ * (members.ts) i daje te same dane na kilku urządzeniach.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';

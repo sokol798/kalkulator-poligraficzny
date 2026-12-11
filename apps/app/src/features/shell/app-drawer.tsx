@@ -8,14 +8,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type PressableInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChevronRight, ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, UserIcon } from '@/components/icons';
+import { ChevronRight, ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, LockIcon, UserIcon } from '@/components/icons';
 import { LogoMark } from '@/components/logo-mark';
 import { Hairline, IconButton, PillButton, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { Avatar } from '@/features/account/account-ui';
 import { openAuthDialog } from '@/features/account/auth-dialog';
 import { useAuthReady, useSignedInUser } from '@/features/account/auth-store';
+import { useMemberAccess } from '@/features/account/members';
 import { TOOLS, ToolIcon } from '@/features/calculator/functions-menu';
+import { useHistory } from '@/features/history/use-history';
 import { t } from '@/i18n/pl';
 import { SIDE_NAV_WIDTH, useDockedNav } from '@/hooks/use-wide';
 import { useAppStore, type HistoryEntry } from '@/store/app-store';
@@ -72,7 +74,9 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
   const insets = useSafeAreaInsets();
   const { width: screen, height: screenHeight } = useWindowDimensions();
   const width = Math.min(340, Math.round(screen * 0.86));
-  const history = useAppStore((s) => s.history);
+  const history = useHistory();
+  // Baza drukarni i historia są dla zalogowanych – niezalogowanej osobie pokazujemy przy nich kłódkę.
+  const locked = useMemberAccess() === 'locked';
   const account = useSignedInUser();
   const accountKnown = useAuthReady();
   const first = useRef<PressableInstance>(null);
@@ -107,15 +111,15 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
     router.navigate(tool.route);
   };
 
-  type NavEntry = { key: string; label: string; icon: (c: string) => ReactNode; path: Parameters<typeof router.navigate>[0]; match: string };
+  type NavEntry = { key: string; label: string; icon: (c: string) => ReactNode; path: Parameters<typeof router.navigate>[0]; match: string; locked?: boolean };
   const groups: NavEntry[][] = [
     [
       { key: 'home', label: 'Ekran główny', icon: (c) => <HomeIcon color={c} size={21} />, path: '/', match: '/' },
-      ...TOOLS.map((tool) => ({ key: tool.key, label: tool.label, icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={21} />, path: tool.route, match: tool.route })),
+      ...TOOLS.map((tool) => ({ key: tool.key, label: tool.label, icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={21} />, path: tool.route, match: tool.route, locked: locked && tool.key === 'printers' })),
     ],
     [
       { key: 'library', label: t.library.title, icon: (c) => <LibraryIcon color={c} size={21} />, path: '/library', match: '/library' },
-      { key: 'history', label: t.history.title, icon: (c) => <HistoryIcon color={c} size={21} />, path: '/history', match: '/history' },
+      { key: 'history', label: t.history.title, icon: (c) => <HistoryIcon color={c} size={21} />, path: '/history', match: '/history', locked },
     ],
   ];
   const recent = history.slice(0, RECENT);
@@ -148,12 +152,18 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
                       ref={it.key === 'home' ? first : undefined}
                       onPress={active ? onClose : go(it.path)}
                       accessibilityRole="link"
+                      accessibilityLabel={it.locked ? `${it.label} – po zalogowaniu` : undefined}
                       aria-current={active ? 'page' : undefined}
                       style={({ pressed }) => [styles.navItem, { backgroundColor: active ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
                       {it.icon(theme.ink)}
                       <Text variant="item" style={styles.navLabel} numberOfLines={1}>
                         {it.label}
                       </Text>
+                      {it.locked ? (
+                        <View style={styles.navLock}>
+                          <LockIcon color={theme.muted} size={15} />
+                        </View>
+                      ) : null}
                     </Pressable>
                   );
                 })}
@@ -178,7 +188,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
             ))
           ) : (
             <Text variant="label" color="muted" style={styles.recentEmpty}>
-              Tu pojawią się Twoje obliczenia z kalkulatora poligraficznego.
+              {locked ? 'Zapisane obliczenia zobaczysz po zalogowaniu.' : 'Tu pojawią się Twoje obliczenia z kalkulatora poligraficznego.'}
             </Text>
           )}
         </ScrollView>
@@ -224,9 +234,9 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
           </Pressable>
         ) : choosing || onSignInPage ? null : screenHeight >= 700 ? (
           <View style={[styles.promo, { backgroundColor: theme.field }]}>
-            <Text variant="bodySemibold">Twoje dane na każdym urządzeniu</Text>
+            <Text variant="bodySemibold">Bezpłatne konto</Text>
             <Text variant="small" color="muted">
-              Zaloguj się, a historia, własne formaty i ustawienia będą takie same na telefonie i komputerze.
+              Baza drukarni, historia obliczeń i te same dane na telefonie i komputerze.
             </Text>
             <PillButton kind="secondary" title="Zaloguj się" onPress={signIn} style={styles.promoButton} />
           </View>
@@ -245,7 +255,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
                 Zaloguj się
               </Text>
               <Text variant="small" color="muted" numberOfLines={1}>
-                dane na każdym urządzeniu
+                baza drukarni i historia
               </Text>
             </View>
             <ChevronRight color={theme.muted} />
@@ -309,6 +319,7 @@ const styles = StyleSheet.create({
   nav: { gap: 4 },
   navItem: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 46, paddingHorizontal: 12, borderRadius: radius.md },
   navLabel: { fontSize: 16, lineHeight: 21, flexShrink: 1 },
+  navLock: { marginLeft: 'auto' },
   divider: { marginVertical: spacing.md, marginHorizontal: 12 },
   recentTitle: { marginHorizontal: 12, marginTop: spacing.xs, marginBottom: spacing.sm },
   recent: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 12 },

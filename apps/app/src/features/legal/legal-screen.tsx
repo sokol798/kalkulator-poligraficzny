@@ -76,7 +76,7 @@ export function TermsScreen() {
       title="Regulamin"
       intro={
         ACCOUNTS_ENABLED
-          ? 'Krótko: narzędzia są bezpłatne i działają bez konta. Konto jest dobrowolne i służy tylko do tego, żeby mieć swoje dane na kilku urządzeniach. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią.'
+          ? 'Krótko: wszystko jest bezpłatne. Kalkulatory, przelicznik i specyfikacja działają bez konta. Baza drukarni i historia obliczeń są dla zalogowanych – konto jest bezpłatne i daje też te same dane na kilku urządzeniach. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią.'
           : 'Krótko: narzędzia są bezpłatne i działają bez konta. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią.'
       }
       sections={termsSections()}
@@ -94,7 +94,7 @@ export function PrivacyScreen() {
       title="Polityka prywatności"
       intro={
         ACCOUNTS_ENABLED
-          ? 'Krótko: bez konta wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Jeśli założysz konto, Twoje ustawienia, własne formaty i arkusze oraz historia są też przechowywane na naszym serwerze – po to, żeby były dostępne na innych urządzeniach. Poza tym dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm).'
+          ? 'Krótko: bez konta wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Konto jest dobrowolne i otwiera bazę drukarni oraz historię obliczeń. Jeśli je założysz, Twoje ustawienia, własne formaty i arkusze oraz historia są też przechowywane na naszym serwerze – po to, żeby były dostępne na innych urządzeniach. Poza tym dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm).'
           : 'Krótko: nie zbieramy danych o Tobie – wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm).'
       }
       sections={privacySections()}

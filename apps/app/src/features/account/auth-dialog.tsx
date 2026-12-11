@@ -1,6 +1,7 @@
 /**
  * Okno „Zaloguj się lub zarejestruj” nad bieżącą stroną. Otwierają je przyciski na ekranie głównym,
- * karta w menu bocznym i pozycja „Konto” w ustawieniach – bez przechodzenia na osobny ekran.
+ * karta w menu bocznym, pozycja „Konto” w ustawieniach oraz funkcje tylko dla zalogowanych (baza drukarni,
+ * historia) – bez przechodzenia na osobny ekran.
  */
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, type RefObject } from 'react';
@@ -18,15 +19,27 @@ import { useTheme } from '@/theme/use-theme';
 import { PROFILE_ROUTE } from './account-routes';
 import { AuthFlow } from './auth-flow';
 
-const useAuthDialog = create<{ open: boolean }>()(() => ({ open: false }));
+const useAuthDialog = create<{ open: boolean; stay: boolean }>()(() => ({ open: false, stay: false }));
 
 /** Web: element, z którego otwarto okno – po zamknięciu fokus wraca na niego. */
 let opener: { focus?: (options?: { preventScroll?: boolean }) => void; isConnected?: boolean } | null = null;
 
-export function openAuthDialog(): void {
+function show(stay: boolean): void {
   if (!ACCOUNTS_ENABLED) return;
   opener = Platform.OS === 'web' && typeof document !== 'undefined' ? document.activeElement : null;
-  useAuthDialog.setState({ open: true });
+  useAuthDialog.setState({ open: true, stay });
+}
+
+export function openAuthDialog(): void {
+  show(false);
+}
+
+/**
+ * To samo okno otwarte z funkcji tylko dla zalogowanych (baza drukarni, historia, zapis obliczenia):
+ * także po założeniu konta zostajemy na tej stronie – od razu widać to, po co ktoś się logował.
+ */
+export function openMembersDialog(): void {
+  show(true);
 }
 
 export function closeAuthDialog(): void {
@@ -63,9 +76,11 @@ function Body() {
   useDialogKeyboard(card);
 
   const done = (how: 'login' | 'register') => {
+    const { stay } = useAuthDialog.getState();
     closeAuthDialog();
-    // Po zalogowaniu zostajemy tam, gdzie byliśmy; nowe konto pokazuje profil (stan zapisu danych).
-    if (how === 'register') router.push(PROFILE_ROUTE);
+    // Po zalogowaniu zostajemy tam, gdzie byliśmy; nowe konto pokazuje profil (stan zapisu danych) –
+    // chyba że okno otwarto z funkcji dla zalogowanych.
+    if (how === 'register' && !stay) router.push(PROFILE_ROUTE);
   };
   // Na telefonie okno jest bliżej góry – pod spodem zostaje miejsce na klawiaturę.
   const phone = width < 600;

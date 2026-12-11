@@ -43,7 +43,7 @@ function openDocument(path: 'regulamin' | 'polityka-prywatnosci'): void {
 type Step = 'email' | 'login' | 'create';
 
 const HEAD: Record<Step, { title: string; lead: string | null }> = {
-  email: { title: 'Zaloguj się lub zarejestruj', lead: 'Historia, własne formaty i arkusze oraz ustawienia – takie same na każdym urządzeniu.' },
+  email: { title: 'Zaloguj się lub zarejestruj', lead: 'Konto otwiera bazę drukarni i historię obliczeń. Twoje formaty, arkusze i ustawienia są takie same na każdym urządzeniu.' },
   login: { title: 'Wpisz hasło', lead: null },
   create: { title: 'Utwórz konto', lead: 'Nie ma jeszcze konta z tym adresem. Ustaw hasło – dane z tego urządzenia zapiszą się na koncie.' },
 };
@@ -178,7 +178,7 @@ export function AuthFlow({
           {error ? <FormMessage>{error}</FormMessage> : null}
           <PillButton title={busy ? 'Sprawdzam…' : 'Kontynuuj'} onPress={checkEmail} disabled={busy} />
           <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
-            Konto jest bezpłatne i nieobowiązkowe – wszystkie narzędzia działają bez logowania.
+            Konto jest bezpłatne. Kalkulatory, przelicznik i specyfikacja działają bez logowania.
           </Text>
         </>
       ) : null}

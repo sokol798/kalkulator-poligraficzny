@@ -13,6 +13,7 @@ import { ProductThumb } from '@/components/product-thumb';
 import { SeriesFilter, SizeGrid, type GridItem, type GridSection } from '@/components/size-grid';
 import { TextField } from '@/components/text-field';
 import { Label, PillButton, Text } from '@/components/ui';
+import { useHistory } from '@/features/history/use-history';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import type { LibraryFormat } from '@/lib/library-data';
@@ -74,7 +75,7 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
   const theme = useTheme();
   const unit = useUnit();
   const formats = useAllFormats();
-  const history = useAppStore((s) => s.history);
+  const history = useHistory();
   const [q, setQ] = useState('');
   const [folder, setFolder] = useState<FolderKey | null>(null);
 

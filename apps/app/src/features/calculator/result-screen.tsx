@@ -10,7 +10,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BookmarkIcon, ChevronRight, DocumentIcon } from '@/components/icons';
 import { SheetPreview } from '@/components/sheet-preview';
 import { Card, Chip, IconButton, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
+import { openMembersDialog } from '@/features/account/auth-dialog';
+import { hasMemberAccess } from '@/features/account/members';
 import { summaryOf } from '@/features/calculator/use-auto-save';
+import { useCurrentEntry } from '@/features/history/use-history';
 import { suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { useWide } from '@/hooks/use-wide';
@@ -34,8 +37,9 @@ export function ResultScreen() {
   const wide = useWide();
   const inputs = useAppStore((s) => s.inputs);
   const settings = useAppStore((s) => s.settings);
-  const currentEntryId = useAppStore((s) => s.currentEntryId);
-  const starred = useAppStore((s) => (s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId)?.starred : false)) ?? false;
+  // Zapisane obliczenie (wpis historii) – widoczne tylko z dostępem do historii.
+  const entry = useCurrentEntry();
+  const starred = entry?.starred ?? false;
   const { saveCurrent, toggleStar, applySheet, newCalculation } = useAppStore();
   const calc = useCalculation();
   const allSheets = useAllSheets();
@@ -43,12 +47,14 @@ export function ResultScreen() {
   const [note, setNote] = useState('');
 
   const onSave = () => {
-    const id = saveCurrent(summaryOf(calc, settings), currentEntryId ? undefined : { star: true });
-    if (currentEntryId) toggleStar(id);
+    // Historia jest dla zalogowanych – zamiast zapisu otwieramy okno logowania.
+    if (!hasMemberAccess()) return openMembersDialog();
+    const id = saveCurrent(summaryOf(calc, settings), entry ? undefined : { star: true });
+    if (entry) toggleStar(id);
   };
   const openCard = () => router.push('/card');
   const copyResult = () => {
-    const saved = currentEntryId ? useAppStore.getState().history.find((h) => h.id === currentEntryId)?.name : '';
+    const saved = entry?.name ?? '';
     const title = saved || `Obliczenie ${fmtNum(inputs.width, 1)} × ${fmtNum(inputs.height, 1)} mm`;
     copyText(cardText(title, inputs, calc), 'Wynik obliczenia').then(
       (r) => setNote(r === 'copied' ? 'Skopiowano wynik do schowka.' : ''),

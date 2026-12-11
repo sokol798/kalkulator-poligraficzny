@@ -41,10 +41,10 @@ export function AboutScreen() {
       </Card>
 
       <Card style={{ gap: spacing.sm }}>
-        <Text variant="bodySemibold">Bez logowania, bez śledzenia</Text>
+        <Text variant="bodySemibold">{ACCOUNTS_ENABLED ? 'Kalkulatory bez logowania, bez śledzenia' : 'Bez logowania, bez śledzenia'}</Text>
         <Label style={styles.p}>
           {ACCOUNTS_ENABLED
-            ? 'Wszystko działa bez konta. Nie ma cookies ani analityki. Ustawienia, własne formaty i historia obliczeń są zapisane w Twojej przeglądarce – a jeśli założysz konto, także na nim, żeby były na innych urządzeniach.'
+            ? 'Kalkulatory, przelicznik i specyfikacja działają bez konta. Baza drukarni i historia obliczeń są dostępne po założeniu bezpłatnego konta – wtedy Twoje ustawienia, własne formaty i historia są zapisane także na koncie, żeby były na innych urządzeniach. Nie ma cookies ani analityki.'
             : 'Nie ma kont, cookies ani analityki. Ustawienia, własne formaty i historia obliczeń są zapisane wyłącznie w Twojej przeglądarce.'}
         </Label>
       </Card>

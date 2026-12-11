@@ -4,16 +4,28 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { StarIcon } from '@/components/icons';
 import { Chip, Empty, Label, ListItem, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
+import { useMemberAccess } from '@/features/account/members';
+import { MembersGate } from '@/features/account/members-gate';
 import { t } from '@/i18n/pl';
 import { CALC_ROUTE } from '@/lib/nav';
-import { dayBucket, fmtDec, fmtInt, fmtTime } from '@/lib/format';
+import { dayBucket, fmtDec, fmtInt, fmtTime, plural } from '@/lib/format';
 import { useAppStore, type HistoryEntry } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 type Filter = 'all' | 'starred';
 
+/** Gdy konta są włączone, historia jest tylko dla zalogowanych – pozostałym pokazujemy zachętę do zalogowania. */
 export function HistoryScreen() {
+  const access = useMemberAccess();
+  // Wpisy zapisane przed wprowadzeniem kont (albo pozostałe po wylogowaniu) zostają na urządzeniu.
+  const waiting = useAppStore((s) => s.history.length);
+  if (access === 'granted') return <HistoryList />;
+  const note = waiting ? `Na tym urządzeniu: ${waiting} ${plural(waiting, 'zapisane obliczenie', 'zapisane obliczenia', 'zapisanych obliczeń')} – zobaczysz je po zalogowaniu.` : undefined;
+  return <Screen footer header={<StackHeader title={t.history.title} />}>{access === 'locked' ? <MembersGate feature="history" note={note} /> : null}</Screen>;
+}
+
+function HistoryList() {
   const theme = useTheme();
   const history = useAppStore((s) => s.history);
   const { loadInputs, toggleStar } = useAppStore();
