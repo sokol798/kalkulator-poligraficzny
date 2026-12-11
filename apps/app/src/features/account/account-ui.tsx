@@ -40,15 +40,15 @@ export function Field({ label, optional, hint, children }: PropsWithChildren<{ l
   );
 }
 
-export function EmailField({ value, onChangeText, onSubmit, autoFocus }: { value: string; onChangeText: (v: string) => void; onSubmit?: () => void; autoFocus?: boolean }) {
+export function EmailField({ value, onChangeText, onSubmit, autoFocus, label = 'E-mail', optional }: { value: string; onChangeText: (v: string) => void; onSubmit?: () => void; autoFocus?: boolean; label?: string; optional?: boolean }) {
   return (
-    <Field label="E-mail">
+    <Field label={label} optional={optional}>
       <TextField
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
         autoFocus={autoFocus}
-        accessibilityLabel="E-mail"
+        accessibilityLabel={label}
         placeholder="np. jan@drukarnia.pl"
         keyboardType="email-address"
         inputMode="email"

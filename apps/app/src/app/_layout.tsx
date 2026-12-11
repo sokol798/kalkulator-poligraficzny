@@ -70,6 +70,8 @@ export default function RootLayout() {
         <Stack.Screen name="reset-hasla" />
         <Stack.Screen name="nowe-haslo" />
         <Stack.Screen name="profil" />
+        <Stack.Screen name="zgloszenie" />
+        <Stack.Screen name="admin" />
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/[item]" />
         <Stack.Screen name="help" />

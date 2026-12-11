@@ -167,8 +167,20 @@ Polecenia uruchamiaj na serwerze, w katalogu z plikami serwera: po instalatorze 
 | Kopia zapasowa od ręki | `sudo docker compose exec api node src/cli.ts backup` |
 | Lista kopii zapasowych | `sudo docker compose exec api node src/cli.ts backups` |
 | Wiadomość próbna (sprawdzenie skrzynki) | `sudo docker compose exec api node src/cli.ts test-mail adres@przyklad.pl` |
+| Uprawnienia administratora (panel `/admin` na stronie) | `sudo docker compose exec api node src/cli.ts admin adres@przyklad.pl` |
+| Odebranie uprawnień administratora | `sudo docker compose exec api node src/cli.ts admin-off adres@przyklad.pl` |
 | Dziennik serwera | `sudo docker compose logs --tail 100 api` |
 | Zatrzymanie / start | `sudo docker compose stop` / `sudo docker compose start` |
+
+### Panel administratora
+
+Na stronie jest panel `https://drukstudio.site/admin`: przegląd (liczby kont, aktywność, stan serwera, ostatnia kopia), lista kont (wyszukiwanie, link do nowego hasła, wylogowanie, usunięcie), mapa krajów, z których łączą się użytkownicy, i zgłoszenia z formularza „Kontakt i zgłoszenia” (`/zgloszenie`).
+
+1. Załóż konto na stronie (albo zaloguj się na swoje).
+2. Na serwerze nadaj mu uprawnienia: `sudo docker compose exec api node src/cli.ts admin twoj@adres.pl`.
+3. Odśwież stronę – w Profilu i w menu bocznym pojawi się „Panel administratora”.
+
+Panel działa z serwerem kont z tego katalogu (serwer na hosting, `apps/hosting`, go nie ma).
 
 ### Ktoś zapomniał hasła
 
@@ -284,6 +296,8 @@ Nagłówek `X-Forwarded-For` jest potrzebny, żeby ograniczanie liczby prób log
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | skrzynka do wysyłki linków; puste `SMTP_HOST` = bez e-maili | puste |
 | `REGISTRATION` | `open` – każdy może założyć konto, `closed` – tylko logowanie | `open` |
 | `EMAIL_VERIFICATION` | potwierdzanie adresu e-mail 4-cyfrowym kodem przy zakładaniu konta; działa tylko z ustawioną skrzynką (`SMTP_HOST`); `off` – wyłączone | `on` |
+| `GEOIP` | kraj użytkownika z adresu IP (do mapy w panelu); `off` – wyłączone. Serwer pobiera raz w miesiącu bezpłatną bazę „IP to Country Lite” z DB-IP.com (licencja CC BY 4.0) do `dane/geo` | `on` |
+| `GEOIP_FILE` | własny plik bazy krajów (CSV `początek,koniec,kraj`, może być `.gz`) zamiast pobierania | puste |
 | `MAX_DOC_KB` | największy rozmiar danych jednego konta | `1024` |
 
 Gdy strona DrukStudio przeniesie się pod własną domenę, dopisz jej adres do `ALLOWED_ORIGINS` i zmień `APP_URL`.
@@ -293,18 +307,20 @@ Gdy strona DrukStudio przeniesie się pod własną domenę, dopisz jej adres do 
 - konto: adres e-mail, nazwa (opcjonalna), skrót hasła, daty utworzenia i zmiany,
 - sesje: skrót klucza logowania, daty utworzenia i ostatniego użycia (sesja wygasa po 60 dniach bez używania; najwyżej 20 na konto),
 - dane do synchronizacji: jeden dokument JSON na konto (ustawienia, własne formaty i arkusze, historia),
-- jednorazowe kody do ustawienia hasła (tylko skrót, 60 minut).
+- jednorazowe kody do ustawienia hasła (tylko skrót, 60 minut),
+- kraj, z którego konto ostatnio się łączyło (sam dwuliterowy kod, np. `PL` – bez adresu IP),
+- zgłoszenia z formularza: rodzaj, treść, adres do odpowiedzi (opcjonalny), strona, data, powiązanie z kontem; załatwione znikają po 90 dniach.
 
-Rejestracja czekająca na kod z e-maila (adres, nazwa, skrót hasła, 4-cyfrowy kod – najwyżej 15 minut i 5 prób wpisania) jest tylko w pamięci serwera: nie trafia do bazy ani do kopii, a po ponownym uruchomieniu serwera wystarczy poprosić o nowy kod.
+Kod z e-maila przy zakładaniu konta (adres i 4-cyfrowy kod – najwyżej 15 minut i 5 prób wpisania), a po jego wpisaniu „bilet” na dokończenie rejestracji (30 minut) są tylko w pamięci serwera: nie trafiają do bazy ani do kopii, a po ponownym uruchomieniu serwera wystarczy poprosić o nowy kod.
 
 Konta, sesje i kody są w katalogu `uzytkownicy`, dane do synchronizacji – w katalogu `baza`, a kopie obu – w katalogu `kopia`, najwyżej 30 dni ([Gdzie leżą dane](#gdzie-leżą-dane)).
 
-Adresy IP – a przy logowaniu, wysyłce kodu i prośbie o nowe hasło także wpisany adres e-mail – służą do ograniczania liczby prób: liczniki istnieją tylko w pamięci, wygasają najpóźniej po godzinie, serwer usuwa je wtedy w ciągu minuty i nie trafiają do bazy. Dziennik serwera nie zawiera adresów e-mail ani IP i ma stały, mały rozmiar (3 pliki po 10 MB).
+Kraj ustala lokalna baza w `dane/geo` – adres IP nie jest nigdzie wysyłany ani zapisywany. Adresy IP – a przy logowaniu, wysyłce kodu i prośbie o nowe hasło także wpisany adres e-mail – służą do ograniczania liczby prób: liczniki istnieją tylko w pamięci, wygasają najpóźniej po godzinie, serwer usuwa je wtedy w ciągu minuty i nie trafiają do bazy. Dziennik serwera nie zawiera adresów e-mail ani IP i ma stały, mały rozmiar (3 pliki po 10 MB).
 
 ## Zabezpieczenia w skrócie
 
 - Hasła: scrypt z solą; hasło ma co najmniej 8 znaków, najczęstsze hasła są odrzucane.
-- Logowanie: najwyżej 10 prób na konto z jednego adresu IP na 15 minut i 50 prób na konto na godzinę łącznie; rejestracja – 10 prób na godzinę z jednego adresu IP, 3 kody na godzinę na jeden adres e-mail, 5 prób wpisania jednego kodu; pytanie „czy konto z tym e-mailem istnieje” (pierwszy krok okna logowania) – 30 na 15 minut z jednego adresu.
+- Logowanie: najwyżej 10 prób na konto z jednego adresu IP na 15 minut i 50 prób na konto na godzinę łącznie; rejestracja – 10 kodów na godzinę z jednego adresu IP, 3 kody na godzinę na jeden adres e-mail, 5 prób wpisania jednego kodu; zgłoszenia – 5 na godzinę i 20 na dobę z jednego adresu; pytanie „czy konto z tym e-mailem istnieje” (pierwszy krok okna logowania) – 30 na 15 minut z jednego adresu.
 - Zmiana hasła wylogowuje pozostałe urządzenia; ustawienie hasła z linku – wszystkie. Linki działają 60 minut i tylko raz.
 - Z kont mogą korzystać tylko strony z `ALLOWED_ORIGINS`; serwer nie używa cookies.
 - Kontener działa bez uprawnień administratora, a serwer kont nie jest wystawiony do internetu bezpośrednio – tylko przez HTTPS.
@@ -337,10 +353,11 @@ Wszystkie żądania i odpowiedzi to JSON. Po zalogowaniu klient wysyła nagłów
 
 | Metoda i ścieżka | Opis |
 | --- | --- |
-| `GET /v1/health` | stan serwera, czy rejestracja, wysyłka e-maili i potwierdzanie adresu kodem są włączone |
-| `POST /v1/auth/lookup` | `{ email }` → `{ exists }` – pierwszy krok okna logowania: czy pokazać hasło, czy formularz nowego konta |
-| `POST /v1/auth/register` | `{ email, password, name?, codes: true }` → bez wysyłki e-maili: `201 { token, user }`; z wysyłką: `202 { verification }` – na adres idzie 4-cyfrowy kod, konta jeszcze nie ma (`codes: true` = strona umie zapytać o kod; bez tego pola `400 update_required`) |
-| `POST /v1/auth/register/confirm` | `{ email, code }` → `201 { token, user }`; `400 wrong_code` (z `attemptsLeft`) albo `400 code_expired` |
+| `GET /v1/health` | stan serwera, czy rejestracja, wysyłka e-maili, potwierdzanie adresu kodem i zgłoszenia (`reports`) są włączone |
+| `POST /v1/auth/lookup` | `{ email }` → `{ exists }` – pierwszy krok okna logowania: czy pokazać hasło, czy zakładanie konta |
+| `POST /v1/auth/register/start` | `{ email }` → z wysyłką e-maili: `202 { verification }` – na adres idzie 4-cyfrowy kod; bez wysyłki: `200 { verification: null }`; `409 email_taken` |
+| `POST /v1/auth/register/verify` | `{ email, code }` → `{ ticket, expiresInMinutes: 30 }`; `400 wrong_code` (z `attemptsLeft`) albo `400 code_expired` |
+| `POST /v1/auth/register` | `{ email, password, name?, ticket? }` → `201 { token, user }`; gdy serwer potwierdza adresy, bez ważnego biletu `400 verification_required` |
 | `POST /v1/auth/login` | `{ email, password }` → `{ token, user }` |
 | `POST /v1/auth/logout`, `POST /v1/auth/logout-all` | koniec sesji (tej / wszystkich) |
 | `POST /v1/auth/forgot` | `{ email }` – wysyła link (gdy ustawiono SMTP) |
@@ -350,5 +367,10 @@ Wszystkie żądania i odpowiedzi to JSON. Po zalogowaniu klient wysyła nagłów
 | `POST /v1/me/delete` | `{ password }` – usuwa konto z danymi |
 | `GET /v1/sync?since=<rev>` | dokument konta `{ rev, data }` albo `{ rev, unchanged: true }` |
 | `PUT /v1/sync` | `{ baseRev, data }` → `{ rev }`; `409 conflict` z aktualnym dokumentem, gdy ktoś zapisał wcześniej |
+| `POST /v1/reports` | `{ kind: blad\|drukarnia\|pomysl\|inne, message, contact?, page? }` → `201` – zgłoszenie z formularza (z kontem albo bez) |
+| `GET /v1/admin/summary` | panel: liczby, kraje, stan serwera (tylko konto z uprawnieniami – `cli.ts admin`) |
+| `GET /v1/admin/users` | panel: lista kont (bez haseł i treści danych) |
+| `POST /v1/admin/users/reset-link`, `…/logout`, `…/delete` | `{ id }` – link do hasła, wylogowanie wszędzie; usunięcie wymaga `confirm` = adres e-mail konta |
+| `GET /v1/admin/reports?status=open\|closed`, `POST /v1/admin/reports/status`, `…/delete` | panel: zgłoszenia |
 
 Serwer nie zagląda do dokumentu – łączeniem zmian z kilku urządzeń zajmuje się aplikacja (`apps/app/src/features/account/sync-doc.ts`). Dzięki temu zmiany w aplikacji rzadko wymagają aktualizacji serwera.

@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CloudIcon, HistoryIcon, LockIcon, LogoutIcon, RefreshIcon, TrashIcon, UserIcon } from '@/components/icons';
+import { CloudIcon, HistoryIcon, LockIcon, LogoutIcon, RefreshIcon, ShieldIcon, TrashIcon, UserIcon } from '@/components/icons';
 import { TextField } from '@/components/text-field';
 import { Card, Empty, Label, PillButton, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED } from '@/config/site';
@@ -130,6 +130,15 @@ function AccountPanel({ user }: { user: AccountUser }) {
       </Group>
       {panel === 'name' ? <NameForm initial={user.name} onDone={() => done('Zapisano.')} /> : null}
       {panel === 'password' ? <PasswordForm onDone={() => done('Hasło zmienione. Inne urządzenia zostały wylogowane.')} /> : null}
+
+      {user.admin ? (
+        <>
+          <SectionLabel>Administracja</SectionLabel>
+          <Group>
+            <Item icon={(c) => <ShieldIcon color={c} size={ICON} />} title="Panel administratora" hint="użytkownicy, mapa, zgłoszenia" onPress={() => router.push('/admin')} last />
+          </Group>
+        </>
+      ) : null}
 
       <SectionLabel>Sesja</SectionLabel>
       <Group>

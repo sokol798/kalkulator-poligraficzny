@@ -2,7 +2,7 @@
  * Baza drukarni: lista firm z kontaktem (telefon, e-mail, strona), wyszukiwarka i filtry. Dane są wbudowane – bez połączeń z serwerem.
  * Gdy konta są włączone, bazę widzą tylko zalogowani; pozostałym pokazujemy zachętę do zalogowania.
  */
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,7 +11,6 @@ import { SeriesFilter } from '@/components/size-grid';
 import { TextField } from '@/components/text-field';
 import { Card, Label, PillButton, Screen, SectionLabel, Text } from '@/components/ui';
 import { useWide } from '@/hooks/use-wide';
-import { SITE } from '@/config/site';
 import { useMemberAccess } from '@/features/account/members';
 import { MembersGate } from '@/features/account/members-gate';
 import { ToolHeader } from '@/features/tools/tool-header';
@@ -80,7 +79,7 @@ function PrintersList() {
   const filtered = !!q.trim() || type !== ALL || region !== ALL;
   const theme = useTheme();
 
-  const report = () => void Linking.openURL(`mailto:${SITE.contactEmail}?subject=${encodeURIComponent('Baza drukarni – zgłoszenie')}`).catch(() => undefined);
+  const report = () => router.push({ pathname: '/zgloszenie', params: { rodzaj: 'drukarnia', strona: '/drukarnie' } });
 
   const clearMenu = [
     {

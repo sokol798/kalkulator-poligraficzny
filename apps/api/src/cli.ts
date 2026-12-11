@@ -8,6 +8,8 @@
  *   docker compose exec api node src/cli.ts backup                kopia zapasowa od ręki (katalog „kopia”); usuwa kopie starsze niż 30 dni
  *   docker compose exec api node src/cli.ts backups               lista kopii zapasowych
  *   docker compose exec api node src/cli.ts test-mail <e-mail>    wiadomość próbna – sprawdza ustawienia skrzynki (SMTP)
+ *   docker compose exec api node src/cli.ts admin <e-mail>        uprawnienia administratora (panel /admin na stronie)
+ *   docker compose exec api node src/cli.ts admin-off <e-mail>    odebranie uprawnień administratora
  */
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -42,7 +44,7 @@ switch (command) {
     const users = store.listUsers();
     if (!users.length) console.log('Brak kont.');
     for (const u of users) {
-      console.log(`${plain(u.email)}\t${plain(u.name) || '—'}\tutworzone ${date(u.created_at)}\tostatnio ${date(u.last_used_at)}\tdane ${u.doc_bytes ? `${Math.ceil(u.doc_bytes / 1024)} kB` : '—'}`);
+      console.log(`${plain(u.email)}\t${plain(u.name) || '—'}\t${u.country || '—'}${u.is_admin ? '\tADMIN' : ''}\tutworzone ${date(u.created_at)}\tostatnio ${date(u.last_used_at)}\tdane ${u.doc_bytes ? `${Math.ceil(u.doc_bytes / 1024)} kB` : '—'}`);
     }
     break;
   }
@@ -93,6 +95,17 @@ switch (command) {
     for (const c of copies) console.log(c.name);
     break;
   }
+  case 'admin':
+  case 'admin-off': {
+    const user = findUser(arg);
+    store.setAdmin(user.email, command === 'admin');
+    console.log(
+      command === 'admin'
+        ? `${plain(user.email)} jest administratorem. Zaloguj się na stronie i otwórz Profil → „Panel administratora” (adres: ${config.appUrl}admin).`
+        : `${plain(user.email)} nie jest już administratorem.`,
+    );
+    break;
+  }
   case 'test-mail': {
     const to = (arg ?? '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
@@ -121,7 +134,7 @@ switch (command) {
     break;
   }
   default:
-    console.log('Polecenia: users | stats | reset-link <e-mail> | export-user <e-mail> | delete-user <e-mail> | backup | backups | test-mail <e-mail>');
+    console.log('Polecenia: users | stats | reset-link <e-mail> | export-user <e-mail> | delete-user <e-mail> | backup | backups | test-mail <e-mail> | admin <e-mail> | admin-off <e-mail>');
     process.exitCode = command ? 2 : 0;
 }
 store.close();

@@ -1,6 +1,7 @@
 /**
  * Logowanie i rejestracja w jednym formularzu: najpierw sam e-mail, a potem – zależnie od tego, czy konto
- * z tym adresem istnieje – hasło albo krótki formularz nowego konta. Ten sam formularz jest w oknie nad
+ * z tym adresem istnieje – hasło albo zakładanie konta: 4-cyfrowy kod z e-maila (gdy serwer potwierdza
+ * adresy), a po nim hasło i zgody. Ten sam formularz jest w oknie nad
  * stroną (AuthDialog) i na stronach /logowanie oraz /rejestracja.
  */
 import { router } from 'expo-router';
@@ -11,11 +12,12 @@ import { TextField } from '@/components/text-field';
 import { PillButton, Text } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 
-import { accountExists, confirmRegistration, getServerInfo, login, register, type ServerInfo } from './account-actions';
+import { accountExists, getServerInfo, login, register, startVerification, verifyCode, type ServerInfo } from './account-actions';
 import { FORGOT_ROUTE } from './account-routes';
 import { Checkbox, EmailField, Field, FormMessage, isEmail, LockedEmail, MIN_PASSWORD, PasswordField, TextLink } from './account-ui';
 import { ApiError } from './api';
 import { useAuthStore } from './auth-store';
+import { CodeBoxes } from './code-boxes';
 
 export const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Coś poszło nie tak. Spróbuj ponownie.');
 
@@ -42,14 +44,17 @@ function openDocument(path: 'regulamin' | 'polityka-prywatnosci'): void {
 
 type Step = 'email' | 'login' | 'create' | 'code';
 
-/** Kod potwierdzający adres e-mail ma 4 cyfry (tak samo w serwerze kont: apps/api/src/app.ts). */
+/** Kod potwierdzający adres e-mail: 4 cyfry, ważny 15 minut (tak samo w serwerze kont: apps/api/src/app.ts). */
 const CODE_DIGITS = 4;
+const CODE_MINUTES = 15;
+/** Po wysłaniu kodu kolejny można zamówić po tylu sekundach. */
+const RESEND_SECONDS = 30;
 
 const HEAD: Record<Step, { title: string; lead: string | null }> = {
   email: { title: 'Zaloguj się lub zarejestruj', lead: 'Miej wszystko w jednym miejscu: specyfikację do druku, bazę drukarni, historię obliczeń i swoje ustawienia – na każdym urządzeniu.' },
   login: { title: 'Wpisz hasło', lead: null },
   create: { title: 'Utwórz konto', lead: 'Nie ma jeszcze konta z tym adresem. Ustaw hasło – dane z tego urządzenia zapiszą się na koncie.' },
-  code: { title: 'Wpisz kod z e-maila', lead: null },
+  code: { title: 'Sprawdź skrzynkę', lead: null },
 };
 
 export function AuthFlow({
@@ -79,11 +84,23 @@ export function AuthFlow({
   const [unsure, setUnsure] = useState(false);
   /** Powrót do pierwszego kroku („Zmień”) ustawia kursor w polu e-mail. */
   const [returned, setReturned] = useState(false);
-  /** Dane nowego konta czekające na kod z e-maila – potrzebne do ponownego wysłania kodu. */
-  const pending = useRef<{ email: string; password: string; name: string } | null>(null);
+  /** Bilet z serwera po poprawnym kodzie – z nim powstaje konto (ważny 30 minut). */
+  const ticket = useRef<string | null>(null);
+  /** Adres potwierdzony kodem – formularz nowego konta mówi o tym zamiast zwykłego wstępu. */
+  const [verified, setVerified] = useState(false);
   const [code, setCode] = useState('');
   /** Potwierdzenie pod polem kodu, np. „Wysłaliśmy nowy kod”. */
   const [codeNote, setCodeNote] = useState<string | null>(null);
+  /** Sekundy do chwili, gdy można zamówić kolejny kod. */
+  const [cooldown, setCooldown] = useState(0);
+  /** Rejestracja wyłączona na serwerze (odpowiedź na próbę założenia konta). */
+  const [closedNow, setClosedNow] = useState(false);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const go = (next: Step) => {
     setStep(next);
@@ -92,7 +109,8 @@ export function AuthFlow({
     setBusy(false);
   };
   const changeEmail = () => {
-    pending.current = null;
+    ticket.current = null;
+    setVerified(false);
     setCode('');
     setCodeNote(null);
     setHint(null);
@@ -111,7 +129,8 @@ export function AuthFlow({
       const exists = await accountExists(address);
       setEmail(address);
       setUnsure(false);
-      go(exists ? 'login' : 'create');
+      if (exists) go('login');
+      else await beginCreate(address);
     } catch (err) {
       // Starsza wersja serwera kont nie zna tego pytania – wtedy pytamy o hasło i zostawiamy drogę do nowego konta.
       if (err instanceof ApiError && err.code === 'not_found') {
@@ -139,7 +158,40 @@ export function AuthFlow({
     }
   };
 
-  const closed = info?.registration === false;
+  const closed = info?.registration === false || closedNow;
+
+  const alreadyExists = () => {
+    ticket.current = null;
+    setVerified(false);
+    setHint('Konto z tym adresem już istnieje. Wpisz hasło, aby się zalogować.');
+    setUnsure(false);
+    go('login');
+  };
+
+  /** Krok po e-mailu przy nowym koncie: kod na e-mail (gdy serwer potwierdza adresy) albo od razu hasło. */
+  const beginCreate = async (address: string) => {
+    if (closed) return go('create');
+    setBusy(true);
+    setError(null);
+    try {
+      const sent = await startVerification(address);
+      ticket.current = null;
+      setVerified(false);
+      setCode('');
+      setCodeNote(null);
+      if (sent) setCooldown(RESEND_SECONDS);
+      go(sent ? 'code' : 'create');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'email_taken') return alreadyExists();
+      if (err instanceof ApiError && err.code === 'registration_closed') {
+        setClosedNow(true);
+        return go('create');
+      }
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+
   const create = async () => {
     if (busy || closed) return;
     if ([...password].length < MIN_PASSWORD) return setError(`Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`);
@@ -147,34 +199,21 @@ export function AuthFlow({
     setBusy(true);
     setError(null);
     try {
-      const input = { email, password, name: name.trim() };
-      if ((await register(input)) === 'code') {
-        // Serwer wysłał kod na podany adres – konto powstanie po jego wpisaniu.
-        pending.current = input;
-        setCode('');
-        setCodeNote(null);
-        go('code');
-        return;
-      }
+      await register({ email, password, name: name.trim(), ...(ticket.current ? { ticket: ticket.current } : {}) });
+      ticket.current = null;
       onDone('register');
     } catch (err) {
       // Ktoś (albo inna karta) założył konto z tym adresem w międzyczasie.
-      if (err instanceof ApiError && err.code === 'email_taken') {
-        setHint('Konto z tym adresem już istnieje. Wpisz hasło, aby się zalogować.');
-        setUnsure(false);
-        go('login');
+      if (err instanceof ApiError && err.code === 'email_taken') return alreadyExists();
+      // Potwierdzenie wygasło (30 minut) albo serwer zaczął potwierdzać adresy – wysyłamy nowy kod.
+      if (err instanceof ApiError && err.code === 'verification_required') {
+        await beginCreate(email);
+        setCodeNote('Potwierdzenie adresu wygasło. Wysłaliśmy nowy kod – po jego wpisaniu dokończysz zakładanie konta.');
         return;
       }
       setError(errorText(err));
       setBusy(false);
     }
-  };
-
-  const alreadyExists = () => {
-    pending.current = null;
-    setHint('Konto z tym adresem już istnieje. Wpisz hasło, aby się zalogować.');
-    setUnsure(false);
-    go('login');
   };
 
   const confirmCode = async (value = code) => {
@@ -184,11 +223,10 @@ export function AuthFlow({
     setError(null);
     setCodeNote(null);
     try {
-      await confirmRegistration(email, value);
-      pending.current = null;
-      onDone('register');
+      ticket.current = await verifyCode(email, value);
+      setVerified(true);
+      go('create');
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'email_taken') return alreadyExists();
       setCode('');
       setError(errorText(err));
       setBusy(false);
@@ -196,18 +234,18 @@ export function AuthFlow({
   };
 
   const resendCode = async () => {
-    const input = pending.current;
-    if (busy || !input) return;
+    if (busy || cooldown > 0) return;
     setBusy(true);
     setError(null);
     setCodeNote(null);
     try {
-      if ((await register(input)) === 'code') {
+      if (await startVerification(email)) {
         setCode('');
+        setCooldown(RESEND_SECONDS);
         setCodeNote('Wysłaliśmy nowy kod. Poprzedni już nie działa.');
         setBusy(false);
       } else {
-        onDone('register');
+        go('create');
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'email_taken') return alreadyExists();
@@ -216,8 +254,7 @@ export function AuthFlow({
     }
   };
 
-  const typeCode = (text: string) => {
-    const digits = text.replace(/\D/g, '').slice(0, CODE_DIGITS);
+  const typeCode = (digits: string) => {
     setCode(digits);
     if (error) setError(null);
     // Komplet cyfr (także wklejony albo podpowiedziany przez telefon) wysyłamy od razu.
@@ -229,7 +266,7 @@ export function AuthFlow({
       {label}
     </Text>
   );
-  const head = HEAD[step];
+  const head = step === 'create' && verified ? { title: 'Utwórz konto', lead: null } : HEAD[step];
 
   return (
     // Klucz = krok: pola każdego kroku powstają od nowa (kursor trafia do pierwszego pola, „Pokaż hasło” się zeruje).
@@ -265,12 +302,13 @@ export function AuthFlow({
           {error ? <FormMessage>{error}</FormMessage> : null}
           <PillButton title={busy ? 'Loguję…' : 'Zaloguj się'} onPress={signIn} disabled={busy} />
           <TextLink center label="Nie pamiętasz hasła?" onPress={() => router.push(FORGOT_ROUTE)} />
-          {unsure && !closed ? <TextLink center label="Nie masz konta? Utwórz je" onPress={() => go('create')} /> : null}
+          {unsure && !closed ? <TextLink center label="Nie masz konta? Utwórz je" onPress={() => void beginCreate(email)} /> : null}
         </>
       ) : null}
 
       {step === 'create' ? (
         <>
+          {verified ? <FormMessage kind="ok">Adres potwierdzony. Ustaw jeszcze hasło – dane z tego urządzenia zapiszą się na koncie.</FormMessage> : null}
           <LockedEmail value={email} onChange={changeEmail} />
           {closed ? (
             <FormMessage kind="info">Zakładanie nowych kont jest teraz wyłączone. Jeśli masz konto pod innym adresem, zmień e-mail powyżej.</FormMessage>
@@ -296,30 +334,33 @@ export function AuthFlow({
 
       {step === 'code' ? (
         <>
-          <LockedEmail value={email} onChange={changeEmail} />
-          <Text variant="label" color="muted">
-            Wysłaliśmy na ten adres wiadomość z {CODE_DIGITS}-cyfrowym kodem. Wpisz go, aby potwierdzić adres i utworzyć konto. Kod działa 15 minut – jeśli wiadomości nie ma, zajrzyj do spamu.
-          </Text>
-          <Field label="Kod z e-maila">
-            <TextField
-              value={code}
-              onChangeText={typeCode}
-              onSubmitEditing={() => void confirmCode()}
-              accessibilityLabel={`Kod z e-maila, ${CODE_DIGITS} cyfry`}
-              autoFocus
-              keyboardType="number-pad"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              autoCorrect={false}
-              maxLength={CODE_DIGITS + 1}
-              placeholder="0000"
-              style={{ fontSize: 24, letterSpacing: 8, textAlign: 'center' }}
-            />
-          </Field>
+          <View style={{ gap: spacing.xs }}>
+            <Text variant="body">
+              Wysłaliśmy {CODE_DIGITS}-cyfrowy kod na adres{' '}
+              <Text variant="bodySemibold" style={{ wordBreak: 'break-all' } as object}>
+                {email}
+              </Text>
+              .
+            </Text>
+            <Text variant="label" color="muted">
+              Wpisz go poniżej, aby potwierdzić, że to Twój adres. Kod działa {CODE_MINUTES} minut. Nie widzisz wiadomości? Zajrzyj do spamu lub ofert.
+            </Text>
+          </View>
+          <View style={{ paddingVertical: spacing.sm }}>
+            <CodeBoxes digits={CODE_DIGITS} value={code} onChange={typeCode} onSubmit={() => void confirmCode()} invalid={!!error} disabled={busy} autoFocus />
+          </View>
           {error ? <FormMessage>{error}</FormMessage> : codeNote ? <FormMessage kind="ok">{codeNote}</FormMessage> : null}
-          <PillButton title={busy ? 'Sprawdzam…' : 'Potwierdź i utwórz konto'} onPress={() => void confirmCode()} disabled={busy} />
-          <TextLink center label="Wyślij kod jeszcze raz" onPress={() => void resendCode()} />
+          <PillButton title={busy ? 'Sprawdzam…' : 'Dalej'} onPress={() => void confirmCode()} disabled={busy || code.length !== CODE_DIGITS} />
+          <View style={{ alignItems: 'center', gap: spacing.md }}>
+            {cooldown > 0 ? (
+              <Text variant="label" color="muted" aria-live="polite">
+                Nowy kod możesz wysłać za {cooldown} s
+              </Text>
+            ) : (
+              <TextLink center label="Wyślij kod jeszcze raz" onPress={() => void resendCode()} />
+            )}
+            <TextLink center label="Zmień adres e-mail" onPress={changeEmail} />
+          </View>
         </>
       ) : null}
     </View>

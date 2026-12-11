@@ -8,6 +8,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 import { testAccounts } from './smoke-accounts.mjs';
+import { testAdmin } from './smoke-admin.mjs';
 import { testEmailCode } from './smoke-email-code.mjs';
 
 const require = createRequire(import.meta.url);
@@ -391,6 +392,7 @@ if (apiUrl) {
   check(cspMeta.includes(`connect-src 'self' ${new URL(apiUrl).origin};`), 'zabezpieczenie strony (CSP) dopuszcza połączenia tylko z serwerem kont');
   await testAccounts({ browser, url, origin, apiUrl, check, errors, testPrinters, testSpec, dist });
   await testEmailCode({ browser, url, origin, apiUrl, check, errors });
+  await testAdmin({ browser, url, origin, apiUrl, check, errors });
 } else {
   check(cspMeta.includes("connect-src 'self';"), 'zabezpieczenie strony (CSP) nie dopuszcza żadnych zewnętrznych połączeń');
   await page.goto(url, { waitUntil: 'networkidle' });

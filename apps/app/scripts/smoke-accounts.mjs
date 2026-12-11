@@ -73,7 +73,7 @@ export async function startNodeApi(origin, appUrl, extraEnv = {}) {
     });
   });
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'drukstudio-api-'));
-  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, ALLOWED_ORIGINS: origin, APP_URL: appUrl, SMTP_HOST: '', ...extraEnv };
+  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, ALLOWED_ORIGINS: origin, APP_URL: appUrl, SMTP_HOST: '', GEOIP: 'off', ...extraEnv };
   const [cmd, args] = node(path.join(apiDir, 'src/server.ts'));
   const proc = spawn(cmd, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';

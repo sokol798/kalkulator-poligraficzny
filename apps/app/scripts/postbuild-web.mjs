@@ -105,6 +105,8 @@ const PAGE_TITLES = {
   'reset-hasla': 'Nowe hasło – DrukStudio',
   'nowe-haslo': 'Ustaw nowe hasło – DrukStudio',
   profil: 'Profil – DrukStudio',
+  zgloszenie: 'Kontakt i zgłoszenia – DrukStudio',
+  admin: 'Panel administratora – DrukStudio',
 };
 /** Poradniki (te same dane co na stronach): tytuł, opis i pytania FAQ dla wyszukiwarek. */
 const GUIDES = JSON.parse(fs.readFileSync(path.join(appDir, 'src/features/guides/guides.json'), 'utf8'));
@@ -131,9 +133,10 @@ const PAGE_DESCRIPTIONS = {
     : 'Polityka prywatności DrukStudio – dane obliczeń i ustawienia zostają w przeglądarce na Twoim urządzeniu.',
   'polityka-cookies': 'Polityka cookies DrukStudio – serwis nie używa plików cookies; w przeglądarce zapisuje tylko ustawienia, historię i kopię plików do pracy bez internetu.',
   licencje: 'Licencje DrukStudio i bibliotek open source użytych w aplikacji.',
+  zgloszenie: 'Kontakt z DrukStudio: zgłoś błąd, drukarnię do bazy albo poprawkę, podziel się pomysłem.',
 };
 /** Strony pomocnicze (edycja, wybór) nie powinny trafiać do wyszukiwarki jako osobne wyniki. */
-const NOINDEX = /^(wynik|card|edit-|pick-|new-|settings|history|library|information|logowanie|rejestracja|reset-hasla|nowe-haslo|profil|\+not-found|_sitemap)/;
+const NOINDEX = /^(wynik|card|edit-|pick-|new-|settings|history|library|information|logowanie|rejestracja|reset-hasla|nowe-haslo|profil|admin|\+not-found|_sitemap)/;
 
 /** Dane strukturalne FAQPage dla poradników (pytania i odpowiedzi widoczne na stronie). */
 function faqJsonLd(route) {

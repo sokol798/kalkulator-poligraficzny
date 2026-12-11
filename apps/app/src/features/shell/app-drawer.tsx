@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type PressableInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChevronRight, ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, LockIcon, UserIcon } from '@/components/icons';
+import { ChevronRight, ComposeIcon, GearIcon, HistoryIcon, HomeIcon, LibraryIcon, LockIcon, ShieldIcon, UserIcon } from '@/components/icons';
 import { LogoMark } from '@/components/logo-mark';
 import { Hairline, IconButton, PillButton, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
@@ -120,6 +120,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
     [
       { key: 'library', label: t.library.title, icon: (c) => <LibraryIcon color={c} size={21} />, path: '/library', match: '/library' },
       { key: 'history', label: t.history.title, icon: (c) => <HistoryIcon color={c} size={21} />, path: '/history', match: '/history', locked },
+      ...(account?.admin ? [{ key: 'admin', label: 'Panel administratora', icon: (c: string) => <ShieldIcon color={c} size={21} />, path: '/admin' as const, match: '/admin' }] : []),
     ],
   ];
   const recent = history.slice(0, RECENT);

@@ -1,6 +1,6 @@
 /**
  * Baza danych: SQLite wbudowany w Node.js (node:sqlite), bez osobnego serwera bazy. Dane leżą w DATA_DIR w trzech katalogach:
- *   uzytkownicy/konta.db – konta, sesje (w bazie tylko skrót tokenu), jednorazowe kody do ustawienia hasła,
+ *   uzytkownicy/konta.db – konta, sesje (w bazie tylko skrót tokenu), jednorazowe kody do ustawienia hasła, zgłoszenia,
  *   baza/dane.db         – to, co konta zapisują: dane do synchronizacji (historia, formaty, ustawienia),
  *   kopia/               – kopie zapasowe obu plików (osobny katalog na każdą kopię).
  */
@@ -45,7 +45,28 @@ export interface UserRow {
   password_hash: string;
   created_at: number;
   updated_at: number;
+  /** 1 = administrator (panel administratora). Ustawia polecenie `cli.ts admin`. */
+  is_admin?: number;
+  /** Kod kraju (np. PL) ustalony z adresu IP przy ostatnim logowaniu lub użyciu konta; '' = nieznany. */
+  country?: string;
 }
+
+export interface ReportRow {
+  id: number;
+  created_at: number;
+  kind: string;
+  message: string;
+  /** Adres do odpowiedzi podany w formularzu ('' = bez odpowiedzi). */
+  contact: string;
+  user_id: string | null;
+  /** Strona, z której wysłano zgłoszenie (np. /drukarnie). */
+  page: string;
+  status: 'open' | 'closed';
+  closed_at: number | null;
+}
+
+/** Zamknięte zgłoszenia znikają po tylu dniach (tyle obiecuje polityka prywatności). */
+export const REPORT_CLOSED_DAYS = 90;
 
 export interface SessionRow {
   token_hash: string;
@@ -85,7 +106,25 @@ CREATE TABLE IF NOT EXISTS reset_tokens (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS reset_tokens_user ON reset_tokens(user_id);
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  message TEXT NOT NULL,
+  contact TEXT NOT NULL DEFAULT '',
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  page TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  closed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS reports_status ON reports(status, created_at);
 `;
+
+/** Kolumny dodane w kolejnych wersjach – starsza baza dostaje je przy starcie (dane zostają). */
+const USER_COLUMNS: Array<[string, string]> = [
+  ['is_admin', 'INTEGER NOT NULL DEFAULT 0'],
+  ['country', "TEXT NOT NULL DEFAULT ''"],
+];
 
 /**
  * Dane kont leżą w osobnym pliku (dołączonym jako „dane”). Klucz obcy nie sięga do innego pliku,
@@ -111,6 +150,8 @@ export class Store {
     this.db.exec('PRAGMA main.journal_mode = WAL; PRAGMA dane.journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
     this.db.exec(USERS_SCHEMA);
     this.db.exec(DATA_SCHEMA);
+    const have = new Set((this.db.prepare('PRAGMA main.table_info(users)').all() as Array<{ name: string }>).map((c) => c.name));
+    for (const [name, type] of USER_COLUMNS) if (!have.has(name)) this.db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
   }
 
   /** Baza w katalogu z danymi (tworzy katalogi uzytkownicy, baza i kopia). */
@@ -171,6 +212,15 @@ export class Store {
     this.sql('UPDATE users SET name = ?, updated_at = ? WHERE id = ?').run(name, now, id);
   }
 
+  /** Uprawnienia administratora; false, gdy nie ma takiego konta. */
+  setAdmin(email: string, admin: boolean): boolean {
+    return Number(this.sql('UPDATE users SET is_admin = ? WHERE email = ?').run(admin ? 1 : 0, email).changes) === 1;
+  }
+
+  setCountry(id: string, country: string): void {
+    this.sql('UPDATE users SET country = ? WHERE id = ? AND country <> ?').run(country, id, country);
+  }
+
   updateUserPassword(id: string, passwordHash: string, now: number): void {
     this.sql('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(passwordHash, now, id);
   }
@@ -183,13 +233,74 @@ export class Store {
     });
   }
 
-  listUsers(): Array<Pick<UserRow, 'id' | 'email' | 'name' | 'created_at'> & { last_used_at: number | null; doc_bytes: number | null }> {
+  listUsers(): Array<Pick<UserRow, 'id' | 'email' | 'name' | 'created_at'> & { is_admin: number; country: string; sessions: number; last_used_at: number | null; doc_bytes: number | null }> {
     return this.sql(
-      `SELECT u.id, u.email, u.name, u.created_at,
+      `SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.country,
+              (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id) AS sessions,
               (SELECT MAX(last_used_at) FROM sessions s WHERE s.user_id = u.id) AS last_used_at,
               (SELECT LENGTH(data) FROM documents d WHERE d.user_id = u.id) AS doc_bytes
        FROM users u ORDER BY u.created_at`,
     ).all() as never;
+  }
+
+  /** Liczba kont w każdym kraju ('' = nieznany), od największej. */
+  countries(): Array<{ country: string; users: number }> {
+    return this.sql('SELECT country, COUNT(*) AS users FROM users GROUP BY country ORDER BY users DESC, country').all() as never;
+  }
+
+  /** Liczby do panelu administratora. */
+  summary(now: number): { users: number; newWeek: number; newMonth: number; activeWeek: number; sessions: number; documents: number; openReports: number; dataBytes: number; perDay: Array<{ day: string; users: number }> } {
+    const one = (sql: string, ...args: number[]) => Number((this.db.prepare(sql).get(...args) as { n: number | null }).n ?? 0);
+    const week = now - 7 * DAY_MS;
+    const month = now - 30 * DAY_MS;
+    const perDay = this.db
+      .prepare(`SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch') AS day, COUNT(*) AS users FROM users WHERE created_at > ? GROUP BY day ORDER BY day`)
+      .all(month) as Array<{ day: string; users: number }>;
+    return {
+      users: one('SELECT COUNT(*) AS n FROM users'),
+      newWeek: one('SELECT COUNT(*) AS n FROM users WHERE created_at > ?', week),
+      newMonth: one('SELECT COUNT(*) AS n FROM users WHERE created_at > ?', month),
+      activeWeek: one('SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE last_used_at > ?', week),
+      sessions: one('SELECT COUNT(*) AS n FROM sessions'),
+      documents: one('SELECT COUNT(*) AS n FROM documents'),
+      openReports: one("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
+      dataBytes: one('SELECT SUM(LENGTH(data)) AS n FROM documents'),
+      perDay: perDay.map((r) => ({ day: r.day, users: Number(r.users) })),
+    };
+  }
+
+  /* ——— Zgłoszenia z formularza w Serwisie ——— */
+
+  createReport(report: Omit<ReportRow, 'id' | 'status' | 'closed_at'>): number {
+    const res = this.sql('INSERT INTO reports (created_at, kind, message, contact, user_id, page) VALUES (?, ?, ?, ?, ?, ?)').run(
+      report.created_at,
+      report.kind,
+      report.message,
+      report.contact,
+      report.user_id,
+      report.page,
+    );
+    return Number(res.lastInsertRowid);
+  }
+
+  countReports(status: 'open' | 'closed'): number {
+    return Number((this.sql('SELECT COUNT(*) AS n FROM reports WHERE status = ?').get(status) as { n: number }).n);
+  }
+
+  /** Zgłoszenia (najnowsze najpierw) z adresem konta, jeśli zgłaszający był zalogowany. */
+  listReports(status: 'open' | 'closed', limit = 500): Array<ReportRow & { user_email: string | null }> {
+    return this.sql(
+      `SELECT r.*, u.email AS user_email FROM reports r LEFT JOIN users u ON u.id = r.user_id
+       WHERE r.status = ? ORDER BY r.created_at DESC, r.id DESC LIMIT ?`,
+    ).all(status, limit) as never;
+  }
+
+  setReportStatus(id: number, status: 'open' | 'closed', now: number): boolean {
+    return Number(this.sql('UPDATE reports SET status = ?, closed_at = ? WHERE id = ?').run(status, status === 'closed' ? now : null, id).changes) === 1;
+  }
+
+  deleteReport(id: number): boolean {
+    return Number(this.sql('DELETE FROM reports WHERE id = ?').run(id).changes) === 1;
   }
 
   /* ——— Sesje ——— */
@@ -291,11 +402,12 @@ export class Store {
 
   /* ——— Porządki i administracja ——— */
 
-  /** Usuwa wygasłe sesje i kody oraz dane, po których nie ma już konta. */
+  /** Usuwa wygasłe sesje i kody, dane, po których nie ma już konta, oraz dawno zamknięte zgłoszenia. */
   cleanup(now: number): void {
     this.sql('DELETE FROM sessions WHERE expires_at <= ?').run(now);
     this.sql('DELETE FROM reset_tokens WHERE expires_at <= ?').run(now);
     this.sql('DELETE FROM documents WHERE user_id NOT IN (SELECT id FROM users)').run();
+    this.sql("DELETE FROM reports WHERE status = 'closed' AND closed_at <= ?").run(now - REPORT_CLOSED_DAYS * DAY_MS);
   }
 
   stats(): { users: number; sessions: number; documents: number } {

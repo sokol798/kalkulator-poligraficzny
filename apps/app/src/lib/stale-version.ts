@@ -9,7 +9,7 @@ import { SITE } from '@/config/site';
 
 const KEY = 'printcalc-stale-reload';
 /** Ekrany, które można otworzyć bezpośrednim adresem. Okna (arkusze dolne) otwieramy od ekranu głównego. */
-const PAGES = new Set(['poligraficzny', 'przelicznik', 'kalkulator', 'specyfikacja', 'drukarnie', 'history', 'library', 'help', 'o-kalkulatorze', 'wynik', 'card', 'regulamin', 'polityka-prywatnosci', 'licencje', 'logowanie', 'rejestracja', 'reset-hasla', 'profil']);
+const PAGES = new Set(['poligraficzny', 'przelicznik', 'kalkulator', 'specyfikacja', 'drukarnie', 'history', 'library', 'help', 'o-kalkulatorze', 'wynik', 'card', 'regulamin', 'polityka-prywatnosci', 'licencje', 'logowanie', 'rejestracja', 'reset-hasla', 'profil', 'zgloszenie', 'admin']);
 
 export function isStaleChunkError(error: unknown): boolean {
   const e = error as { name?: string; message?: string } | null;

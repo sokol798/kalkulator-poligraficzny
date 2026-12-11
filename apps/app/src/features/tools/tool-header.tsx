@@ -1,13 +1,12 @@
 /** Nagłówek każdego narzędzia (styl czatu): menu boczne · nazwa narzędzia · „⋯” (rozwijane menu: historia, biblioteka, ustawienia, pomoc, kontakt). */
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View, type PressableInstance, type ViewInstance } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type PressableInstance, type ViewInstance } from 'react-native';
 
 import { AppHeader } from '@/components/app-header';
 import { GearIcon, HelpIcon, HistoryIcon, LibraryIcon, MailIcon, MoreIcon } from '@/components/icons';
 import { Layer } from '@/components/layer';
 import { Hairline, IconButton, Text } from '@/components/ui';
-import { SITE } from '@/config/site';
 import { TOOLS, type MenuItem, type ToolKey } from '@/features/calculator/functions-menu';
 import { t } from '@/i18n/pl';
 import { spacing } from '@/theme/tokens';
@@ -43,14 +42,6 @@ type Anchor = { top: number; right: number };
 /** Fokus na pierwszą pozycję po otwarciu menu (klawiatura, czytniki ekranu). */
 const focusOnMount = (node: PressableInstance | null) => node?.focus?.();
 
-/** Otwiera program pocztowy; gdy go nie ma, pokazuje adres do skopiowania. */
-export function openContact(): void {
-  void Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => {
-    if (Platform.OS === 'web') globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`);
-    else Alert.alert('Kontakt', SITE.contactEmail);
-  });
-}
-
 /** Menu „⋯” narzędzi (rozwijane jak w aplikacjach czatu): funkcje narzędzia, historia, biblioteka, ustawienia, pomoc i kontakt. */
 function MoreMenu({ anchor, onClose, extra }: { anchor: Anchor | null; onClose: () => void; extra: MenuItem[] }) {
   const theme = useTheme();
@@ -68,7 +59,7 @@ function MoreMenu({ anchor, onClose, extra }: { anchor: Anchor | null; onClose: 
     ],
     [
       { label: 'Jak liczymy', icon: <HelpIcon size={20} color={theme.ink} />, onPress: () => router.push('/help') },
-      { label: 'Kontakt i zgłoszenia', icon: <MailIcon size={20} color={theme.ink} />, onPress: openContact },
+      { label: 'Kontakt i zgłoszenia', icon: <MailIcon size={20} color={theme.ink} />, onPress: () => router.push('/zgloszenie') },
     ],
   ].filter((g) => g.length > 0);
   return (

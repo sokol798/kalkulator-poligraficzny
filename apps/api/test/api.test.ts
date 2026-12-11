@@ -5,11 +5,14 @@ import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 
 import { createApp, ipKey } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { dailyBackup, listBackups, pruneBackups, Store, storePaths } from '../src/db.ts';
+import { GeoIp, refreshGeo } from '../src/geo.ts';
 import type { Mailer, Message } from '../src/mail.ts';
 import { hashPassword, verifyPassword } from '../src/passwords.ts';
 import { RateLimiter } from '../src/rate-limit.ts';
@@ -31,7 +34,7 @@ interface Ctx {
   close: () => Promise<void>;
 }
 
-async function start(env: Record<string, string> = {}, mail = true): Promise<Ctx> {
+async function start(env: Record<string, string> = {}, mail = true, extra: { geo?: GeoIp } = {}): Promise<Ctx> {
   // Potwierdzanie adresu kodem włączają tylko testy, które go dotyczą (VERIFY).
   const config = { ...loadConfig({ ALLOWED_ORIGINS: ORIGIN, DATA_DIR: '/tmp/unused', ...env }), emailVerification: env.EMAIL_VERIFICATION === 'on' };
   const store = new Store({ users: ':memory:', data: ':memory:' });
@@ -46,7 +49,7 @@ async function start(env: Record<string, string> = {}, mail = true): Promise<Ctx
     },
   };
   const clock = { now: Date.UTC(2026, 11, 10, 12, 0, 0) };
-  const server = createServer(createApp({ config, store, mailer, now: () => clock.now, passwordParams: FAST, log: (line) => void logs.push(line) }));
+  const server = createServer(createApp({ config, store, mailer, now: () => clock.now, passwordParams: FAST, log: (line) => void logs.push(line), geo: extra.geo }));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call: Ctx['call'] = async (method, path, opts = {}) => {
@@ -726,144 +729,334 @@ describe('pierwszy krok okna logowania: czy konto z tym adresem istnieje', () =>
   });
 });
 
-describe('potwierdzanie adresu e-mail kodem', () => {
+describe('potwierdzanie adresu e-mail kodem (e-mail → kod → hasło)', () => {
   let ctx: Ctx;
   before(async () => {
     ctx = await start({ EMAIL_VERIFICATION: 'on', TRUST_PROXY: '1' });
   });
   after(() => ctx.close());
 
-  const NEW = { email: 'nowy@example.com', password: 'bardzo-dobre-haslo', name: 'Nowy', codes: true };
+  const PASS = 'bardzo-dobre-haslo';
   const codeFrom = (m: Message) => /^\s{4}(\d{4})$/m.exec(m.text)![1]!;
   const wrong = (code: string) => (code === '0000' ? '0001' : '0000');
   const from = (ip: string) => ({ 'X-Forwarded-For': ip });
+  /** Cała rejestracja: kod → bilet → konto. */
+  const signUp = async (email: string, ip: string, password = PASS) => {
+    assert.equal((await ctx.call('POST', '/v1/auth/register/start', { body: { email }, headers: from(ip) })).status, 202);
+    const verify = await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: codeFrom(ctx.sent.at(-1)!) }, headers: from(ip) });
+    assert.equal(verify.status, 200);
+    return ctx.call('POST', '/v1/auth/register', { body: { email, password, name: 'Nowy', ticket: verify.json.ticket }, headers: from(ip) });
+  };
 
-  test('serwer mówi, że potwierdza adresy', async () => {
+  test('serwer mówi, że potwierdza adresy; bez wysyłki e-maili konto powstaje od razu', async () => {
     assert.equal((await ctx.call('GET', '/v1/health')).json.emailVerification, true);
     const off = await start({ EMAIL_VERIFICATION: 'on' }, false);
     try {
-      // Bez wysyłki e-maili nie ma jak wysłać kodu – konto powstaje od razu.
       assert.equal((await off.call('GET', '/v1/health')).json.emailVerification, false);
+      const startRes = await off.call('POST', '/v1/auth/register/start', { body: { email: USER.email } });
+      assert.deepEqual([startRes.status, startRes.json], [200, { verification: null }]);
       assert.equal((await off.call('POST', '/v1/auth/register', { body: USER })).status, 201);
     } finally {
       await off.close();
     }
   });
 
-  test('rejestracja wysyła 4-cyfrowy kod; konto powstaje dopiero po jego wpisaniu', async () => {
-    const res = await ctx.call('POST', '/v1/auth/register', { body: NEW });
+  test('kod przychodzi zaraz po podaniu adresu; konto powstaje dopiero z biletem', async () => {
+    const email = 'nowy@example.com';
+    const res = await ctx.call('POST', '/v1/auth/register/start', { body: { email: 'Nowy@Example.com' }, headers: from('2.2.1.1') });
     assert.equal(res.status, 202);
     assert.deepEqual(res.json, { verification: { sent: true, expiresInMinutes: 15, digits: 4 } });
-    assert.equal(ctx.sent.length, 1);
-    const mail = ctx.sent[0]!;
-    assert.equal(mail.to, NEW.email);
+    const mail = ctx.sent.at(-1)!;
+    assert.equal(mail.to, email);
     const code = codeFrom(mail);
     assert.match(mail.subject, new RegExp(`kod potwierdzający: ${code}$`));
     assert.ok(mail.html.includes(code));
-    // Konta jeszcze nie ma: ani w bazie, ani przy logowaniu.
-    assert.equal(ctx.store.userByEmail(NEW.email), undefined);
-    assert.equal((await ctx.call('POST', '/v1/auth/lookup', { body: { email: NEW.email } })).json.exists, false);
-    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: NEW })).status, 401);
+    assert.equal(ctx.store.userByEmail(email), undefined);
 
-    const bad = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email: NEW.email, code: wrong(code) } });
+    // Bez biletu (np. stara wersja strony) – nie da się założyć konta.
+    const noTicket = await ctx.call('POST', '/v1/auth/register', { body: { email, password: PASS }, headers: from('2.2.1.1') });
+    assert.equal(noTicket.json.error.code, 'verification_required');
+
+    const bad = await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: wrong(code) }, headers: from('2.2.1.1') });
     assert.equal(bad.status, 400);
     assert.equal(bad.json.error.code, 'wrong_code');
     assert.equal(bad.json.attemptsLeft, 4);
 
-    // Kod wpisany ze spacją i adres wielkimi literami też działają.
-    const ok = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email: 'NOWY@example.com', code: `${code.slice(0, 2)} ${code.slice(2)}` } });
-    assert.equal(ok.status, 201);
-    assert.equal(ok.json.user.email, NEW.email);
-    assert.equal(ok.json.user.name, 'Nowy');
-    assert.equal((await ctx.call('GET', '/v1/me', { token: ok.json.token })).status, 200);
-    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: NEW })).status, 200);
-
+    const ok = await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: `${code.slice(0, 2)} ${code.slice(2)}` }, headers: from('2.2.1.1') });
+    assert.equal(ok.status, 200);
+    assert.equal(typeof ok.json.ticket, 'string');
+    assert.equal(ctx.store.userByEmail(email), undefined);
     // Kod jest jednorazowy.
-    const again = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email: NEW.email, code } });
-    assert.equal(again.status, 400);
-    assert.equal(again.json.error.code, 'code_expired');
-    // Hasła ani kodu nie ma w logu.
-    assert.ok(!ctx.logs.some((l) => l.includes(code) || l.includes(NEW.email)));
+    assert.equal((await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code }, headers: from('2.2.1.1') })).json.error.code, 'code_expired');
+
+    // Bilet działa tylko dla swojego adresu.
+    const other = await ctx.call('POST', '/v1/auth/register', { body: { email: 'inny@example.com', password: PASS, ticket: ok.json.ticket }, headers: from('2.2.1.1') });
+    assert.equal(other.json.error.code, 'verification_required');
+    // Słabe hasło nie zużywa biletu.
+    assert.equal((await ctx.call('POST', '/v1/auth/register', { body: { email, password: 'krotkie', ticket: ok.json.ticket }, headers: from('2.2.1.1') })).json.error.code, 'weak_password');
+    const created = await ctx.call('POST', '/v1/auth/register', { body: { email, password: PASS, name: 'Nowy', ticket: ok.json.ticket }, headers: from('2.2.1.1') });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.user.name, 'Nowy');
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email, password: PASS }, headers: from('2.2.1.1') })).status, 200);
+    // Bilet jest jednorazowy.
+    assert.equal((await ctx.call('POST', '/v1/auth/register', { body: { email, password: PASS, ticket: ok.json.ticket }, headers: from('2.2.1.1') })).json.error.code, 'verification_required');
+    assert.ok(!ctx.logs.some((l) => l.includes(code) || l.includes(email)));
+  });
+
+  test('zajęty adres: bez kodu', async () => {
+    const before = ctx.sent.length;
+    const res = await ctx.call('POST', '/v1/auth/register/start', { body: { email: 'nowy@example.com' }, headers: from('2.2.1.2') });
+    assert.equal(res.status, 409);
+    assert.equal(res.json.error.code, 'email_taken');
+    assert.equal(ctx.sent.length, before);
   });
 
   test('po 5 błędnych próbach kod przestaje działać – nawet poprawny', async () => {
     const email = 'proby@example.com';
-    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.1') });
+    await ctx.call('POST', '/v1/auth/register/start', { body: { email }, headers: from('2.2.2.1') });
     const code = codeFrom(ctx.sent.at(-1)!);
     for (let i = 4; i >= 1; i--) {
-      const res = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: wrong(code) }, headers: from('2.2.2.1') });
-      assert.equal(res.json.error.code, 'wrong_code');
+      const res = await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: wrong(code) }, headers: from('2.2.2.1') });
       assert.equal(res.json.attemptsLeft, i);
     }
-    const last = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: wrong(code) }, headers: from('2.2.2.1') });
-    assert.equal(last.json.error.code, 'code_expired');
-    assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code }, headers: from('2.2.2.1') })).json.error.code, 'code_expired');
-    assert.equal(ctx.store.userByEmail(email), undefined);
+    assert.equal((await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: wrong(code) }, headers: from('2.2.2.1') })).json.error.code, 'code_expired');
+    assert.equal((await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code }, headers: from('2.2.2.1') })).json.error.code, 'code_expired');
   });
 
-  test('kod wygasa po 15 minutach; nowy kod unieważnia poprzedni', async () => {
+  test('kod wygasa po 15 minutach, bilet po 30; nowy kod unieważnia poprzedni', async () => {
     const email = 'czas@example.com';
-    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.2') });
+    await ctx.call('POST', '/v1/auth/register/start', { body: { email }, headers: from('2.2.2.2') });
     const first = codeFrom(ctx.sent.at(-1)!);
     ctx.clock.now += 15 * 60_000;
-    assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: first }, headers: from('2.2.2.2') })).json.error.code, 'code_expired');
+    assert.equal((await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: first }, headers: from('2.2.2.2') })).json.error.code, 'code_expired');
 
-    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.2') });
+    await ctx.call('POST', '/v1/auth/register/start', { body: { email }, headers: from('2.2.2.2') });
     const second = codeFrom(ctx.sent.at(-1)!);
-    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email, password: 'inne-dobre-haslo-2' }, headers: from('2.2.2.2') });
+    await ctx.call('POST', '/v1/auth/register/start', { body: { email }, headers: from('2.2.2.2') });
     const third = codeFrom(ctx.sent.at(-1)!);
-    if (second !== third) {
-      assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: second }, headers: from('2.2.2.2') })).json.error.code, 'wrong_code');
-    }
-    assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: third }, headers: from('2.2.2.2') })).status, 201);
-    // Obowiązuje hasło z ostatniej prośby o kod.
-    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email, password: 'inne-dobre-haslo-2' }, headers: from('2.2.2.2') })).status, 200);
-    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email, password: NEW.password }, headers: from('2.2.2.2') })).status, 401);
+    if (second !== third) assert.equal((await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: second }, headers: from('2.2.2.2') })).json.error.code, 'wrong_code');
+    const ok = await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: third }, headers: from('2.2.2.2') });
+    ctx.clock.now += 30 * 60_000;
+    assert.equal((await ctx.call('POST', '/v1/auth/register', { body: { email, password: PASS, ticket: ok.json.ticket }, headers: from('2.2.2.2') })).json.error.code, 'verification_required');
   });
 
   test('najwyżej 3 kody na godzinę na jeden adres', async () => {
-    const email = 'limit@example.com';
     const statuses: number[] = [];
-    for (let i = 0; i < 4; i++) statuses.push((await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from(`2.2.3.${i}`) })).status);
+    for (let i = 0; i < 4; i++) statuses.push((await ctx.call('POST', '/v1/auth/register/start', { body: { email: 'limit@example.com' }, headers: from(`2.2.3.${i}`) })).status);
     assert.deepEqual(statuses, [202, 202, 202, 429]);
   });
 
-  test('istniejące konto, słabe hasło i stara wersja strony: bez kodu', async () => {
-    const before = ctx.sent.length;
-    const taken = await ctx.call('POST', '/v1/auth/register', { body: NEW, headers: from('2.2.2.4') });
-    assert.equal(taken.status, 409);
-    assert.equal(taken.json.error.code, 'email_taken');
-    const weak = await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email: 'slabe@example.com', password: 'krotkie' }, headers: from('2.2.2.4') });
-    assert.equal(weak.json.error.code, 'weak_password');
-    const old = await ctx.call('POST', '/v1/auth/register', { body: { email: 'stara@example.com', password: NEW.password }, headers: from('2.2.2.4') });
-    assert.equal(old.status, 400);
-    assert.equal(old.json.error.code, 'update_required');
-    assert.equal(ctx.sent.length, before);
-    assert.equal(ctx.store.userByEmail('stara@example.com'), undefined);
-  });
-
-  test('nieudana wysyłka: błąd, bez konta i bez czekającego kodu', async () => {
+  test('nieudana wysyłka: błąd i brak czekającego kodu', async () => {
     const email = 'awaria@example.com';
     ctx.mail.fail = true;
     try {
-      const res = await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.5') });
+      const res = await ctx.call('POST', '/v1/auth/register/start', { body: { email }, headers: from('2.2.2.5') });
       assert.equal(res.status, 502);
       assert.equal(res.json.error.code, 'mail_failed');
-      assert.ok(ctx.logs.some((l) => l.includes('BŁĄD wysyłki e-maila')));
     } finally {
       ctx.mail.fail = false;
     }
-    assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: '0000' }, headers: from('2.2.2.5') })).json.error.code, 'code_expired');
+    assert.equal((await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: '0000' }, headers: from('2.2.2.5') })).json.error.code, 'code_expired');
   });
 
-  test('konto założone w międzyczasie innym sposobem: kod nie nadpisuje go', async () => {
+  test('konto założone w międzyczasie: bilet go nie nadpisuje', async () => {
     const email = 'wyscig@example.com';
-    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.6') });
-    const code = codeFrom(ctx.sent.at(-1)!);
+    await ctx.call('POST', '/v1/auth/register/start', { body: { email }, headers: from('2.2.2.6') });
+    const ok = await ctx.call('POST', '/v1/auth/register/verify', { body: { email, code: codeFrom(ctx.sent.at(-1)!) }, headers: from('2.2.2.6') });
     ctx.store.createUser({ id: 'x-wyscig', email, name: '', password_hash: 'x', created_at: 1, updated_at: 1 });
-    const res = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code }, headers: from('2.2.2.6') });
+    const res = await ctx.call('POST', '/v1/auth/register', { body: { email, password: PASS, ticket: ok.json.ticket }, headers: from('2.2.2.6') });
     assert.equal(res.status, 409);
     assert.equal(ctx.store.userByEmail(email)?.id, 'x-wyscig');
+  });
+
+  test('pełna ścieżka działa też dla kolejnego konta', async () => {
+    assert.equal((await signUp('drugi@example.com', '2.2.2.7')).status, 201);
+  });
+});
+
+describe('panel administratora i zgłoszenia', () => {
+  let ctx: Ctx;
+  let geoDir: string;
+  let admin: string;
+  let anna: string;
+  before(async () => {
+    geoDir = mkdtempSync(path.join(tmpdir(), 'geo-'));
+    const geoFile = path.join(geoDir, 'kraje.csv');
+    writeFileSync(geoFile, ['0.0.0.0,0.255.255.255,ZZ', '5.0.0.0,5.255.255.255,PL', '7.0.0.0,7.255.255.255,DE', '2a01::,2a01:ffff:ffff:ffff:ffff:ffff:ffff:ffff,FR'].join('\n'));
+    const geo = new GeoIp();
+    await geo.load(geoFile);
+    ctx = await start({ TRUST_PROXY: '1', APP_URL: 'https://drukstudio.site/' }, true, { geo });
+    const reg = async (email: string, ip: string) => (await ctx.call('POST', '/v1/auth/register', { body: { email, password: 'bardzo-dobre-haslo' }, headers: { 'X-Forwarded-For': ip } })).json.token as string;
+    admin = await reg('szef@example.com', '5.1.1.1');
+    anna = await reg('anna@example.com', '7.1.1.1');
+    await reg('pierre@example.com', '2a01:cb00::1');
+    await reg('nikt@example.com', '127.0.0.1');
+  });
+  after(async () => {
+    await ctx.close();
+    rmSync(geoDir, { recursive: true, force: true });
+  });
+
+  test('kraj z adresu IP: zapisany sam kod kraju', () => {
+    const country = (email: string) => ctx.store.userByEmail(email)?.country;
+    assert.deepEqual(['szef', 'anna', 'pierre', 'nikt'].map((n) => country(`${n}@example.com`)), ['PL', 'DE', 'FR', '']);
+  });
+
+  test('panel tylko dla administratora', async () => {
+    for (const path of ['/v1/admin/summary', '/v1/admin/users', '/v1/admin/reports']) {
+      assert.equal((await ctx.call('GET', path)).status, 401, path);
+      assert.equal((await ctx.call('GET', path, { token: admin })).status, 403, path);
+    }
+    assert.equal((await ctx.call('GET', '/v1/me', { token: admin })).json.user.admin, undefined);
+    assert.ok(ctx.store.setAdmin('szef@example.com', true));
+    assert.equal((await ctx.call('GET', '/v1/me', { token: admin })).json.user.admin, true);
+    assert.equal((await ctx.call('GET', '/v1/admin/summary', { token: admin })).status, 200);
+    assert.equal((await ctx.call('GET', '/v1/admin/users', { token: anna })).status, 403);
+  });
+
+  test('podsumowanie i lista kont', async () => {
+    const summary = (await ctx.call('GET', '/v1/admin/summary', { token: admin })).json;
+    assert.equal(summary.stats.users, 4);
+    assert.equal(summary.stats.newWeek, 4);
+    assert.equal(summary.stats.activeWeek, 4);
+    assert.deepEqual(summary.stats.perDay, [{ day: '2026-12-10', users: 4 }]);
+    assert.deepEqual(
+      summary.countries.map((c: { country: string; users: number }) => `${c.country || '?'}:${c.users}`).sort(),
+      ['?:1', 'DE:1', 'FR:1', 'PL:1'],
+    );
+    assert.equal(summary.server.geo.ready, true);
+    assert.equal(summary.server.mail, true);
+    const users = (await ctx.call('GET', '/v1/admin/users', { token: admin })).json.users;
+    assert.equal(users.length, 4);
+    const szef = users.find((u: { email: string }) => u.email === 'szef@example.com');
+    assert.equal(szef.admin, true);
+    assert.equal(szef.country, 'PL');
+    assert.equal(szef.sessions, 1);
+    assert.ok(!('password_hash' in szef) && !Object.values(szef).some((v) => typeof v === 'string' && v.startsWith('scrypt')));
+  });
+
+  test('akcje na koncie: link do hasła, wylogowanie, usunięcie z potwierdzeniem', async () => {
+    const id = ctx.store.userByEmail('anna@example.com')!.id;
+    const link = await ctx.call('POST', '/v1/admin/users/reset-link', { token: admin, body: { id } });
+    assert.match(link.json.link, /^https:\/\/drukstudio\.site\/nowe-haslo#kod=[\w-]{20,}$/);
+    const token = link.json.link.split('#kod=')[1];
+    assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'nowe-haslo-anny' } })).status, 204);
+
+    const again = (await ctx.call('POST', '/v1/auth/login', { body: { email: 'anna@example.com', password: 'nowe-haslo-anny' } })).json.token as string;
+    assert.equal((await ctx.call('POST', '/v1/admin/users/logout', { token: admin, body: { id } })).status, 204);
+    assert.equal((await ctx.call('GET', '/v1/me', { token: again })).status, 401);
+
+    const noConfirm = await ctx.call('POST', '/v1/admin/users/delete', { token: admin, body: { id, confirm: 'inny@example.com' } });
+    assert.equal(noConfirm.status, 400);
+    const self = await ctx.call('POST', '/v1/admin/users/delete', { token: admin, body: { id: ctx.store.userByEmail('szef@example.com')!.id, confirm: 'szef@example.com' } });
+    assert.equal(self.status, 400);
+    assert.equal((await ctx.call('POST', '/v1/admin/users/delete', { token: admin, body: { id, confirm: 'Anna@Example.com' } })).status, 204);
+    assert.equal(ctx.store.userByEmail('anna@example.com'), undefined);
+    assert.equal((await ctx.call('POST', '/v1/admin/users/delete', { token: admin, body: { id, confirm: 'anna@example.com' } })).status, 404);
+  });
+
+  test('zgłoszenia: formularz (z kontem i bez), lista, zamknięcie, usunięcie', async () => {
+    const guest = await ctx.call('POST', '/v1/reports', { body: { kind: 'drukarnia', message: 'Drukarnia X ma nowy numer telefonu.', contact: 'Gosc@Example.com', page: '/drukarnie' }, headers: { 'X-Forwarded-For': '9.1.1.1' } });
+    assert.equal(guest.status, 201);
+    const member = await ctx.call('POST', '/v1/reports', { token: admin, body: { kind: 'zly-rodzaj', message: 'Kalkulator liczy\r\nźle grzbiet.\u0007', page: 'javascript:alert(1)' }, headers: { 'X-Forwarded-For': '9.1.1.2' } });
+    assert.equal(member.status, 201);
+    assert.equal((await ctx.call('POST', '/v1/reports', { body: { message: 'krótko' }, headers: { 'X-Forwarded-For': '9.1.1.3' } })).status, 400);
+    assert.equal((await ctx.call('POST', '/v1/reports', { body: { message: 'x'.repeat(3001) }, headers: { 'X-Forwarded-For': '9.1.1.3' } })).status, 400);
+    assert.equal((await ctx.call('POST', '/v1/reports', { body: { message: 'Poprawna treść zgłoszenia', contact: 'zly adres' }, headers: { 'X-Forwarded-For': '9.1.1.3' } })).status, 400);
+
+    const open = (await ctx.call('GET', '/v1/admin/reports', { token: admin })).json;
+    assert.equal(open.open, 2);
+    const [second, first] = open.reports;
+    assert.deepEqual([first.kind, first.contact, first.page, first.userEmail], ['drukarnia', 'gosc@example.com', '/drukarnie', null]);
+    assert.deepEqual([second.kind, second.message, second.page, second.userEmail], ['inne', 'Kalkulator liczy\nźle grzbiet.', '', 'szef@example.com']);
+
+    assert.equal((await ctx.call('POST', '/v1/admin/reports/status', { token: admin, body: { id: first.id, status: 'closed' } })).status, 204);
+    const closed = (await ctx.call('GET', '/v1/admin/reports?status=closed', { token: admin })).json;
+    assert.deepEqual([closed.open, closed.closed, closed.reports[0].id], [1, 1, first.id]);
+    assert.equal((await ctx.call('GET', '/v1/admin/summary', { token: admin })).json.stats.openReports, 1);
+    assert.equal((await ctx.call('POST', '/v1/admin/reports/delete', { token: admin, body: { id: second.id } })).status, 204);
+    assert.equal((await ctx.call('POST', '/v1/admin/reports/delete', { token: admin, body: { id: second.id } })).status, 404);
+
+    // Zamknięte zgłoszenia znikają po 90 dniach.
+    ctx.store.cleanup(ctx.clock.now + 91 * 24 * 3600_000);
+    assert.equal(ctx.store.countReports('closed'), 0);
+  });
+
+  test('limit zgłoszeń z jednego adresu', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) statuses.push((await ctx.call('POST', '/v1/reports', { body: { message: `Zgłoszenie numer ${i}` }, headers: { 'X-Forwarded-For': '9.9.9.9' } })).status);
+    assert.deepEqual(statuses, [201, 201, 201, 201, 201, 429]);
+  });
+});
+
+describe('baza krajów (adres IP → kraj)', () => {
+  test('wyszukiwanie w zakresach IPv4 i IPv6 (także z nieposortowanego pliku)', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'geo-'));
+    try {
+      const file = path.join(dir, 'k.csv.gz');
+      writeFileSync(file, gzipSync(['0.0.0.0,0.255.255.255,ZZ', '255.255.255.0,255.255.255.255,US', '1.0.0.0,1.0.0.255,AU', '2001:200::,2001:200:ffff:ffff:ffff:ffff:ffff:ffff,JP', '1.0.1.0,1.0.3.255,CN'].join('\n')));
+      const geo = new GeoIp();
+      assert.equal(geo.country('1.0.0.1'), '');
+      await geo.load(file);
+      assert.deepEqual(
+        ['1.0.0.0', '1.0.0.255', '1.0.2.7', '1.0.4.0', '0.1.2.3', '255.255.255.255', '::ffff:1.0.1.1', '2001:200:10::1', '2001:201::1', 'nie-ip'].map((ip) => geo.country(ip)),
+        ['AU', 'AU', 'CN', '', '', 'US', 'CN', 'JP', '', ''],
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('pobieranie: bieżący miesiąc, a gdy go nie ma – poprzedni; zła odpowiedź nie nadpisuje bazy', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'geo-'));
+    try {
+      const asked: string[] = [];
+      const lines = ['5.0.0.0,5.255.255.255,PL'];
+      for (let i = 10; i < 250; i++) for (let j = 0; j < 16; j++) lines.push(`${i}.${j * 16}.0.0,${i}.${j * 16 + 15}.255.255,${['DE', 'FR', 'CZ', 'SK'][(i + j) % 4]}`);
+      const good = gzipSync(lines.join('\n'));
+      const fetchImpl = (async (url: string) => {
+        asked.push(String(url).slice(-14));
+        return String(url).includes('2027-01') ? new Response('nie ma', { status: 404 }) : new Response(good);
+      }) as typeof fetch;
+      const logs: string[] = [];
+      const geo = new GeoIp();
+      await refreshGeo(geo, { dataDir: dir, log: (l) => logs.push(l), now: Date.UTC(2027, 0, 2), fetchImpl });
+      assert.deepEqual(asked, ['2027-01.csv.gz', '2026-12.csv.gz']);
+      assert.equal(geo.country('5.6.7.8'), 'PL');
+      // Świeży plik – bez pobierania.
+      await refreshGeo(geo, { dataDir: dir, log: (l) => logs.push(l), now: Date.UTC(2027, 0, 3), fetchImpl });
+      assert.equal(asked.length, 2);
+      // Po miesiącu – serwer zwraca stronę błędu zamiast pliku; stara baza zostaje.
+      const bad = (async () => new Response('<html>błąd</html>'.repeat(200))) as unknown as typeof fetch;
+      await refreshGeo(geo, { dataDir: dir, log: (l) => logs.push(l), now: Date.now() + 40 * 24 * 3600_000, fetchImpl: bad });
+      assert.equal(geo.country('5.6.7.8'), 'PL');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('starsza baza danych', () => {
+  test('przy starcie dostaje nowe kolumny, dane zostają', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mig-'));
+    try {
+      const paths = storePaths(dir);
+      const old = new DatabaseSync(paths.users);
+      old.exec(`CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '', password_hash TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+                INSERT INTO users VALUES ('u1', 'stary@example.com', 'Stary', 'h', 1, 1);`);
+      old.close();
+      const store = new Store(paths);
+      const user = store.userByEmail('stary@example.com')!;
+      assert.deepEqual([user.name, user.is_admin, user.country], ['Stary', 0, '']);
+      assert.ok(store.setAdmin('stary@example.com', true));
+      store.close();
+      // Drugie otwarcie niczego nie psuje.
+      const again = new Store(paths);
+      assert.equal(again.userByEmail('stary@example.com')!.is_admin, 1);
+      again.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

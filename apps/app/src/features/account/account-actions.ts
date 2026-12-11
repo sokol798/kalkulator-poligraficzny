@@ -23,23 +23,30 @@ export async function accountExists(email: string): Promise<boolean> {
 }
 
 /**
- * Zakłada konto. Serwer, który wysyła e-maile, najpierw potwierdza adres: wysyła na niego 4-cyfrowy kod
- * i zwraca 'code' – konto powstaje po `confirmRegistration`. Serwer bez e-maili tworzy konto od razu ('done').
+ * Rejestracja, krok 1: gdy serwer potwierdza adresy, wysyła na podany adres 4-cyfrowy kod i zwraca true.
+ * false = serwer nie wysyła e-maili (albo jest starszym serwerem bez tego kroku) – od razu pytamy o hasło.
  */
-export async function register(input: { email: string; password: string; name: string }): Promise<'done' | 'code'> {
-  // codes: true = ta wersja strony umie zapytać o kod.
-  const res = await api<Partial<AuthResponse> & { verification?: unknown }>('POST', '/v1/auth/register', { body: { ...input, codes: true } });
-  if (res.token && res.user) {
-    signIn({ token: res.token, user: res.user });
-    return 'done';
+export async function startVerification(email: string): Promise<boolean> {
+  try {
+    const res = await api<{ verification?: unknown }>('POST', '/v1/auth/register/start', { body: { email } });
+    return res.verification != null;
+  } catch (err) {
+    // Serwer kont na zwykłym hostingu (apps/hosting) nie ma tego kroku.
+    if (err instanceof ApiError && err.status === 404) return false;
+    throw err;
   }
-  if (res.verification) return 'code';
-  throw new ApiError(0, 'bad_response', 'Serwer kont odpowiedział nieoczekiwanie. Spróbuj ponownie.');
 }
 
-/** Drugi krok rejestracji: kod z e-maila. Po poprawnym kodzie konto powstaje i od razu jesteś zalogowany. */
-export async function confirmRegistration(email: string, code: string): Promise<void> {
-  signIn(await api<AuthResponse>('POST', '/v1/auth/register/confirm', { body: { email, code } }));
+/** Rejestracja, krok 2: kod z e-maila. Zwraca bilet (ważny 30 minut), z którym powstaje konto. */
+export async function verifyCode(email: string, code: string): Promise<string> {
+  const { ticket } = await api<{ ticket?: unknown }>('POST', '/v1/auth/register/verify', { body: { email, code } });
+  if (typeof ticket !== 'string' || !ticket) throw new ApiError(0, 'bad_response', 'Serwer kont odpowiedział nieoczekiwanie. Spróbuj ponownie.');
+  return ticket;
+}
+
+/** Rejestracja, krok 3: zakłada konto (z biletem, gdy adres był potwierdzany kodem) i od razu loguje. */
+export async function register(input: { email: string; password: string; name: string; ticket?: string }): Promise<void> {
+  signIn(await api<AuthResponse>('POST', '/v1/auth/register', { body: input }));
 }
 
 export async function login(email: string, password: string): Promise<void> {
@@ -106,6 +113,9 @@ export async function setNewPassword(token: string, password: string): Promise<v
 export interface ServerInfo {
   registration: boolean;
   passwordReset: boolean;
+  emailVerification?: boolean;
+  /** Serwer przyjmuje zgłoszenia z formularza (/zgloszenie). Serwer na hostingu – nie. */
+  reports?: boolean;
 }
 
 let serverInfo: Promise<ServerInfo> | null = null;

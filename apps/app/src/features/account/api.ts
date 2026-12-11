@@ -6,6 +6,8 @@ export interface AccountUser {
   email: string;
   name: string;
   createdAt: number;
+  /** Konto z dostępem do panelu administratora (/admin). */
+  admin?: boolean;
 }
 
 export interface AuthResponse {

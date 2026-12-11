@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Card, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { TOOLS, ToolIcon } from '@/features/calculator/functions-menu';
-import { openContact } from '@/features/tools/tool-header';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -51,7 +50,7 @@ export function AboutScreen() {
 
       <View style={styles.actions}>
         <PillButton kind="secondary" title="Jak liczymy użytki" onPress={() => router.push('/help')} style={{ flex: 1 }} />
-        <PillButton kind="secondary" title="Napisz do nas" onPress={openContact} style={{ flex: 1 }} />
+        <PillButton kind="secondary" title="Napisz do nas" onPress={() => router.push('/zgloszenie')} style={{ flex: 1 }} />
       </View>
       <Label style={{ textAlign: 'center' }}>{`Wersja ${SITE.version} · ${SITE.contactEmail}`}</Label>
     </Screen>
