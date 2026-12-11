@@ -1,8 +1,8 @@
-# Serwer kont DrukStudio
+# DrukStudio na VPS: strona i serwer kont
 
-Mały serwer, dzięki któremu w DrukStudio można **założyć konto, zalogować się (e-mail + hasło) i mieć swoje dane na kilku urządzeniach** – historię obliczeń, własne formaty i arkusze oraz ustawienia.
+Mały serwer, dzięki któremu w DrukStudio można **założyć konto, zalogować się (e-mail + hasło) i mieć swoje dane na kilku urządzeniach** – historię obliczeń, własne formaty i arkusze oraz ustawienia. Na VPS działa razem z samą stroną DrukStudio.
 
-Wersja serwera kont na VPS (z Dockerem). **Strona https://drukstudio.site/ korzysta z wersji na zwykły hosting – [apps/hosting](../hosting/README.md)**; ten katalog przyda się, gdy konta mają działać na osobnym serwerze, pod własną subdomeną, np. `api.twojadomena.pl`. Adres serwera wpisuje się wtedy w ustawieniach publikacji (krok 6).
+**https://drukstudio.site/ działa na VPS w OVH** – strona i serwer kont (`https://drukstudio.site/api`) na jednym serwerze: [Strona i konta pod drukstudio.site](#strona-i-konta-pod-drukstudiosite). Dalsza część opisuje też drugi tryb: sam serwer kont pod osobną subdomeną, np. `api.twojadomena.pl`.
 
 - Jeden kontener Dockera z serwerem + drugi z Caddy, który sam załatwia certyfikat HTTPS.
 - Baza danych to pliki SQLite na dysku serwera – nie trzeba instalować osobnej bazy. Dane leżą w trzech katalogach: `uzytkownicy`, `baza` i `kopia` ([Gdzie leżą dane](#gdzie-leżą-dane)).
@@ -10,6 +10,27 @@ Wersja serwera kont na VPS (z Dockerem). **Strona https://drukstudio.site/ korzy
 - Hasła są przechowywane wyłącznie jako skrót (scrypt). Serwer nie używa cookies.
 
 > **Masz zwykły hosting z FTP zamiast VPS?** Użyj wersji na hosting: [apps/hosting](../hosting/README.md) – te same konta, bez Dockera.
+
+## Strona i konta pod drukstudio.site
+
+1. **Adres domeny → VPS.** W panelu OVH: **Web Cloud → Nazwy domen → drukstudio.site → zakładka „Strefa DNS”**. Przy wpisach typu **A** dla `drukstudio.site` i `www.drukstudio.site` wybierz **„…” → Modyfikuj wpis** i jako cel wpisz adres IPv4 VPS (panel OVH: **Bare Metal Cloud → VPS → twój serwer → IPv4**). Wpisy typu **AAAA** dla tych nazw usuń. Zmiana rozchodzi się do godziny.
+2. **Instalator.** Zaloguj się na VPS przez SSH i wklej:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/install.sh | sudo bash -s -- drukstudio.site
+```
+
+Instalator sprawdza wpisy DNS (gdy wskazują jeszcze gdzie indziej – zatrzymuje się i pisze, co zmienić), instaluje Dockera, pobiera pliki do `/opt/drukstudio`, pobiera gotową stronę, uruchamia serwer kont i Caddy z certyfikatem HTTPS ([Caddyfile.strona](./Caddyfile.strona)) i na końcu sprawdza, czy `https://drukstudio.site/` i `https://drukstudio.site/api/v1/health` odpowiadają.
+
+**Aktualizacje same.** Każda zmiana na `main`, która przejdzie testy, trafia na gałąź `strona` (zbudowana strona + numer wersji kodu). Serwer co 10 minut sprawdza tę gałąź ([update.sh](./update.sh), `systemctl list-timers drukstudio-aktualizacja.timer`): podmienia pliki strony, a gdy zmienił się serwer kont – przebudowuje go. Ręcznie: `sudo bash /opt/drukstudio/apps/api/update.sh`. Dziennik: `journalctl -u drukstudio-aktualizacja`. Danych (`/opt/drukstudio/dane`) aktualizacja nie rusza.
+
+| Gdzie | Co |
+| --- | --- |
+| `/opt/drukstudio/strona/www` | pliki strony |
+| `/opt/drukstudio/apps/api/.env` | ustawienia serwera kont (np. e-maile – [Ustawienia](#ustawienia-env)) |
+| `/opt/drukstudio/dane` | konta, dane i kopie zapasowe ([Gdzie leżą dane](#gdzie-leżą-dane)) |
+
+Serwer WWW (Caddy) nie prowadzi dziennika odwiedzin; serwer kont zapisuje w dzienniku datę, rodzaj i wynik żądania, bez adresów IP i e-maili (tak opisuje to polityka prywatności). Bez ustawionej skrzynki SMTP nie ma e-maili „ustaw nowe hasło” – link generuje wtedy polecenie `reset-link` ([Ktoś zapomniał hasła](#ktoś-zapomniał-hasła)).
 
 ## Czego potrzebujesz
 
@@ -193,7 +214,7 @@ cd /opt/drukstudio/apps/api && sudo docker compose start api
 
 ### Aktualizacja serwera
 
-Po instalatorze wystarczy wkleić to samo polecenie co przy instalacji. Ręcznie:
+W trybie „strona i konta” (drukstudio.site) serwer aktualizuje się sam – [opis wyżej](#strona-i-konta-pod-drukstudiosite). Sam serwer kont: wystarczy wkleić to samo polecenie co przy instalacji. Ręcznie:
 
 ```bash
 git pull

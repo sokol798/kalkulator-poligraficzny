@@ -1,6 +1,6 @@
 # DrukStudio na zwykłym hostingu (FTP)
 
-Strona **https://drukstudio.site/** i jej serwer kont leżą na zwykłym hostingu z PHP i dostępem przez FTP (hosting OVH) – bez VPS, bez Dockera, bez osobnej bazy danych. Serwer kont robi to samo co wersja z [apps/api](../api/README.md): konta (e-mail + hasło), profil i synchronizacja historii, formatów i ustawień między urządzeniami.
+Zapasowa wersja DrukStudio na zwykły hosting z PHP i dostępem przez FTP – bez VPS, bez Dockera, bez osobnej bazy danych. **Strona https://drukstudio.site/ działa na VPS – [apps/api](../api/README.md#strona-i-konta-pod-drukstudiosite)**; ta wersja przyda się przy przenosinach na hosting współdzielony (wtedy trzeba też zmienić punkt „Hosting” w polityce prywatności – dostawca prowadzi tam własne dzienniki). Serwer kont robi to samo co wersja z [apps/api](../api/README.md): konta (e-mail + hasło), profil i synchronizacja historii, formatów i ustawień między urządzeniami.
 
 Na serwerze leży to:
 

@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # zapis: gałąź „strona” z gotową stroną, którą pobiera serwer VPS (apps/api/update.sh)
+  contents: write
 
 concurrency:
   group: publish
@@ -51,6 +52,21 @@ jobs:
           name: drukstudio-hosting
           path: apps/hosting/paczka/drukstudio-hosting.zip
           retention-days: 30
+      # Serwer VPS (apps/api/install.sh w trybie „strona”) co 10 minut sprawdza gałąź „strona” i sam się aktualizuje:
+      # www = zbudowana strona, ZRODLO = wersja kodu (serwer kont przełącza się na ten sam commit).
+      - name: Gotowa strona dla serwera VPS (gałąź strona)
+        run: |
+          mkdir -p /tmp/strona
+          cp -a apps/app/dist /tmp/strona/www
+          echo "$GITHUB_SHA" > /tmp/strona/ZRODLO
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: /tmp/strona
+          publish_branch: strona
+          force_orphan: true
+          enable_jekyll: true
+          commit_message: 'Strona ${{ github.sha }}'
       # Wgranie na hosting działa, gdy w ustawieniach repozytorium (Settings → Secrets and variables → Actions)
       # są sekrety FTP_HOST, FTP_USER i FTP_PASSWORD. Bez nich paczkę wgrywa się ręcznie (apps/hosting/README.md).
       - name: Czy są dane do wgrania na hosting

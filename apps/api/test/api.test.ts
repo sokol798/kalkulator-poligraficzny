@@ -599,6 +599,18 @@ describe('dostęp z przeglądarki (CORS) i limity', () => {
     assert.equal(limiter.hit('forgot:ktos@example.com', 3, 3_600_000), 0);
   });
 
+  test('licznik prób: w pamięci są tylko skróty kluczy, bez adresu IP i e-maila', () => {
+    const limiter = new RateLimiter(() => 0);
+    limiter.hit('login:ktos@example.com|203.0.113.9', 10, 900_000);
+    const keys = [...(limiter as unknown as { buckets: Map<string, unknown> }).buckets.keys()];
+    assert.equal(keys.length, 1);
+    assert.ok(!/ktos|example|203\.0/.test(keys[0] ?? ''), keys[0]);
+    // Sekret skrótu jest losowy dla każdego procesu – ten sam klucz w innym procesie ma inny skrót.
+    const other = new RateLimiter(() => 0);
+    other.hit('login:ktos@example.com|203.0.113.9', 10, 900_000);
+    assert.notEqual(keys[0], [...(other as unknown as { buckets: Map<string, unknown> }).buckets.keys()][0]);
+  });
+
   test('błędny adres żądania → 400 (i liczy się do limitu), bez błędu serwera', async () => {
     const before = ctx.logs.length;
     assert.equal(await rawGet(ctx, '//'), 400);

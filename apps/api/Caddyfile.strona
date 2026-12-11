@@ -1,0 +1,43 @@
+# Strona DrukStudio i serwer kont pod jednym adresem (np. https://drukstudio.site/ i https://drukstudio.site/api).
+# Caddy sam pobiera i odnawia certyfikaty HTTPS. Pliki strony leżą w /opt/drukstudio/strona/www
+# (wgrywa je i aktualizuje update.sh). Caddy nie prowadzi dziennika odwiedzin.
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+	}
+
+	# Serwer kont: /api/v1/... → /v1/...
+	handle_path /api/* {
+		reverse_proxy api:8787
+	}
+
+	handle {
+		root * /srv/strona
+		# Pliki aplikacji mają unikalne nazwy – mogą zostać w pamięci przeglądarki na długo;
+		# strony i reszta plików są sprawdzane przy każdym otwarciu (zawsze najnowsza wersja).
+		@static path /_expo/static/*
+		header @static Cache-Control "public, max-age=31536000, immutable"
+		@other not path /_expo/static/*
+		header @other Cache-Control "no-cache"
+		# Adresy bez „.html”: /poligraficzny otwiera poligraficzny.html.
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+
+	# Nieistniejący adres: polska strona „Nie ma takiej strony” (z kodem 404).
+	handle_errors 404 {
+		root * /srv/strona
+		rewrite * /404.html
+		file_server
+	}
+}
+
+# Adres z „www” prowadzi na adres główny.
+www.{$API_DOMAIN} {
+	redir https://{$API_DOMAIN}{uri} permanent
+}

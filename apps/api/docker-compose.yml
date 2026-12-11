@@ -1,4 +1,7 @@
 # Serwer kont DrukStudio + Caddy (automatyczny certyfikat HTTPS z Let's Encrypt).
+# Dwa tryby (ustawia instalator w .env):
+#   CADDYFILE=Caddyfile         – sam serwer kont pod własną subdomeną (np. api.twojadomena.pl),
+#   CADDYFILE=Caddyfile.strona  – strona DrukStudio i serwer kont pod jednym adresem (strona/www + /api).
 # Start:  docker compose up -d --build
 # Serwer z działającym już nginx/Apache: zobacz docker-compose.nginx.yml.
 
@@ -58,7 +61,8 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ../../strona/www:/srv/strona:ro
       - caddy_data:/data
       - caddy_config:/config
 

@@ -1,4 +1,10 @@
-/** Prosty licznik prób w pamięci (okno stałe). Wystarcza dla jednego procesu; po restarcie liczniki się zerują. */
+/**
+ * Prosty licznik prób w pamięci (okno stałe). Wystarcza dla jednego procesu; po restarcie liczniki się zerują.
+ * Klucze (zawierają adres IP albo e-mail) trzymamy wyłącznie jako skrót HMAC z losowym sekretem tego procesu –
+ * w pamięci serwera nie ma samych adresów (tak opisuje to polityka prywatności).
+ */
+import { createHmac, randomBytes } from 'node:crypto';
+
 interface Bucket {
   count: number;
   resetAt: number;
@@ -9,14 +15,20 @@ const MAX_KEYS = 20_000;
 export class RateLimiter {
   private readonly buckets = new Map<string, Bucket>();
   private readonly now: () => number;
+  private readonly secret = randomBytes(32);
 
   constructor(now: () => number = Date.now) {
     this.now = now;
   }
 
+  private digest(key: string): string {
+    return createHmac('sha256', this.secret).update(key).digest('base64url');
+  }
+
   /** Zalicza próbę. Zwraca 0, gdy wolno, albo liczbę sekund do odczekania, gdy limit został przekroczony. */
-  hit(key: string, limit: number, windowMs: number): number {
+  hit(rawKey: string, limit: number, windowMs: number): number {
     const now = this.now();
+    const key = this.digest(rawKey);
     let bucket = this.buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
       if (this.buckets.size >= MAX_KEYS) this.sweep(now);
@@ -28,8 +40,8 @@ export class RateLimiter {
   }
 
   /**
-   * Usuwa wygasłe liczniki. Serwer woła to co minutę – klucze zawierają adres IP albo e-mail, więc nie mogą
-   * zostawać w pamięci dłużej, niż trwa okno limitu (najwyżej godzina).
+   * Usuwa wygasłe liczniki. Serwer woła to co minutę – liczniki nie zostają w pamięci dłużej,
+   * niż trwa okno limitu (najwyżej godzina).
    */
   purge(now: number = this.now()): void {
     for (const [key, bucket] of this.buckets) if (bucket.resetAt <= now) this.buckets.delete(key);

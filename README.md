@@ -22,7 +22,7 @@ npm run app:export:web     # build produkcyjny → apps/app/dist (z meta, czcion
 node apps/app/scripts/smoke-test.mjs   # test dymny gotowego buildu
 ```
 
-Każdy push na `main` uruchamia testy, kontrolę typów, build i test dymny, składa paczkę na hosting (strona + serwer kont) i – gdy w repozytorium są sekrety FTP – wgrywa ją na `drukstudio.site` (`.github/workflows/publish.yml`, opis: [apps/hosting/README.md](./apps/hosting/README.md)).
+Każdy push na `main` uruchamia testy, kontrolę typów, build i test dymny, publikuje gotową stronę na gałęzi `strona`, skąd serwer VPS pod `drukstudio.site` sam ją pobiera w ciągu 10 minut (`.github/workflows/publish.yml`, opis: [apps/api/README.md](./apps/api/README.md#strona-i-konta-pod-drukstudiosite)). Powstaje też paczka na zwykły hosting z FTP ([apps/hosting](./apps/hosting/README.md)).
 
 ## Publikacja
 
@@ -30,7 +30,7 @@ Gotowe teksty postów, odpowiedzi na pytania i lista kontrolna: [docs/PUBLIKACJA
 
 - Kontakt i dane właściciela: `apps/app/src/config/site.ts`.
 - Regulamin i polityka prywatności: `apps/app/src/features/legal/legal-texts.ts`.
-- Konta: adres serwera w `.github/workflows/publish.yml` (`EXPO_PUBLIC_API_URL`; pusty = konta wyłączone). Serwer kont leży na tym samym hostingu co strona – [apps/hosting/README.md](./apps/hosting/README.md); wersja na VPS – [apps/api/README.md](./apps/api/README.md).
+- Konta: adres serwera w `.github/workflows/publish.yml` (`EXPO_PUBLIC_API_URL`; pusty = konta wyłączone). Serwer kont działa na tym samym VPS co strona – [apps/api/README.md](./apps/api/README.md); wersja na zwykły hosting – [apps/hosting/README.md](./apps/hosting/README.md).
 - Link do obliczenia: `poligraficzny?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9` (starsze linki z adresu głównego nadal działają) (`apps/app/src/lib/calc-link.ts`).
 
 ## Struktura

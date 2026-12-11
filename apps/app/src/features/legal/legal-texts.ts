@@ -17,10 +17,12 @@ import { ACCOUNTS_ENABLED, contactLine, SITE } from '@/config/site';
 import { HISTORY_LIMIT } from '@/store/app-store';
 
 /**
- * Fakty o serwerze kont podawane w dokumentach. Muszą zgadzać się z serwerem na hostingu
- * (apps/hosting/ftp/www/api/src/app.php) i z apps/api/src/app.ts (SESSION_TTL, MAX_SESSIONS,
- * RESET_TTL_MINUTES) – przy zmianie trzeba poprawić wszystkie miejsca. Opis liczników prób
- * i dzienników dotyczy serwera na hostingu – to z niego korzysta strona.
+ * Fakty o serwerze kont podawane w dokumentach. Muszą zgadzać się z apps/api/src/app.ts (serwer VPS,
+ * z którego korzysta strona) i z wersją na zwykły hosting (apps/hosting/ftp/www/api/src/app.php):
+ * SESSION_TTL, MAX_SESSIONS, RESET_TTL_MINUTES – przy zmianie trzeba poprawić wszystkie miejsca.
+ * Opis dzienników w punkcie „Hosting” dotyczy serwera VPS (Caddy bez dziennika odwiedzin, logi Dockera
+ * o stałym rozmiarze – apps/api/docker-compose.yml). Przeniesienie strony na hosting współdzielony
+ * wymaga zmiany tego punktu (dostawca prowadzi tam własne dzienniki).
  */
 const SESSION_DAYS = 60;
 const MAX_SESSIONS = 20;
@@ -218,7 +220,7 @@ export function privacySections(): LegalSection[] {
                 `Nowe hasło: gdy poprosisz o link do ustawienia hasła, serwer przechowuje skrót jednorazowego kodu z tego linku. Kod jest ważny ${RESET_LINK_MINUTES} minut; po użyciu albo wygaśnięciu jest usuwany.`,
                 'Dane synchronizowane: ustawienia (w tym dane firmy, jeśli wpiszesz je do wydruków), własne formaty i arkusze oraz zapisana historia obliczeń, razem z datami ich zmian. Po usunięciu pozycji serwer przechowuje – najdłużej przez 180 dni – sam jej identyfikator i datę usunięcia, aby usunięcie dotarło na pozostałe urządzenia. Bieżące, niezapisane obliczenie nie jest wysyłane.',
                 'Cel i podstawa: prowadzenie konta, udostępnienie funkcji dostępnych po zalogowaniu (generator specyfikacji, baza drukarni, historia obliczeń) i synchronizacja danych między Twoimi urządzeniami (art. 6 ust. 1 lit. b RODO – wykonanie umowy o prowadzenie konta) oraz ochrona kont przed nieuprawnionym dostępem, w tym ograniczanie liczby prób logowania (art. 6 ust. 1 lit. f RODO – prawnie uzasadniony interes). Podanie danych jest dobrowolne, ale konieczne do założenia konta.',
-                'Ochrona przed nadużyciami: serwer kont liczy próby sprawdzenia adresu, logowania, rejestracji i ustawiania nowego hasła. Liczniki są powiązane z adresem IP, a przy logowaniu i prośbie o nowe hasło także z wpisanym adresem e-mail, ale serwer zapisuje je wyłącznie w postaci skrótu kryptograficznego – bez samego adresu IP i adresu e-mail. Wygasają najpóźniej po godzinie; wygasłe liczniki serwer usuwa przy kolejnym liczeniu prób. Serwer kont nie prowadzi własnego dziennika żądań, a do dziennika błędów zapisuje tylko opis błędu – bez adresów IP i adresów e-mail. Dostawca hostingu, na którym działa serwer kont, jak każdy serwer WWW może rejestrować w swoich dziennikach adres IP, datę i adres żądania oraz informacje o przeglądarce; adresy żądań do serwera kont nie zawierają adresu e-mail, hasła ani zapisanych danych.',
+                `Ochrona przed nadużyciami: serwer kont liczy próby sprawdzenia adresu, logowania, rejestracji i ustawiania nowego hasła. Liczniki są powiązane z adresem IP, a przy logowaniu i prośbie o nowe hasło także z wpisanym adresem e-mail, ale serwer przechowuje je wyłącznie w postaci skrótu kryptograficznego – bez samego adresu IP i adresu e-mail. Wygasają najpóźniej po godzinie i są wtedy usuwane. Do swojego dziennika serwer kont zapisuje najwyżej datę, rodzaj i wynik żądania, a przy błędzie – jego opis; nie zapisuje adresów IP ani adresów e-mail. Adresy żądań do serwera kont nie zawierają adresu e-mail, hasła ani zapisanych danych. Dzienniki serwera WWW opisuje pkt ${no('hosting')}.`,
                 `Miejsce i odbiorcy: dane konta są przechowywane na serwerze, który Administrator wynajmuje w firmie ${SITE.accountsHost}; dostawca serwera przetwarza je wyłącznie na nasze zlecenie. Połączenie z serwerem jest szyfrowane (HTTPS). Danych konta nie udostępniamy innym podmiotom i nie używamy ich do marketingu. Na adres e-mail konta wysyłamy tylko wiadomości dotyczące konta – np. link do ustawienia nowego hasła, o który poprosisz – za pośrednictwem dostawcy poczty Administratora.`,
                 'Czas: dane konta przechowujemy do chwili jego usunięcia. Konto usuniesz samodzielnie (Profil › Usuń konto) – serwer od razu usuwa konto, sesje i zsynchronizowane dane. Kopie zapasowe bazy, jeśli je wykonujemy, przechowujemy nie dłużej niż 30 dni. Dane zapisane na Twoim urządzeniu pozostają, dopóki sam ich nie usuniesz.',
                 'Na urządzeniu, na którym się zalogujesz, przeglądarka przechowuje klucz logowania oraz adres e-mail i nazwę konta (pamięć lokalna, bez plików cookies) – szczegóły zawiera Polityka cookies. Wylogowanie usuwa je z urządzenia.',
@@ -232,7 +234,7 @@ export function privacySections(): LegalSection[] {
         paragraphs: [
           'Kopiowanie wyniku lub specyfikacji, pobranie karty zlecenia jako PDF, eksport historii do pliku CSV oraz drukowanie odbywają się na Twoim urządzeniu (schowek, okno drukowania, pobrany plik).',
           '„Udostępnij” otwiera okno udostępniania Twojego urządzenia, a „Wyślij e-mailem” – Twój program pocztowy z gotową treścią. Serwis sam niczego nie wysyła. Jeśli przekażesz te treści dalej, np. komunikatorem lub e-mailem, dzieje się to poza Serwisem – na zasadach aplikacji lub usługi, której użyjesz.',
-          `Link do obliczenia lub specyfikacji zawiera wpisane parametry (np. wymiary, nakład, arkusz) w adresie strony. Gdy ktoś otworzy taki link, adres razem z parametrami trafia do serwera hostingu (pkt ${no('hosting')}).`,
+          `Link do obliczenia lub specyfikacji zawiera wpisane parametry (np. wymiary, nakład, arkusz) w adresie strony. Gdy ktoś otworzy taki link, adres razem z parametrami trafia do serwera, na którym działa Serwis (pkt ${no('hosting')}).`,
           'Odnośniki w bazie drukarni otwierają zewnętrzne strony lub aplikacje (przeglądarkę, telefon, program pocztowy). Od tej chwili obowiązują zasady prywatności tych stron i usług.',
         ],
       },
@@ -240,8 +242,8 @@ export function privacySections(): LegalSection[] {
         key: 'hosting',
         title: 'Hosting',
         paragraphs: [
-          `Serwis działa na hostingu, który Administrator wynajmuje w firmie ${SITE.accountsHost}; serwery znajdują się w Unii Europejskiej. Jak każdy serwer WWW, hosting zapisuje w dziennikach adres IP, datę i godzinę, adres otwieranej strony oraz informacje o przeglądarce – w celu dostarczenia strony i zapewnienia bezpieczeństwa (art. 6 ust. 1 lit. f RODO – prawnie uzasadniony interes polegający na bezpiecznym działaniu Serwisu).`,
-          'Dostawca hostingu przetwarza dane zapisane na hostingu na zlecenie Administratora. Dzienniki serwera prowadzi także na własne potrzeby – bezpieczeństwo usługi i obowiązki wynikające z przepisów – i przechowuje je przez okres wynikający ze swoich zasad. Administrator ma wgląd w dzienniki w panelu hostingu i korzysta z nich tylko wtedy, gdy jest to potrzebne do usunięcia błędu albo wyjaśnienia nadużycia. Nie łączy ich z innymi danymi i nie używa ich do analityki ani marketingu.',
+          `Serwis – strona${ACCOUNTS_ENABLED ? ' i serwer kont' : ''} – działa na serwerze, który Administrator wynajmuje w firmie ${SITE.accountsHost}; serwer znajduje się w Unii Europejskiej. Dostawca serwera przetwarza zapisane na nim dane wyłącznie na zlecenie Administratora.`,
+          'Serwer WWW nie prowadzi dziennika odwiedzin – nie zapisuje adresów IP, otwieranych stron ani informacji o przeglądarce. Gdy przy obsłudze żądania wystąpi błąd, do dziennika błędów mogą trafić dane tego żądania (np. adres IP i adres strony) – w celu usunięcia usterki i ochrony przed nadużyciami (art. 6 ust. 1 lit. f RODO – prawnie uzasadniony interes polegający na bezpiecznym działaniu Serwisu). Dziennik ma stały, niewielki rozmiar, a najstarsze wpisy są w nim na bieżąco nadpisywane. Nie łączymy go z innymi danymi i nie używamy do analityki ani marketingu.',
         ],
       },
       {
@@ -262,7 +264,7 @@ export function privacySections(): LegalSection[] {
           'Baza drukarni zawiera nazwy firm, miejscowości i województwa, adresy, służbowe numery telefonów, adresy e-mail i strony internetowe drukarni oraz rodzaje druku i krótki opis oferty. Jeśli drukarnię prowadzi osoba fizyczna (np. w ramach jednoosobowej działalności gospodarczej), część tych informacji może stanowić jej dane osobowe.',
           'Źródło danych: publicznie dostępne strony internetowe drukarni. Zbieramy wyłącznie dane kontaktowe i informacje o ofercie, które firma sama opublikowała dla klientów. Ponieważ indywidualne powiadomienie każdej firmy wymagałoby niewspółmiernie dużego wysiłku, informacje wymagane przez art. 14 RODO udostępniamy publicznie w tym punkcie (art. 14 ust. 5 lit. b RODO).',
           'Cel i podstawa: udostępnienie bezpłatnej, informacyjnej listy drukarni (art. 6 ust. 1 lit. f RODO – prawnie uzasadniony interes polegający na ułatwieniu kontaktu z firmami poligraficznymi). Lista nie jest reklamą ani rankingiem i nie służy do wysyłania ofert.',
-          `${ACCOUNTS_ENABLED ? `Odbiorcy: Serwis pokazuje bazę zalogowanym użytkownikom; dane bazy są częścią plików strony przechowywanych u dostawcy hostingu (pkt ${no('hosting')}).` : `Odbiorcy: użytkownicy Serwisu oraz dostawca hostingu (pkt ${no('hosting')}).`} Dane przechowujemy do czasu zgłoszenia sprzeciwu lub prośby o usunięcie albo do chwili, gdy okażą się nieaktualne.`,
+          `${ACCOUNTS_ENABLED ? `Odbiorcy: Serwis pokazuje bazę zalogowanym użytkownikom; dane bazy są częścią plików strony przechowywanych na serwerze Serwisu (pkt ${no('hosting')}).` : `Odbiorcy: użytkownicy Serwisu oraz dostawca serwera (pkt ${no('hosting')}).`} Dane przechowujemy do czasu zgłoszenia sprzeciwu lub prośby o usunięcie albo do chwili, gdy okażą się nieaktualne.`,
           `Drukarnia może w każdej chwili zażądać sprostowania lub usunięcia wpisu albo wnieść sprzeciw wobec przetwarzania – wystarczy napisać na adres kontaktowy Serwisu. Wpis poprawiamy lub usuwamy bez zbędnej zwłoki, najpóźniej w ciągu miesiąca.${accountNote('Konto nie jest do tego potrzebne – na prośbę przesyłamy też treść wpisu.')}`,
         ],
       },
@@ -304,8 +306,8 @@ export function cookiesSections(): LegalSection[] {
         paragraphs: [
           `Serwis „${SITE.name}” nie zapisuje i nie odczytuje żadnych plików cookies – ani własnych, ani podmiotów trzecich. Nie ma cookies analitycznych, reklamowych, społecznościowych ani służących do śledzenia.`,
           ACCOUNTS_ENABLED
-            ? 'Serwis nie łączy się z serwerami firm trzecich (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Serwer kont, z którym Serwis łączy się, gdy korzystasz z konta, też nie ustawia cookies – logowanie działa bez nich. Według naszego sprawdzenia serwer hostingu również nie ustawia plików cookies przy otwieraniu Serwisu.'
-            : 'Serwis nie łączy się z zewnętrznymi serwerami (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Według naszego sprawdzenia serwer hostingu również nie ustawia plików cookies przy otwieraniu Serwisu.',
+            ? 'Serwis nie łączy się z serwerami firm trzecich (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Serwer kont, z którym Serwis łączy się, gdy korzystasz z konta, też nie ustawia cookies – logowanie działa bez nich. Serwer, na którym działa Serwis, również nie ustawia plików cookies.'
+            : 'Serwis nie łączy się z zewnętrznymi serwerami (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Serwer, na którym działa Serwis, również nie ustawia plików cookies.',
         ],
       },
       {
