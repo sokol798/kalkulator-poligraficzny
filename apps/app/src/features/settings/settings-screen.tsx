@@ -97,6 +97,28 @@ export function Item({ icon, title, hint, value, onPress, last, right, danger }:
 
 export function SettingsScreen() {
   const theme = useTheme();
+  return (
+    <Screen
+      header={
+        <View style={styles.header}>
+          <IconButton accessibilityLabel="Zamknij ustawienia" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+            <CloseIcon color={theme.ink} />
+          </IconButton>
+          <Text variant="headerTitle" accessibilityRole="header" aria-level={1} style={styles.headerTitle}>
+            {t.settings.title}
+          </Text>
+          <IconButton accessibilityLabel={`O ${SITE.name}`} onPress={() => router.push('/o-kalkulatorze')}>
+            <InfoIcon color={theme.ink} size={20} />
+          </IconButton>
+        </View>
+      }>
+      <SettingsBody />
+    </Screen>
+  );
+}
+
+/** Lista ustawień bez ramki ekranu. `embedded` = zakładka w profilu: bez pozycji konta (jest w zakładce Profil). */
+export function SettingsBody({ embedded }: { embedded?: boolean }) {
   const unit = useUnit();
   const s = useAppStore((x) => x.settings);
   const mySheets = useAppStore((x) => x.sheets);
@@ -116,21 +138,8 @@ export function SettingsScreen() {
   const pct = (v: number) => `${String(v).replace('.', ',')} %`;
 
   return (
-    <Screen
-      header={
-        <View style={styles.header}>
-          <IconButton accessibilityLabel="Zamknij ustawienia" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
-            <CloseIcon color={theme.ink} />
-          </IconButton>
-          <Text variant="headerTitle" accessibilityRole="header" aria-level={1} style={styles.headerTitle}>
-            {t.settings.title}
-          </Text>
-          <IconButton accessibilityLabel={`O ${SITE.name}`} onPress={() => router.push('/o-kalkulatorze')}>
-            <InfoIcon color={theme.ink} size={20} />
-          </IconButton>
-        </View>
-      }>
-      {ACCOUNTS_ENABLED ? (
+    <>
+      {ACCOUNTS_ENABLED && !embedded ? (
         <Group>
           <Item
             icon={(c) => <UserIcon color={c} size={ICON} />}
@@ -207,7 +216,7 @@ export function SettingsScreen() {
       </Group>
 
       <Label style={{ textAlign: 'center', marginTop: spacing.sm }}>{`${SITE.name} · ${t.settings.version} ${SITE.version}`}</Label>
-    </Screen>
+    </>
   );
 }
 

@@ -211,6 +211,27 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
       (await guestDrawer.getByRole('link', { name: 'Specyfikacja do druku – po zalogowaniu' }).count()) === 1 && (await guestDrawer.getByRole('link', { name: 'Baza drukarni – po zalogowaniu' }).count()) === 1 && (await guestDrawer.getByRole('link', { name: 'Historia – po zalogowaniu' }).count()) === 1 && /Zobaczysz je po zalogowaniu\./.test(guestDrawerText) && /Miej wszystko w jednym miejscu/.test(guestDrawerText) && !/Ulotka gościa/.test(guestDrawerText),
       'gość: w menu kłódki przy specyfikacji, bazie drukarni i historii, bez ostatnich obliczeń',
     );
+    check((await guestDrawer.getByRole('button', { name: 'Profil', exact: true }).count()) === 1 && (await guestDrawer.getByRole('button', { name: 'Ustawienia', exact: true }).count()) === 0, 'gość: na dole menu jest przycisk profilu zamiast zębatki ustawień');
+    await guestDrawer.getByRole('button', { name: 'Profil', exact: true }).click();
+    await g.waitForTimeout(700);
+    const tabs = g.getByRole('radio');
+    check(g.url().endsWith('/profil') && (await tabs.allInnerTexts()).join('|') === 'Profil|Historia|Ustawienia|Aktywność' && /Miej wszystko w jednym miejscu/.test(await body(g)) && (await g.getByRole('button', { name: 'Zaloguj się lub załóż konto' }).count()) === 1, 'gość: profil ma zakładki Profil, Historia, Ustawienia, Aktywność i zachętę do zalogowania');
+    await g.getByRole('radio', { name: 'Historia', exact: true }).click();
+    await g.waitForTimeout(400);
+    check(/tab=historia$/.test(g.url()) && /Historia jest dla zalogowanych/.test(await body(g)) && /Na tym urządzeniu: 2 zapisane obliczenia/.test(await body(g)), 'gość › profil › Historia: zachęta do zalogowania (zakładka w adresie strony)');
+    await g.getByRole('radio', { name: 'Aktywność', exact: true }).click();
+    await g.waitForTimeout(400);
+    check(/Aktywność jest dla zalogowanych/.test(await body(g)) && !/Podsumowanie|Konto od/.test(await body(g)), 'gość › profil › Aktywność: zachęta do zalogowania');
+    await g.getByRole('radio', { name: 'Ustawienia', exact: true }).click();
+    await g.waitForTimeout(400);
+    const profileSettings = await body(g);
+    check(['Biblioteka', 'Dane firmy na wydrukach', 'Spady', 'Motyw', 'Regulamin', 'Usuń dane z tego urządzenia'].every((x) => profileSettings.includes(x)), 'gość › profil › Ustawienia: ustawienia działają bez konta');
+    await g.getByRole('button', { name: /^Motyw/ }).click();
+    await g.waitForTimeout(500);
+    check(g.url().endsWith('/settings/theme') && /Czarny/.test(await body(g)), 'profil › Ustawienia › Motyw otwiera podstronę ustawień');
+    await g.goBack();
+    await g.waitForTimeout(500);
+    check(/\/profil\?tab=ustawienia$/.test(g.url()) && (await g.getByRole('radio', { name: 'Ustawienia', exact: true }).getAttribute('aria-checked')) === 'true', '„wstecz” wraca do zakładki Ustawienia w profilu');
     await g.goto(`${url}settings`, { waitUntil: 'networkidle' });
     await g.waitForTimeout(400);
     const guestSettings = await body(g);
@@ -320,7 +341,7 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     check(sb.signedIn && sb.history.join() === 'h-test-2,h-test-1' && sb.formats.join() === 'f-test-1' && sb.sheets.join() === 's-test-1', 'drugie urządzenie: po zalogowaniu są historia, format i arkusz z konta');
     check(sb.settings.companyName === 'Drukarnia A' && sb.settings.bleed === 5, 'drugie urządzenie: ustawienia z konta');
     check((await banner.getByRole('button', { name: /^Konto: Anna Nowak/ }).count()) === 1 && (await banner.getByRole('button', { name: 'Zaloguj się', exact: true }).count()) === 0, 'komputer: zamiast przycisków logowania jest awatar konta');
-    check((await sideNav.getByRole('link', { name: /^Konto: Anna Nowak/ }).count()) === 1 && !/Miej wszystko w jednym miejscu/.test(await sideNav.innerText()), 'komputer: menu boczne pokazuje zalogowane konto zamiast zachęty');
+    check((await sideNav.getByRole('button', { name: 'Profil: Anna Nowak', exact: true }).count()) === 1 && !/Miej wszystko w jednym miejscu/.test(await sideNav.innerText()), 'komputer: menu boczne pokazuje przycisk profilu z awatarem zamiast zachęty');
     check((await sideNav.getByRole('link', { name: /– po zalogowaniu$/ }).count()) === 0 && (await sideNav.getByRole('link', { name: 'Specyfikacja do druku', exact: true }).count()) === 1 && (await sideNav.getByRole('link', { name: 'Baza drukarni', exact: true }).count()) === 1 && (await sideNav.getByRole('link', { name: 'Historia', exact: true }).count()) === 1, 'komputer: po zalogowaniu kłódki znikają');
 
     // Zmiany na B: usunięcie własnego formatu i zmiana motywu.
@@ -404,6 +425,28 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await signIn(mail, EMAIL, PASS3);
     await synced(mail);
     check(mail.url().endsWith('/profil') && (await store(mail)).history.length === 2, 'logowanie hasłem z linku; dane z konta są na nowym urządzeniu');
+
+    /* ——— Zalogowany: profil z zakładkami ——— */
+    check((await mail.getByRole('radio').allInnerTexts()).join('|') === 'Profil|Historia|Ustawienia|Aktywność' && (await mail.getByRole('radio', { name: 'Profil', exact: true }).getAttribute('aria-checked')) === 'true', 'profil: zakładki Profil, Historia, Ustawienia, Aktywność');
+    await mail.getByRole('radio', { name: 'Historia', exact: true }).click();
+    await mail.waitForTimeout(400);
+    check((await mail.getByRole('button', { name: 'Zapisz w historii', exact: true }).count()) === 2 && (await mail.getByRole('button', { name: 'Powtórz' }).count()) === 2, 'profil › Historia: obliczenia z konta');
+    await mail.getByRole('radio', { name: 'Aktywność', exact: true }).click();
+    await mail.waitForTimeout(400);
+    const activity = await body(mail);
+    check(/Podsumowanie/.test(activity) && /2\s+obliczenia w historii/.test(activity) && /z ostatnich 30 dni/.test(activity) && /Konto od/.test(activity) && /Ostatnia synchronizacja/.test(activity) && /Ostatnie obliczenia/i.test(activity) && (await mail.getByRole('button', { name: /^Obliczenie A5/ }).count()) === 2, 'profil › Aktywność: podsumowanie, konto i ostatnie obliczenia');
+    await mail.getByRole('button', { name: /^Obliczenie A5/ }).first().click();
+    await mail.waitForTimeout(600);
+    check(mail.url().endsWith('/card') && /Razem do zamówienia/.test(await body(mail)), 'profil › Aktywność: obliczenie otwiera kartę zlecenia');
+    await mail.goto(`${url}profil?tab=ustawienia`, { waitUntil: 'networkidle' });
+    await mail.waitForTimeout(500);
+    check((await mail.getByRole('radio', { name: 'Ustawienia', exact: true }).getAttribute('aria-checked')) === 'true' && /Zapisuj automatycznie/.test(await body(mail)) && !/dane zapisują się na koncie/.test(await body(mail)), 'profil › Ustawienia (link bezpośredni): opcje historii, bez osobnej pozycji konta');
+    await mail.goto(url, { waitUntil: 'networkidle' });
+    await mail.getByRole('button', { name: 'Otwórz menu' }).click();
+    await mail.waitForTimeout(400);
+    check((await mail.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Profil: Drukarnia Nowak', exact: true }).innerText()).trim() === 'DN', 'zalogowany: przycisk profilu w menu pokazuje awatar (inicjały)');
+    await mail.keyboard.press('Escape');
+    await mail.waitForTimeout(300);
 
     /* ——— Zalogowany: specyfikacja, baza drukarni i historia są otwarte ——— */
     await testSpec(mail);

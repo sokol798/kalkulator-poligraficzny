@@ -95,7 +95,7 @@ const PAGE_TITLES = {
   rejestracja: 'Nowe konto – DrukStudio',
   'reset-hasla': 'Nowe hasło – DrukStudio',
   'nowe-haslo': 'Ustaw nowe hasło – DrukStudio',
-  profil: 'Konto – DrukStudio',
+  profil: 'Profil – DrukStudio',
 };
 /** Poradniki (te same dane co na stronach): tytuł, opis i pytania FAQ dla wyszukiwarek. */
 const GUIDES = JSON.parse(fs.readFileSync(path.join(appDir, 'src/features/guides/guides.json'), 'utf8'));

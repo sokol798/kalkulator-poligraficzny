@@ -215,25 +215,8 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
           </View>
         ) : null}
 
-        {!ACCOUNTS_ENABLED || !accountKnown ? null : account ? (
-          <Pressable
-            onPress={go('/profil')}
-            accessibilityRole="link"
-            accessibilityLabel={`Konto: ${account.name || account.email}`}
-            aria-current={pathname === '/profil' ? 'page' : undefined}
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.account, { backgroundColor: hovered || pathname === '/profil' ? theme.field : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
-            <Avatar user={account} size={36} />
-            <View style={styles.accountText}>
-              <Text variant="bodySemibold" numberOfLines={1}>
-                {account.name || account.email}
-              </Text>
-              <Text variant="small" color="muted" numberOfLines={1}>
-                {account.name ? account.email : 'konto i synchronizacja'}
-              </Text>
-            </View>
-            <ChevronRight color={theme.muted} />
-          </Pressable>
-        ) : choosing || onSignInPage ? null : screenHeight >= 700 ? (
+        {/* Zalogowana osoba ma swój profil pod awatarem na dole menu – zachęta jest tylko dla niezalogowanych. */}
+        {!ACCOUNTS_ENABLED || !accountKnown || account || choosing || onSignInPage ? null : screenHeight >= 700 ? (
           <View style={[styles.promo, { backgroundColor: theme.field }]}>
             <Text variant="bodySemibold">Miej wszystko w jednym miejscu</Text>
             <Text variant="small" color="muted">
@@ -270,9 +253,16 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
               Nowe obliczenie
             </Text>
           </Pressable>
-          <IconButton accessibilityLabel={t.settings.title} onPress={go('/settings')} size={48}>
-            <GearIcon color={theme.ink} size={22} />
-          </IconButton>
+          {ACCOUNTS_ENABLED ? (
+            // Profil – jedno miejsce na konto, historię, ustawienia i aktywność (zamiast osobnego przycisku ustawień).
+            <IconButton accessibilityLabel={account ? `Profil: ${account.name || account.email}` : 'Profil'} onPress={go('/profil')} size={48}>
+              {account ? <Avatar user={account} size={34} /> : <UserIcon color={theme.ink} size={22} />}
+            </IconButton>
+          ) : (
+            <IconButton accessibilityLabel={t.settings.title} onPress={go('/settings')} size={48}>
+              <GearIcon color={theme.ink} size={22} />
+            </IconButton>
+          )}
         </View>
     </>
   );

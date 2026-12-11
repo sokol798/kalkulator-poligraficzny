@@ -20,12 +20,35 @@ export function HistoryScreen() {
   const access = useMemberAccess();
   // Wpisy zapisane przed wprowadzeniem kont (albo pozostałe po wylogowaniu) zostają na urządzeniu.
   const waiting = useAppStore((s) => s.history.length);
-  if (access === 'granted') return <HistoryList />;
+  if (access === 'granted') {
+    return (
+      <Screen footer header={<StackHeader title={t.history.title} right={<Label>{t.history.range}</Label>} />}>
+        <HistoryBody />
+      </Screen>
+    );
+  }
   const note = waiting ? `Na tym urządzeniu: ${waiting} ${plural(waiting, 'zapisane obliczenie', 'zapisane obliczenia', 'zapisanych obliczeń')} – zobaczysz je po zalogowaniu.` : undefined;
   return <Screen footer header={<StackHeader title={t.history.title} />}>{access === 'locked' ? <MembersGate feature="history" note={note} /> : null}</Screen>;
 }
 
-function HistoryList() {
+/** Historia bez ramki ekranu – zakładka w profilu. Osobie bez konta pokazuje zachętę do zalogowania. */
+export function HistorySection() {
+  const access = useMemberAccess();
+  const waiting = useAppStore((s) => s.history.length);
+  if (access === 'granted') return <HistoryBody />;
+  if (access !== 'locked') return null;
+  const note = waiting ? `Na tym urządzeniu: ${waiting} ${plural(waiting, 'zapisane obliczenie', 'zapisane obliczenia', 'zapisanych obliczeń')} – zobaczysz je po zalogowaniu.` : undefined;
+  return <MembersGate feature="history" note={note} />;
+}
+
+/** Otwiera zapisane obliczenie na karcie zlecenia. */
+export function openHistoryEntry(h: HistoryEntry): void {
+  useAppStore.getState().loadInputs(h.inputs);
+  useAppStore.setState({ currentEntryId: h.id });
+  router.push('/card');
+}
+
+function HistoryBody() {
   const theme = useTheme();
   const history = useAppStore((s) => s.history);
   const { loadInputs, toggleStar } = useAppStore();
@@ -43,18 +66,14 @@ function HistoryList() {
     ].filter((x) => x.items.length);
   }, [history, filter]);
 
-  const open = (h: HistoryEntry) => {
-    loadInputs(h.inputs);
-    useAppStore.setState({ currentEntryId: h.id });
-    router.push('/card');
-  };
+  const open = openHistoryEntry;
   const repeat = (h: HistoryEntry) => {
     loadInputs(h.inputs);
     router.navigate(CALC_ROUTE);
   };
 
   return (
-    <Screen footer header={<StackHeader title={t.history.title} right={<Label>{t.history.range}</Label>} />}>
+    <>
       <Segmented<Filter> surface value={filter} onChange={setFilter} options={[{ value: 'all', label: t.history.all }, { value: 'starred', label: t.history.starred }]} />
       {groups.length === 0 ? <Empty>{filter === 'starred' ? t.history.emptyStarred : t.history.empty}</Empty> : null}
       {groups.map((g) => (
@@ -83,7 +102,7 @@ function HistoryList() {
           ))}
         </View>
       ))}
-    </Screen>
+    </>
   );
 }
 

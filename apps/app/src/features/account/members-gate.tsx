@@ -1,7 +1,7 @@
-/** Karta „tylko dla zalogowanych” – pokazywana zamiast specyfikacji do druku, bazy drukarni i historii osobie bez konta. */
+/** Karta „tylko dla zalogowanych” – pokazywana osobie bez konta zamiast specyfikacji do druku, bazy drukarni, historii i (w profilu) danych konta oraz aktywności. */
 import { StyleSheet, View } from 'react-native';
 
-import { LockIcon } from '@/components/icons';
+import { LockIcon, UserIcon } from '@/components/icons';
 import { Card, Label, PillButton, Text } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -9,6 +9,14 @@ import { useTheme } from '@/theme/use-theme';
 import { openMembersDialog } from './auth-dialog';
 
 const COPY = {
+  profile: {
+    title: 'Miej wszystko w jednym miejscu',
+    text: 'Zaloguj się albo załóż bezpłatne konto: specyfikacja do druku, baza drukarni, historia obliczeń i te same ustawienia na każdym urządzeniu.',
+  },
+  activity: {
+    title: 'Aktywność jest dla zalogowanych',
+    text: 'Zaloguj się albo załóż bezpłatne konto, żeby widzieć podsumowanie swojej pracy i ostatnie obliczenia.',
+  },
   spec: {
     title: 'Specyfikacja do druku jest dla zalogowanych',
     text: 'Zaloguj się albo załóż bezpłatne konto, żeby przygotować specyfikację pliku do druku: spady, margines bezpieczny, kolory i profil ICC.',
@@ -31,7 +39,7 @@ export function MembersGate({ feature, note }: { feature: MembersFeature; note?:
   return (
     <Card style={styles.card}>
       <View style={[styles.icon, { backgroundColor: theme.field }]}>
-        <LockIcon color={theme.ink} size={22} />
+        {feature === 'profile' ? <UserIcon color={theme.ink} size={22} /> : <LockIcon color={theme.ink} size={22} />}
       </View>
       <Text variant="item" accessibilityRole="header" aria-level={2} style={styles.center}>
         {copy.title}

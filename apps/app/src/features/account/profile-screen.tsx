@@ -1,14 +1,21 @@
-/** Profil użytkownika: dane konta, stan synchronizacji, zmiana nazwy i hasła, wylogowanie, usunięcie konta. */
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+/**
+ * Profil użytkownika – jedno miejsce na wszystko, co „moje”, w czterech zakładkach:
+ * Profil (dane konta, synchronizacja, hasło, wylogowanie, usunięcie konta), Historia, Ustawienia i Aktywność.
+ * Zakładka jest w adresie (/profil?tab=historia), więc działa odświeżenie strony i bezpośredni link.
+ * Osoba bez konta też tu wejdzie: Ustawienia działają bez logowania, pozostałe zakładki pokazują zachętę.
+ */
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CloudIcon, LockIcon, LogoutIcon, RefreshIcon, TrashIcon, UserIcon } from '@/components/icons';
+import { CloudIcon, HistoryIcon, LockIcon, LogoutIcon, RefreshIcon, TrashIcon, UserIcon } from '@/components/icons';
 import { TextField } from '@/components/text-field';
-import { Card, Label, PillButton, Screen, SectionLabel, StackHeader, Text } from '@/components/ui';
+import { Card, Empty, Label, PillButton, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED } from '@/config/site';
-import { Group, Item } from '@/features/settings/settings-screen';
-import { fmtDate, plural } from '@/lib/format';
+import { HistorySection, openHistoryEntry } from '@/features/history/history-screen';
+import { Group, Item, SettingsBody } from '@/features/settings/settings-screen';
+import { t } from '@/i18n/pl';
+import { fmtDate, fmtInt, plural } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -16,8 +23,9 @@ import { useTheme } from '@/theme/use-theme';
 import { changePassword, deleteAccount, logout, refreshUser, updateName } from './account-actions';
 import { LOGIN_ROUTE } from './account-routes';
 import { AccountsOff, Avatar, Field, FormMessage, MIN_PASSWORD, PasswordField } from './account-ui';
-import { ApiError } from './api';
+import { ApiError, type AccountUser } from './api';
 import { useAuthReady, useAuthStore } from './auth-store';
+import { MembersGate } from './members-gate';
 import { syncNow } from './sync';
 
 const ICON = 22;
@@ -26,35 +34,70 @@ const day = (ts: number) => new Date(ts).toLocaleDateString('pl-PL', { day: 'num
 
 type Panel = 'name' | 'password' | 'delete' | null;
 
+type Tab = 'profil' | 'historia' | 'ustawienia' | 'aktywnosc';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'profil', label: 'Profil' },
+  { value: 'historia', label: 'Historia' },
+  { value: 'ustawienia', label: 'Ustawienia' },
+  { value: 'aktywnosc', label: 'Aktywność' },
+];
+const RECENT = 8;
+
 export function ProfileScreen() {
-  const theme = useTheme();
   const ready = useAuthReady();
   const user = useAuthStore((s) => s.user);
   const signedIn = useAuthStore((s) => s.token != null);
-  const [panel, setPanel] = useState<Panel>(null);
-  const [leaving, setLeaving] = useState(false);
-  const [saved, setSaved] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tab: Tab = TABS.find((x) => x.value === params.tab)?.value ?? 'profil';
+  const setTab = (next: Tab) => router.setParams({ tab: next === 'profil' ? undefined : next } as never);
 
+  // Wylogowanie, usunięcie konta albo wygaśnięcie sesji na tej stronie → strona logowania (tam jest komunikat).
+  // Kto wchodzi tu bez konta, zostaje: ma zakładkę Ustawienia i zachętę do zalogowania.
+  const wasSignedIn = useRef(false);
   useEffect(() => {
-    if (ready && !signedIn) router.replace(LOGIN_ROUTE);
+    if (!ready) return;
+    if (signedIn) wasSignedIn.current = true;
+    else if (wasSignedIn.current) {
+      wasSignedIn.current = false;
+      router.replace(LOGIN_ROUTE);
+    }
   }, [ready, signedIn]);
   useEffect(() => {
     if (ready && signedIn) void refreshUser();
   }, [ready, signedIn]);
 
-  if (!ACCOUNTS_ENABLED) return <AccountsOff title="Konto" />;
+  if (!ACCOUNTS_ENABLED) return <AccountsOff title="Profil" />;
   // Do chwili odczytania stanu konta pokazujemy sam nagłówek (tak jak w gotowym HTML strony).
-  if (!ready || !user) return <Screen footer header={<StackHeader title="Konto" />} />;
+  if (!ready) return <Screen footer header={<StackHeader title="Profil" />} />;
+  const account = signedIn ? user : null;
+
+  return (
+    <Screen footer header={<StackHeader title="Profil" />}>
+      <Segmented<Tab> surface value={tab} onChange={setTab} options={TABS} />
+      {tab === 'profil' ? account ? <AccountPanel user={account} /> : <MembersGate feature="profile" /> : null}
+      {tab === 'historia' ? <HistorySection /> : null}
+      {tab === 'ustawienia' ? <SettingsBody embedded /> : null}
+      {tab === 'aktywnosc' ? account ? <ActivityPanel user={account} onAllHistory={() => setTab('historia')} /> : <MembersGate feature="activity" /> : null}
+    </Screen>
+  );
+}
+
+/** Zakładka „Profil”: dane konta, synchronizacja, hasło, wylogowanie, usunięcie konta. */
+function AccountPanel({ user }: { user: AccountUser }) {
+  const theme = useTheme();
+  const [panel, setPanel] = useState<Panel>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
 
   const toggle = (p: Exclude<Panel, null>) => () => {
     setSaved(null);
     setPanel((cur) => (cur === p ? null : p));
   };
+  // Po wylogowaniu stronę logowania otwiera ProfileScreen (reaguje na zniknięcie sesji).
   const leave = (everywhere: boolean) => async () => {
     if (leaving) return;
     setLeaving(true);
     await logout(everywhere);
-    router.replace(LOGIN_ROUTE);
   };
   const done = (message: string) => {
     setPanel(null);
@@ -62,7 +105,7 @@ export function ProfileScreen() {
   };
 
   return (
-    <Screen footer header={<StackHeader title="Konto" />}>
+    <>
       <Card style={styles.identity}>
         <Avatar user={user} size={56} />
         <View style={styles.identityText}>
@@ -100,7 +143,62 @@ export function ProfileScreen() {
       {panel === 'delete' ? <DeleteForm /> : null}
 
       <Label style={{ textAlign: 'center', color: theme.muted }}>Bieżące obliczenie zostaje tylko na urządzeniu – na konto trafia historia, własne formaty i arkusze oraz ustawienia.</Label>
-    </Screen>
+    </>
+  );
+}
+
+/** Zakładka „Aktywność”: podsumowanie pracy i ostatnie zapisane obliczenia (z danych, które już są na urządzeniu i koncie). */
+function ActivityPanel({ user, onAllHistory }: { user: AccountUser; onAllHistory: () => void }) {
+  const history = useAppStore((s) => s.history);
+  const formats = useAppStore((s) => s.formats.length);
+  const sheets = useAppStore((s) => s.sheets.length);
+  const lastSyncedAt = useAuthStore((s) => s.lastSyncedAt);
+  const monthAgo = Date.now() - 30 * 86_400_000;
+  const month = history.filter((h) => h.createdAt >= monthAgo).length;
+  const starred = history.filter((h) => h.starred).length;
+  const recent = [...history].sort((a, b) => b.createdAt - a.createdAt).slice(0, RECENT);
+
+  return (
+    <>
+      <Card>
+        <Text variant="bodySemibold" accessibilityRole="header" aria-level={2}>
+          Podsumowanie
+        </Text>
+        <View style={styles.counts}>
+          <Count value={history.length} label={`${plural(history.length, 'obliczenie', 'obliczenia', 'obliczeń')} w historii`} />
+          <Count value={month} label="z ostatnich 30 dni" />
+          <Count value={starred} label={`${plural(starred, 'zapisane', 'zapisane', 'zapisanych')} ★`} />
+        </View>
+        <View style={styles.counts}>
+          <Count value={formats} label={plural(formats, 'własny format', 'własne formaty', 'własnych formatów')} />
+          <Count value={sheets} label={plural(sheets, 'własny arkusz', 'własne arkusze', 'własnych arkuszy')} />
+        </View>
+      </Card>
+
+      <SectionLabel>Konto</SectionLabel>
+      <Group>
+        <Item icon={(c) => <UserIcon color={c} size={ICON} />} title="Konto od" value={day(user.createdAt)} />
+        <Item icon={(c) => <CloudIcon color={c} size={ICON} />} title="Ostatnia synchronizacja" value={lastSyncedAt ? fmtDate(lastSyncedAt) : '—'} last />
+      </Group>
+
+      <SectionLabel>Ostatnie obliczenia</SectionLabel>
+      {recent.length === 0 ? (
+        <Empty>Jeszcze nic tu nie ma. Zapisane obliczenia pojawią się tutaj.</Empty>
+      ) : (
+        <Group>
+          {recent.map((h) => (
+            <Item
+              key={h.id}
+              icon={(c) => <HistoryIcon color={c} size={ICON} />}
+              title={h.name || t.history.untitled(h.summary.formatName)}
+              hint={`${fmtInt(h.inputs.quantity)} szt. · ${h.summary.sheetName} · ${fmtDate(h.createdAt)}`}
+              onPress={() => openHistoryEntry(h)}
+            />
+          ))}
+          <Item icon={(c) => <HistoryIcon color={c} size={ICON} />} title="Cała historia" onPress={onAllHistory} last />
+        </Group>
+      )}
+    </>
   );
 }
 
@@ -228,7 +326,6 @@ function DeleteForm() {
     setError(null);
     try {
       await deleteAccount(password);
-      router.replace(LOGIN_ROUTE);
     } catch (err) {
       setError(errorText(err));
       setBusy(false);

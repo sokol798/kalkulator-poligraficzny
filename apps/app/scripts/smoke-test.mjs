@@ -76,7 +76,14 @@ await page.getByRole('button', { name: 'Tryb ciemny: wyłączony' }).click();
 await page.waitForTimeout(300);
 await page.getByRole('button', { name: 'Otwórz menu' }).click();
 await page.waitForTimeout(400);
-await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ustawienia' }).click();
+// Z kontami przycisk na dole menu otwiera profil (ustawienia są jego zakładką); bez kont – same ustawienia.
+if (apiUrl) {
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Profil', exact: true }).click();
+  await page.waitForTimeout(600);
+  await page.getByRole('radio', { name: 'Ustawienia', exact: true }).click();
+} else {
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ustawienia' }).click();
+}
 await page.waitForTimeout(500);
 await page.getByRole('button', { name: 'O DrukStudio' }).first().click();
 await page.waitForTimeout(600);
