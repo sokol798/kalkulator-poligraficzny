@@ -24,6 +24,8 @@ export interface Config {
   /** null = brak wysyłki e-maili (reset hasła tylko z konsoli serwera). */
   smtp: SmtpConfig | null;
   registrationOpen: boolean;
+  /** Potwierdzanie adresu e-mail kodem przy zakładaniu konta. Działa tylko razem z wysyłką e-maili (smtp). */
+  emailVerification: boolean;
   /** Największy rozmiar zsynchronizowanych danych jednego konta, w bajtach. */
   maxDocBytes: number;
 }
@@ -74,6 +76,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: flag(env.TRUST_PROXY, false),
     smtp,
     registrationOpen: flag(env.REGISTRATION, true),
+    emailVerification: smtp != null && flag(env.EMAIL_VERIFICATION, true),
     maxDocBytes: int(env.MAX_DOC_KB, 1024, 'MAX_DOC_KB') * 1024,
   };
 }

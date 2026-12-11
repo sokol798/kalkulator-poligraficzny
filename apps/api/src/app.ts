@@ -3,7 +3,9 @@
  * bo aplikacja działa pod innym adresem niż serwer.
  *
  *   GET    /v1/health                 stan serwera i dostępne funkcje
- *   POST   /v1/auth/register          { email, password, name? }      → { token, user }
+ *   POST   /v1/auth/register          { email, password, name?, codes? } → 201 { token, user }
+ *                                     albo – gdy serwer wysyła e-maile – 202 { verification } (kod na e-mail)
+ *   POST   /v1/auth/register/confirm  { email, code }                 → 201 { token, user }
  *   POST   /v1/auth/login             { email, password }             → { token, user }
  *   POST   /v1/auth/logout                                            → 204
  *   POST   /v1/auth/logout-all        wylogowanie na wszystkich urządzeniach → 204
@@ -16,16 +18,16 @@
  *   GET    /v1/sync[?since=rev]                                       → { rev, updatedAt, data } | { rev, unchanged: true }
  *   PUT    /v1/sync                   { baseRev, data }               → { rev, updatedAt } | 409 { rev, updatedAt, data }
  */
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type { Config } from './config.ts';
 import type { Store, UserRow } from './db.ts';
-import { resetPasswordMessage, type Mailer } from './mail.ts';
+import { resetPasswordMessage, verificationCodeMessage, type Mailer } from './mail.ts';
 import { DEFAULT_PARAMS, hashPassword, verifyPassword, type ScryptParams } from './passwords.ts';
 import { RateLimiter } from './rate-limit.ts';
 
-export const API_VERSION = '1.1.0';
+export const API_VERSION = '1.2.0';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -38,6 +40,11 @@ const SESSION_TTL = 60 * DAY;
 const SESSION_TOUCH = HOUR;
 const MAX_SESSIONS = 20;
 export const RESET_TTL_MINUTES = 60;
+/** Kod potwierdzający adres e-mail przy rejestracji: 4 cyfry, ważny kwadrans, najwyżej 5 prób wpisania. */
+export const CODE_TTL_MINUTES = 15;
+export const CODE_ATTEMPTS = 5;
+/** Najwyżej tyle rozpoczętych rejestracji naraz czeka na kod (najstarsze ustępują miejsca nowym). */
+const MAX_PENDING = 2000;
 const SMALL_BODY = 16 * 1024;
 
 export interface AppDeps {
@@ -49,6 +56,18 @@ export interface AppDeps {
   log?: (line: string) => void;
   /** Licznik prób. Serwer podaje własny, żeby co minutę usuwać z niego wygasłe wpisy. */
   limiter?: RateLimiter;
+}
+
+/**
+ * Rejestracja czekająca na kod z e-maila. Trzymana tylko w pamięci serwera: jeśli ktoś jej nie dokończy,
+ * adres nie trafia do bazy ani do kopii zapasowych; po ponownym uruchomieniu serwera wystarczy poprosić o nowy kod.
+ */
+interface PendingRegistration {
+  name: string;
+  passwordHash: string;
+  code: string;
+  expiresAt: number;
+  attemptsLeft: number;
 }
 
 class HttpError extends Error {
@@ -135,12 +154,24 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
   const log = deps.log ?? ((line: string) => console.log(line));
   const limiter = deps.limiter ?? new RateLimiter(now);
   const origins = new Set(config.allowedOrigins);
+  /** Nowe konto powstaje dopiero po wpisaniu kodu wysłanego na jego adres e-mail. */
+  const verifyEmail = config.emailVerification && mailer.enabled;
   /** Żądania odrzucone z powodu limitu od ostatniego wpisu w logu. */
   let limited = 0;
   let limitedLoggedAt = -Infinity;
 
   // Skrót „na niby”: przy logowaniu na nieistniejące konto liczymy go tak samo długo jak prawdziwy,
   // żeby czas odpowiedzi nie zdradzał, czy konto istnieje.
+  const pending = new Map<string, PendingRegistration>();
+  function prunePending(t: number): void {
+    for (const [email, p] of pending) if (p.expiresAt <= t) pending.delete(email);
+    // Map pamięta kolejność dodawania – pierwsze wpisy są najstarsze.
+    for (const email of pending.keys()) {
+      if (pending.size < MAX_PENDING) break;
+      pending.delete(email);
+    }
+  }
+
   let dummyHash: Promise<string> | null = null;
   const getDummyHash = () => (dummyHash ??= hashPassword(randomBytes(18).toString('base64'), params));
 
@@ -235,7 +266,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     switch (`${req.method} ${url.pathname}`) {
       case 'GET /':
       case 'GET /v1/health':
-        return { status: 200, body: { ok: true, service: 'drukstudio-api', version: API_VERSION, registration: config.registrationOpen, passwordReset: mailer.enabled } };
+        return { status: 200, body: { ok: true, service: 'drukstudio-api', version: API_VERSION, registration: config.registrationOpen, passwordReset: mailer.enabled, emailVerification: verifyEmail } };
 
       // Pierwszy krok okna „Zaloguj się lub zarejestruj”: czy dla tego adresu pokazać pole hasła, czy formularz
       // nowego konta. To samo zdradza już rejestracja („konto istnieje”), więc pilnujemy tu tylko tempa pytań.
@@ -253,9 +284,60 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         const email = parseEmail(body.email);
         const password = parsePassword(body.password, email);
         const name = parseName(body.name);
-        if (store.userByEmail(email)) throw new HttpError(409, 'email_taken', 'Konto z tym adresem e-mail już istnieje. Zaloguj się albo ustaw nowe hasło.');
+        const taken = () => new HttpError(409, 'email_taken', 'Konto z tym adresem e-mail już istnieje. Zaloguj się albo ustaw nowe hasło.');
+        if (store.userByEmail(email)) throw taken();
+        if (!verifyEmail) {
+          // Serwer bez wysyłki e-maili (albo z wyłączonym potwierdzaniem): konto powstaje od razu.
+          const t = now();
+          const user: UserRow = { id: randomUUID(), email, name, password_hash: await hashPassword(password, params), created_at: t, updated_at: t };
+          if (!store.createUser(user)) throw taken();
+          return { status: 201, body: { token: startSession(user.id), user: publicUser(user) } };
+        }
+        // Starsza wersja strony (np. otwarta w karcie od dawna) nie umie zapytać o kod.
+        if (body.codes !== true) throw new HttpError(400, 'update_required', 'Odśwież stronę, aby założyć konto – nowa wersja potwierdza adres e-mail kodem.');
+        // Najwyżej 3 kody na godzinę na jeden adres – ogranicza i zgadywanie kodu, i zasypywanie cudzej skrzynki.
+        limit(`code:${email}`, 3, HOUR);
+        const passwordHash = await hashPassword(password, params);
+        const code = String(randomInt(0, 10_000)).padStart(4, '0');
         const t = now();
-        const user: UserRow = { id: randomUUID(), email, name, password_hash: await hashPassword(password, params), created_at: t, updated_at: t };
+        prunePending(t);
+        const entry: PendingRegistration = { name, passwordHash, code, expiresAt: t + CODE_TTL_MINUTES * MINUTE, attemptsLeft: CODE_ATTEMPTS };
+        pending.set(email, entry);
+        try {
+          await mailer.send(verificationCodeMessage(email, code, CODE_TTL_MINUTES));
+        } catch (err) {
+          if (pending.get(email) === entry) pending.delete(email);
+          log(`BŁĄD wysyłki e-maila: ${err instanceof Error ? err.message : String(err)}`);
+          throw new HttpError(502, 'mail_failed', 'Nie udało się wysłać kodu na ten adres. Sprawdź adres i spróbuj ponownie za chwilę.');
+        }
+        return { status: 202, body: { verification: { sent: true, expiresInMinutes: CODE_TTL_MINUTES, digits: 4 } } };
+      }
+
+      case 'POST /v1/auth/register/confirm': {
+        if (!config.registrationOpen) throw new HttpError(403, 'registration_closed', 'Zakładanie nowych kont jest teraz wyłączone.');
+        limit(`confirm:${ip}`, 30, 15 * MINUTE);
+        const body = await readJson(req, SMALL_BODY);
+        const email = parseEmail(body.email);
+        const code = typeof body.code === 'string' ? body.code.replace(/\s+/g, '') : '';
+        const t = now();
+        const entry = pending.get(email);
+        if (!entry || entry.expiresAt <= t) {
+          pending.delete(email);
+          throw new HttpError(400, 'code_expired', 'Kod wygasł albo został już użyty. Poproś o nowy kod.');
+        }
+        // Próbę liczymy przed porównaniem; po ostatniej błędnej kod przestaje działać.
+        entry.attemptsLeft -= 1;
+        const given = Buffer.from(code.padEnd(4, ' ').slice(0, 4));
+        const ok = code.length === 4 && timingSafeEqual(given, Buffer.from(entry.code));
+        if (!ok) {
+          if (entry.attemptsLeft <= 0) {
+            pending.delete(email);
+            throw new HttpError(400, 'code_expired', 'Za dużo błędnych prób. Poproś o nowy kod.');
+          }
+          throw new HttpError(400, 'wrong_code', `Nieprawidłowy kod. Pozostało prób: ${entry.attemptsLeft}.`, { attemptsLeft: entry.attemptsLeft });
+        }
+        pending.delete(email);
+        const user: UserRow = { id: randomUUID(), email, name: entry.name, password_hash: entry.passwordHash, created_at: t, updated_at: t };
         if (!store.createUser(user)) throw new HttpError(409, 'email_taken', 'Konto z tym adresem e-mail już istnieje. Zaloguj się albo ustaw nowe hasło.');
         return { status: 201, body: { token: startSession(user.id), user: publicUser(user) } };
       }

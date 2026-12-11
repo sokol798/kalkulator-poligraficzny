@@ -107,7 +107,7 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.28)
+## 6. Ekrany i narzędzia (wersja 1.29)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
@@ -194,7 +194,8 @@ Kalkulatory, przelicznik i poradniki działają bez konta, a dane zawsze są naj
 - Hasła: scrypt (N = 2¹⁵, r = 8, p = 3) z solą, zapis `scrypt$N$r$p$sól$skrót`.
 - Sesje: losowy klucz `ds_…` w nagłówku `Authorization: Bearer`, w bazie tylko SHA-256; ważność 60 dni od ostatniego użycia, najwyżej 20 na konto. Bez cookies – strona i serwer są w różnych domenach, a CORS wpuszcza tylko adresy z `ALLOWED_ORIGINS`.
 - Zmiana hasła kończy pozostałe sesje, ustawienie hasła z linku – wszystkie. Link `…/nowe-haslo#kod=…` działa 60 minut i raz (w bazie tylko skrót kodu).
-- Ograniczanie liczby prób (w pamięci): logowanie, rejestracja, pytanie „czy konto istnieje”, przypomnienie hasła, zapis danych. Dziennik bez adresów e-mail i IP.
+- Ograniczanie liczby prób (w pamięci): logowanie, rejestracja, kody e-mail, pytanie „czy konto istnieje”, przypomnienie hasła, zapis danych. Dziennik bez adresów e-mail i IP.
+- Potwierdzanie adresu e-mail (od 1.29, serwer 1.2.0): gdy serwer ma skrzynkę (`SMTP_HOST`) i `EMAIL_VERIFICATION` nie jest `off`, `POST /v1/auth/register` (z `codes: true`) nie tworzy konta, tylko wysyła 4-cyfrowy kod (15 minut, 5 prób, 3 kody na godzinę na adres) i zwraca `202`; konto powstaje w `POST /v1/auth/register/confirm { email, code }`. Czekające rejestracje są wyłącznie w pamięci procesu. Bez skrzynki rejestracja działa jak wcześniej (`201`). Serwer na hosting (`apps/hosting`) nie potwierdza adresów.
 - `POST /v1/auth/lookup { email }` → `{ exists }` – pierwszy krok okna logowania. To, czy konto istnieje, zdradza już rejestracja („adres zajęty”), więc osobne pytanie nie ujawnia nic nowego; ma własny limit (30 na 15 minut z jednego adresu IP). Adres bez konta nie jest nigdzie zapisywany.
 - Zapis danych z kontrolą wersji: `GET /v1/sync?since=rev` i `PUT /v1/sync { baseRev, data }`; gdy ktoś zapisał wcześniej, serwer odpowiada `409` z aktualnym dokumentem.
 - Dane na dysku serwera (`DATA_DIR`, po instalatorze `/opt/drukstudio/dane`) w trzech katalogach: `uzytkownicy/konta.db` (konta, sesje, kody), `baza/dane.db` (dokumenty kont; plik dołączony przez `ATTACH`, więc dane konta usuwa `deleteUser`, a nie klucz obcy) i `kopia/` (kopia obu plików raz na dobę, robiona przez serwer i trzymana 30 dni).
@@ -218,10 +219,10 @@ Kalkulatory, przelicznik i poradniki działają bez konta, a dane zawsze są naj
 
 - `auth-store.ts` – zustand + persist `printcalc-auth`: klucz sesji, dane konta, numer wersji dokumentu, czasy zmian (`stamps`), lista usunięć, znacznik „są niewysłane zmiany”.
 - `sync.ts` – subskrybuje magazyn aplikacji i notuje czasy zmian (zawsze późniejsze od poprzednich, więc źle ustawiony zegar nie psuje kolejności); usunięcia zapisuje tylko przy zalogowanym koncie. Synchronizacja: po starcie, po zalogowaniu, 2 s po zmianie, po powrocie do karty lub sieci, co 5 minut i ręcznie. Przebieg: pobierz → połącz → zastosuj lokalnie → wyślij; przy `409` połącz jeszcze raz (do 5 prób). `401` = sesja wygasła: wylogowanie z komunikatem, dane na urządzeniu zostają.
-- `auth-flow.tsx` – formularz „Zaloguj się lub zarejestruj”: kroki e-mail → hasło albo nowe konto. Gdy serwer nie zna jeszcze `/v1/auth/lookup` (starsza wersja na VPS), pyta o hasło i zostawia link do utworzenia konta; gdy ktoś zajmie adres w trakcie rejestracji – przechodzi do hasła.
+- `auth-flow.tsx` – formularz „Zaloguj się lub zarejestruj”: kroki e-mail → hasło albo nowe konto → (gdy serwer potwierdza adresy) 4-cyfrowy kod z e-maila; komplet cyfr wysyła się sam, „Wyślij kod jeszcze raz” ponawia rejestrację. Gdy serwer nie zna jeszcze `/v1/auth/lookup` (starsza wersja na VPS), pyta o hasło i zostawia link do utworzenia konta; gdy ktoś zajmie adres w trakcie rejestracji – przechodzi do hasła.
 - `auth-dialog.tsx` – to samo jako okno nad stroną: `openAuthDialog()`, zamknięcie przez ✕, Escape, kliknięcie obok i zmianę ekranu; fokus zostaje w oknie i wraca na przycisk, który je otworzył. Kursor od razu w polu e-mail tylko na urządzeniach z klawiaturą.
 - Przyciski logowania i awatar pojawiają się dopiero po odczytaniu stanu konta z pamięci (`useAuthReady`), więc gotowy HTML ich nie zawiera i zalogowana osoba nie widzi przez chwilę „Zaloguj się”.
 - `account-actions.ts` – sprawdzenie adresu, rejestracja, logowanie, wylogowanie, profil, hasło, usunięcie konta. „Usuń dane z tego urządzenia” przy zalogowanym koncie najpierw wylogowuje – inaczej usunięcie przeszłoby na konto.
 - `api.ts` – `fetch` z limitem czasu i polskimi komunikatami błędów (`ApiError`).
 
-**Testy.** `apps/api/test` (konto, hasła, reset, synchronizacja, CORS, limity), `apps/app/tests/sync-doc.test.mjs` (łączenie danych) oraz scenariusz w przeglądarce `scripts/smoke-accounts.mjs`: test dymny uruchamia prawdziwy serwer kont na czas testu i przechodzi cały cykl na trzech „urządzeniach” (okno logowania z ekranu głównego, menu i ustawień, rejestracja, synchronizacja w obie strony, zmiana i reset hasła, wygasła sesja, usunięcie konta). Uruchamia się, gdy ustawiono `EXPO_PUBLIC_API_URL`; bez niej test sprawdza, że kont nie widać.
+**Testy.** `apps/api/test` (konto, hasła, reset, synchronizacja, CORS, limity), `apps/app/tests/sync-doc.test.mjs` (łączenie danych) oraz scenariusz w przeglądarce `scripts/smoke-accounts.mjs`: test dymny uruchamia prawdziwy serwer kont na czas testu i przechodzi cały cykl na trzech „urządzeniach” (okno logowania z ekranu głównego, menu i ustawień, rejestracja, synchronizacja w obie strony, zmiana i reset hasła, wygasła sesja, usunięcie konta). Osobno `scripts/smoke-email-code.mjs`: rejestracja z 4-cyfrowym kodem na serwerze z udawaną skrzynką (błędny kod, ponowne wysłanie, poprawny kod). Uruchamia się, gdy ustawiono `EXPO_PUBLIC_API_URL`; bez niej test sprawdza, że kont nie widać.

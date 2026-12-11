@@ -283,6 +283,7 @@ Nagłówek `X-Forwarded-For` jest potrzebny, żeby ograniczanie liczby prób log
 | `APP_URL` | adres aplikacji – do linków „ustaw nowe hasło” | `https://drukstudio.site/` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | skrzynka do wysyłki linków; puste `SMTP_HOST` = bez e-maili | puste |
 | `REGISTRATION` | `open` – każdy może założyć konto, `closed` – tylko logowanie | `open` |
+| `EMAIL_VERIFICATION` | potwierdzanie adresu e-mail 4-cyfrowym kodem przy zakładaniu konta; działa tylko z ustawioną skrzynką (`SMTP_HOST`); `off` – wyłączone | `on` |
 | `MAX_DOC_KB` | największy rozmiar danych jednego konta | `1024` |
 
 Gdy strona DrukStudio przeniesie się pod własną domenę, dopisz jej adres do `ALLOWED_ORIGINS` i zmień `APP_URL`.
@@ -294,14 +295,16 @@ Gdy strona DrukStudio przeniesie się pod własną domenę, dopisz jej adres do 
 - dane do synchronizacji: jeden dokument JSON na konto (ustawienia, własne formaty i arkusze, historia),
 - jednorazowe kody do ustawienia hasła (tylko skrót, 60 minut).
 
+Rejestracja czekająca na kod z e-maila (adres, nazwa, skrót hasła, 4-cyfrowy kod – najwyżej 15 minut i 5 prób wpisania) jest tylko w pamięci serwera: nie trafia do bazy ani do kopii, a po ponownym uruchomieniu serwera wystarczy poprosić o nowy kod.
+
 Konta, sesje i kody są w katalogu `uzytkownicy`, dane do synchronizacji – w katalogu `baza`, a kopie obu – w katalogu `kopia`, najwyżej 30 dni ([Gdzie leżą dane](#gdzie-leżą-dane)).
 
-Adresy IP – a przy logowaniu i prośbie o nowe hasło także wpisany adres e-mail – służą do ograniczania liczby prób: liczniki istnieją tylko w pamięci, wygasają najpóźniej po godzinie, serwer usuwa je wtedy w ciągu minuty i nie trafiają do bazy. Dziennik serwera nie zawiera adresów e-mail ani IP i ma stały, mały rozmiar (3 pliki po 10 MB).
+Adresy IP – a przy logowaniu, wysyłce kodu i prośbie o nowe hasło także wpisany adres e-mail – służą do ograniczania liczby prób: liczniki istnieją tylko w pamięci, wygasają najpóźniej po godzinie, serwer usuwa je wtedy w ciągu minuty i nie trafiają do bazy. Dziennik serwera nie zawiera adresów e-mail ani IP i ma stały, mały rozmiar (3 pliki po 10 MB).
 
 ## Zabezpieczenia w skrócie
 
 - Hasła: scrypt z solą; hasło ma co najmniej 8 znaków, najczęstsze hasła są odrzucane.
-- Logowanie: najwyżej 10 prób na konto z jednego adresu IP na 15 minut i 50 prób na konto na godzinę łącznie; rejestracja – 10 kont na godzinę z jednego adresu; pytanie „czy konto z tym e-mailem istnieje” (pierwszy krok okna logowania) – 30 na 15 minut z jednego adresu.
+- Logowanie: najwyżej 10 prób na konto z jednego adresu IP na 15 minut i 50 prób na konto na godzinę łącznie; rejestracja – 10 prób na godzinę z jednego adresu IP, 3 kody na godzinę na jeden adres e-mail, 5 prób wpisania jednego kodu; pytanie „czy konto z tym e-mailem istnieje” (pierwszy krok okna logowania) – 30 na 15 minut z jednego adresu.
 - Zmiana hasła wylogowuje pozostałe urządzenia; ustawienie hasła z linku – wszystkie. Linki działają 60 minut i tylko raz.
 - Z kont mogą korzystać tylko strony z `ALLOWED_ORIGINS`; serwer nie używa cookies.
 - Kontener działa bez uprawnień administratora, a serwer kont nie jest wystawiony do internetu bezpośrednio – tylko przez HTTPS.
@@ -334,9 +337,10 @@ Wszystkie żądania i odpowiedzi to JSON. Po zalogowaniu klient wysyła nagłów
 
 | Metoda i ścieżka | Opis |
 | --- | --- |
-| `GET /v1/health` | stan serwera, czy rejestracja i wysyłka e-maili są włączone |
+| `GET /v1/health` | stan serwera, czy rejestracja, wysyłka e-maili i potwierdzanie adresu kodem są włączone |
 | `POST /v1/auth/lookup` | `{ email }` → `{ exists }` – pierwszy krok okna logowania: czy pokazać hasło, czy formularz nowego konta |
-| `POST /v1/auth/register` | `{ email, password, name? }` → `{ token, user }` |
+| `POST /v1/auth/register` | `{ email, password, name?, codes: true }` → bez wysyłki e-maili: `201 { token, user }`; z wysyłką: `202 { verification }` – na adres idzie 4-cyfrowy kod, konta jeszcze nie ma (`codes: true` = strona umie zapytać o kod; bez tego pola `400 update_required`) |
+| `POST /v1/auth/register/confirm` | `{ email, code }` → `201 { token, user }`; `400 wrong_code` (z `attemptsLeft`) albo `400 code_expired` |
 | `POST /v1/auth/login` | `{ email, password }` → `{ token, user }` |
 | `POST /v1/auth/logout`, `POST /v1/auth/logout-all` | koniec sesji (tej / wszystkich) |
 | `POST /v1/auth/forgot` | `{ email }` – wysyła link (gdy ustawiono SMTP) |

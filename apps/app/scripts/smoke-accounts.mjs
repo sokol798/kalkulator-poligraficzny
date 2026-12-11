@@ -60,6 +60,11 @@ async function startLocalPhpApi(origin, appUrl) {
 /** Uruchamia lokalny serwer kont, który przyjmuje żądania ze strony testowej (`origin`). */
 export async function startLocalApi(origin, appUrl) {
   if ((process.env.ACCOUNTS_SERVER ?? '').trim() === 'php') return startLocalPhpApi(origin, appUrl);
+  return startNodeApi(origin, appUrl);
+}
+
+/** Serwer kont z apps/api na wolnym porcie; `extraEnv` – dodatkowe ustawienia (np. skrzynka do wysyłki e-maili). */
+export async function startNodeApi(origin, appUrl, extraEnv = {}) {
   const port = await new Promise((resolve) => {
     const s = net.createServer();
     s.listen(0, '127.0.0.1', () => {
@@ -68,7 +73,7 @@ export async function startLocalApi(origin, appUrl) {
     });
   });
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'drukstudio-api-'));
-  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, ALLOWED_ORIGINS: origin, APP_URL: appUrl, SMTP_HOST: '' };
+  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, ALLOWED_ORIGINS: origin, APP_URL: appUrl, SMTP_HOST: '', ...extraEnv };
   const [cmd, args] = node(path.join(apiDir, 'src/server.ts'));
   const proc = spawn(cmd, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';

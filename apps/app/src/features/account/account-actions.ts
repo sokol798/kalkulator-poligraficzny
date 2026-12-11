@@ -1,7 +1,7 @@
 /** Operacje na koncie: rejestracja, logowanie, wylogowanie, profil, hasło. Błędy zgłaszane są jako ApiError z polskim komunikatem. */
 import { useAppStore } from '@/store/app-store';
 
-import { api, type AccountUser, type AuthResponse } from './api';
+import { api, ApiError, type AccountUser, type AuthResponse } from './api';
 import { useAuthStore } from './auth-store';
 import { syncNow } from './sync';
 
@@ -22,8 +22,24 @@ export async function accountExists(email: string): Promise<boolean> {
   return exists === true;
 }
 
-export async function register(input: { email: string; password: string; name: string }): Promise<void> {
-  signIn(await api<AuthResponse>('POST', '/v1/auth/register', { body: input }));
+/**
+ * Zakłada konto. Serwer, który wysyła e-maile, najpierw potwierdza adres: wysyła na niego 4-cyfrowy kod
+ * i zwraca 'code' – konto powstaje po `confirmRegistration`. Serwer bez e-maili tworzy konto od razu ('done').
+ */
+export async function register(input: { email: string; password: string; name: string }): Promise<'done' | 'code'> {
+  // codes: true = ta wersja strony umie zapytać o kod.
+  const res = await api<Partial<AuthResponse> & { verification?: unknown }>('POST', '/v1/auth/register', { body: { ...input, codes: true } });
+  if (res.token && res.user) {
+    signIn({ token: res.token, user: res.user });
+    return 'done';
+  }
+  if (res.verification) return 'code';
+  throw new ApiError(0, 'bad_response', 'Serwer kont odpowiedział nieoczekiwanie. Spróbuj ponownie.');
+}
+
+/** Drugi krok rejestracji: kod z e-maila. Po poprawnym kodzie konto powstaje i od razu jesteś zalogowany. */
+export async function confirmRegistration(email: string, code: string): Promise<void> {
+  signIn(await api<AuthResponse>('POST', '/v1/auth/register/confirm', { body: { email, code } }));
 }
 
 export async function login(email: string, password: string): Promise<void> {

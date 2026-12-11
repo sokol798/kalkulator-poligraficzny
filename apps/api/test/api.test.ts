@@ -23,6 +23,8 @@ interface Ctx {
   base: string;
   store: Store;
   sent: Message[];
+  /** fail = true: wysyłka e-maila kończy się błędem (np. skrzynka odrzuca logowanie). */
+  mail: { fail: boolean };
   logs: string[];
   clock: { now: number };
   call: (method: string, path: string, opts?: { body?: unknown; token?: string; origin?: string | null; headers?: Record<string, string> }) => Promise<{ status: number; json: any; headers: Headers }>;
@@ -30,11 +32,19 @@ interface Ctx {
 }
 
 async function start(env: Record<string, string> = {}, mail = true): Promise<Ctx> {
-  const config = loadConfig({ ALLOWED_ORIGINS: ORIGIN, DATA_DIR: '/tmp/unused', ...env });
+  // Potwierdzanie adresu kodem włączają tylko testy, które go dotyczą (VERIFY).
+  const config = { ...loadConfig({ ALLOWED_ORIGINS: ORIGIN, DATA_DIR: '/tmp/unused', ...env }), emailVerification: env.EMAIL_VERIFICATION === 'on' };
   const store = new Store({ users: ':memory:', data: ':memory:' });
   const sent: Message[] = [];
   const logs: string[] = [];
-  const mailer: Mailer = { enabled: mail, send: async (m) => void sent.push(m) };
+  const mailState = { fail: false };
+  const mailer: Mailer = {
+    enabled: mail,
+    send: async (m) => {
+      if (mailState.fail) throw new Error('535 skrzynka odrzuciła logowanie');
+      sent.push(m);
+    },
+  };
   const clock = { now: Date.UTC(2026, 11, 10, 12, 0, 0) };
   const server = createServer(createApp({ config, store, mailer, now: () => clock.now, passwordParams: FAST, log: (line) => void logs.push(line) }));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -53,6 +63,7 @@ async function start(env: Record<string, string> = {}, mail = true): Promise<Ctx
     base,
     store,
     sent,
+    mail: mailState,
     logs,
     clock,
     call,
@@ -712,6 +723,147 @@ describe('pierwszy krok okna logowania: czy konto z tym adresem istnieje', () =>
     } finally {
       await closed.close();
     }
+  });
+});
+
+describe('potwierdzanie adresu e-mail kodem', () => {
+  let ctx: Ctx;
+  before(async () => {
+    ctx = await start({ EMAIL_VERIFICATION: 'on', TRUST_PROXY: '1' });
+  });
+  after(() => ctx.close());
+
+  const NEW = { email: 'nowy@example.com', password: 'bardzo-dobre-haslo', name: 'Nowy', codes: true };
+  const codeFrom = (m: Message) => /^\s{4}(\d{4})$/m.exec(m.text)![1]!;
+  const wrong = (code: string) => (code === '0000' ? '0001' : '0000');
+  const from = (ip: string) => ({ 'X-Forwarded-For': ip });
+
+  test('serwer mówi, że potwierdza adresy', async () => {
+    assert.equal((await ctx.call('GET', '/v1/health')).json.emailVerification, true);
+    const off = await start({ EMAIL_VERIFICATION: 'on' }, false);
+    try {
+      // Bez wysyłki e-maili nie ma jak wysłać kodu – konto powstaje od razu.
+      assert.equal((await off.call('GET', '/v1/health')).json.emailVerification, false);
+      assert.equal((await off.call('POST', '/v1/auth/register', { body: USER })).status, 201);
+    } finally {
+      await off.close();
+    }
+  });
+
+  test('rejestracja wysyła 4-cyfrowy kod; konto powstaje dopiero po jego wpisaniu', async () => {
+    const res = await ctx.call('POST', '/v1/auth/register', { body: NEW });
+    assert.equal(res.status, 202);
+    assert.deepEqual(res.json, { verification: { sent: true, expiresInMinutes: 15, digits: 4 } });
+    assert.equal(ctx.sent.length, 1);
+    const mail = ctx.sent[0]!;
+    assert.equal(mail.to, NEW.email);
+    const code = codeFrom(mail);
+    assert.match(mail.subject, new RegExp(`kod potwierdzający: ${code}$`));
+    assert.ok(mail.html.includes(code));
+    // Konta jeszcze nie ma: ani w bazie, ani przy logowaniu.
+    assert.equal(ctx.store.userByEmail(NEW.email), undefined);
+    assert.equal((await ctx.call('POST', '/v1/auth/lookup', { body: { email: NEW.email } })).json.exists, false);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: NEW })).status, 401);
+
+    const bad = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email: NEW.email, code: wrong(code) } });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.json.error.code, 'wrong_code');
+    assert.equal(bad.json.attemptsLeft, 4);
+
+    // Kod wpisany ze spacją i adres wielkimi literami też działają.
+    const ok = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email: 'NOWY@example.com', code: `${code.slice(0, 2)} ${code.slice(2)}` } });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.json.user.email, NEW.email);
+    assert.equal(ok.json.user.name, 'Nowy');
+    assert.equal((await ctx.call('GET', '/v1/me', { token: ok.json.token })).status, 200);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: NEW })).status, 200);
+
+    // Kod jest jednorazowy.
+    const again = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email: NEW.email, code } });
+    assert.equal(again.status, 400);
+    assert.equal(again.json.error.code, 'code_expired');
+    // Hasła ani kodu nie ma w logu.
+    assert.ok(!ctx.logs.some((l) => l.includes(code) || l.includes(NEW.email)));
+  });
+
+  test('po 5 błędnych próbach kod przestaje działać – nawet poprawny', async () => {
+    const email = 'proby@example.com';
+    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.1') });
+    const code = codeFrom(ctx.sent.at(-1)!);
+    for (let i = 4; i >= 1; i--) {
+      const res = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: wrong(code) }, headers: from('2.2.2.1') });
+      assert.equal(res.json.error.code, 'wrong_code');
+      assert.equal(res.json.attemptsLeft, i);
+    }
+    const last = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: wrong(code) }, headers: from('2.2.2.1') });
+    assert.equal(last.json.error.code, 'code_expired');
+    assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code }, headers: from('2.2.2.1') })).json.error.code, 'code_expired');
+    assert.equal(ctx.store.userByEmail(email), undefined);
+  });
+
+  test('kod wygasa po 15 minutach; nowy kod unieważnia poprzedni', async () => {
+    const email = 'czas@example.com';
+    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.2') });
+    const first = codeFrom(ctx.sent.at(-1)!);
+    ctx.clock.now += 15 * 60_000;
+    assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: first }, headers: from('2.2.2.2') })).json.error.code, 'code_expired');
+
+    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.2') });
+    const second = codeFrom(ctx.sent.at(-1)!);
+    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email, password: 'inne-dobre-haslo-2' }, headers: from('2.2.2.2') });
+    const third = codeFrom(ctx.sent.at(-1)!);
+    if (second !== third) {
+      assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: second }, headers: from('2.2.2.2') })).json.error.code, 'wrong_code');
+    }
+    assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: third }, headers: from('2.2.2.2') })).status, 201);
+    // Obowiązuje hasło z ostatniej prośby o kod.
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email, password: 'inne-dobre-haslo-2' }, headers: from('2.2.2.2') })).status, 200);
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email, password: NEW.password }, headers: from('2.2.2.2') })).status, 401);
+  });
+
+  test('najwyżej 3 kody na godzinę na jeden adres', async () => {
+    const email = 'limit@example.com';
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) statuses.push((await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from(`2.2.3.${i}`) })).status);
+    assert.deepEqual(statuses, [202, 202, 202, 429]);
+  });
+
+  test('istniejące konto, słabe hasło i stara wersja strony: bez kodu', async () => {
+    const before = ctx.sent.length;
+    const taken = await ctx.call('POST', '/v1/auth/register', { body: NEW, headers: from('2.2.2.4') });
+    assert.equal(taken.status, 409);
+    assert.equal(taken.json.error.code, 'email_taken');
+    const weak = await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email: 'slabe@example.com', password: 'krotkie' }, headers: from('2.2.2.4') });
+    assert.equal(weak.json.error.code, 'weak_password');
+    const old = await ctx.call('POST', '/v1/auth/register', { body: { email: 'stara@example.com', password: NEW.password }, headers: from('2.2.2.4') });
+    assert.equal(old.status, 400);
+    assert.equal(old.json.error.code, 'update_required');
+    assert.equal(ctx.sent.length, before);
+    assert.equal(ctx.store.userByEmail('stara@example.com'), undefined);
+  });
+
+  test('nieudana wysyłka: błąd, bez konta i bez czekającego kodu', async () => {
+    const email = 'awaria@example.com';
+    ctx.mail.fail = true;
+    try {
+      const res = await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.5') });
+      assert.equal(res.status, 502);
+      assert.equal(res.json.error.code, 'mail_failed');
+      assert.ok(ctx.logs.some((l) => l.includes('BŁĄD wysyłki e-maila')));
+    } finally {
+      ctx.mail.fail = false;
+    }
+    assert.equal((await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code: '0000' }, headers: from('2.2.2.5') })).json.error.code, 'code_expired');
+  });
+
+  test('konto założone w międzyczasie innym sposobem: kod nie nadpisuje go', async () => {
+    const email = 'wyscig@example.com';
+    await ctx.call('POST', '/v1/auth/register', { body: { ...NEW, email }, headers: from('2.2.2.6') });
+    const code = codeFrom(ctx.sent.at(-1)!);
+    ctx.store.createUser({ id: 'x-wyscig', email, name: '', password_hash: 'x', created_at: 1, updated_at: 1 });
+    const res = await ctx.call('POST', '/v1/auth/register/confirm', { body: { email, code }, headers: from('2.2.2.6') });
+    assert.equal(res.status, 409);
+    assert.equal(ctx.store.userByEmail(email)?.id, 'x-wyscig');
   });
 });
 

@@ -4,14 +4,14 @@
  * stroną (AuthDialog) i na stronach /logowanie oraz /rejestracja.
  */
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { TextField } from '@/components/text-field';
 import { PillButton, Text } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 
-import { accountExists, getServerInfo, login, register, type ServerInfo } from './account-actions';
+import { accountExists, confirmRegistration, getServerInfo, login, register, type ServerInfo } from './account-actions';
 import { FORGOT_ROUTE } from './account-routes';
 import { Checkbox, EmailField, Field, FormMessage, isEmail, LockedEmail, MIN_PASSWORD, PasswordField, TextLink } from './account-ui';
 import { ApiError } from './api';
@@ -40,12 +40,16 @@ function openDocument(path: 'regulamin' | 'polityka-prywatnosci'): void {
   else router.push(`/${path}`);
 }
 
-type Step = 'email' | 'login' | 'create';
+type Step = 'email' | 'login' | 'create' | 'code';
+
+/** Kod potwierdzający adres e-mail ma 4 cyfry (tak samo w serwerze kont: apps/api/src/app.ts). */
+const CODE_DIGITS = 4;
 
 const HEAD: Record<Step, { title: string; lead: string | null }> = {
   email: { title: 'Zaloguj się lub zarejestruj', lead: 'Miej wszystko w jednym miejscu: specyfikację do druku, bazę drukarni, historię obliczeń i swoje ustawienia – na każdym urządzeniu.' },
   login: { title: 'Wpisz hasło', lead: null },
   create: { title: 'Utwórz konto', lead: 'Nie ma jeszcze konta z tym adresem. Ustaw hasło – dane z tego urządzenia zapiszą się na koncie.' },
+  code: { title: 'Wpisz kod z e-maila', lead: null },
 };
 
 export function AuthFlow({
@@ -75,6 +79,11 @@ export function AuthFlow({
   const [unsure, setUnsure] = useState(false);
   /** Powrót do pierwszego kroku („Zmień”) ustawia kursor w polu e-mail. */
   const [returned, setReturned] = useState(false);
+  /** Dane nowego konta czekające na kod z e-maila – potrzebne do ponownego wysłania kodu. */
+  const pending = useRef<{ email: string; password: string; name: string } | null>(null);
+  const [code, setCode] = useState('');
+  /** Potwierdzenie pod polem kodu, np. „Wysłaliśmy nowy kod”. */
+  const [codeNote, setCodeNote] = useState<string | null>(null);
 
   const go = (next: Step) => {
     setStep(next);
@@ -83,6 +92,9 @@ export function AuthFlow({
     setBusy(false);
   };
   const changeEmail = () => {
+    pending.current = null;
+    setCode('');
+    setCodeNote(null);
     setHint(null);
     setReturned(true);
     go('email');
@@ -135,7 +147,15 @@ export function AuthFlow({
     setBusy(true);
     setError(null);
     try {
-      await register({ email, password, name: name.trim() });
+      const input = { email, password, name: name.trim() };
+      if ((await register(input)) === 'code') {
+        // Serwer wysłał kod na podany adres – konto powstanie po jego wpisaniu.
+        pending.current = input;
+        setCode('');
+        setCodeNote(null);
+        go('code');
+        return;
+      }
       onDone('register');
     } catch (err) {
       // Ktoś (albo inna karta) założył konto z tym adresem w międzyczasie.
@@ -148,6 +168,60 @@ export function AuthFlow({
       setError(errorText(err));
       setBusy(false);
     }
+  };
+
+  const alreadyExists = () => {
+    pending.current = null;
+    setHint('Konto z tym adresem już istnieje. Wpisz hasło, aby się zalogować.');
+    setUnsure(false);
+    go('login');
+  };
+
+  const confirmCode = async (value = code) => {
+    if (busy) return;
+    if (value.length !== CODE_DIGITS) return setError(`Wpisz ${CODE_DIGITS} cyfry z wiadomości e-mail.`);
+    setBusy(true);
+    setError(null);
+    setCodeNote(null);
+    try {
+      await confirmRegistration(email, value);
+      pending.current = null;
+      onDone('register');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'email_taken') return alreadyExists();
+      setCode('');
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+
+  const resendCode = async () => {
+    const input = pending.current;
+    if (busy || !input) return;
+    setBusy(true);
+    setError(null);
+    setCodeNote(null);
+    try {
+      if ((await register(input)) === 'code') {
+        setCode('');
+        setCodeNote('Wysłaliśmy nowy kod. Poprzedni już nie działa.');
+        setBusy(false);
+      } else {
+        onDone('register');
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'email_taken') return alreadyExists();
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+
+  const typeCode = (text: string) => {
+    const digits = text.replace(/\D/g, '').slice(0, CODE_DIGITS);
+    setCode(digits);
+    if (error) setError(null);
+    // Komplet cyfr (także wklejony albo podpowiedziany przez telefon) wysyłamy od razu.
+    if (digits.length === CODE_DIGITS && digits !== code) void confirmCode(digits);
   };
 
   const doc = (label: string, path: 'regulamin' | 'polityka-prywatnosci') => (
@@ -217,6 +291,35 @@ export function AuthFlow({
               <PillButton title={busy ? 'Tworzę konto…' : 'Utwórz konto'} onPress={create} disabled={busy} />
             </>
           )}
+        </>
+      ) : null}
+
+      {step === 'code' ? (
+        <>
+          <LockedEmail value={email} onChange={changeEmail} />
+          <Text variant="label" color="muted">
+            Wysłaliśmy na ten adres wiadomość z {CODE_DIGITS}-cyfrowym kodem. Wpisz go, aby potwierdzić adres i utworzyć konto. Kod działa 15 minut – jeśli wiadomości nie ma, zajrzyj do spamu.
+          </Text>
+          <Field label="Kod z e-maila">
+            <TextField
+              value={code}
+              onChangeText={typeCode}
+              onSubmitEditing={() => void confirmCode()}
+              accessibilityLabel={`Kod z e-maila, ${CODE_DIGITS} cyfry`}
+              autoFocus
+              keyboardType="number-pad"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              autoCorrect={false}
+              maxLength={CODE_DIGITS + 1}
+              placeholder="0000"
+              style={{ fontSize: 24, letterSpacing: 8, textAlign: 'center' }}
+            />
+          </Field>
+          {error ? <FormMessage>{error}</FormMessage> : codeNote ? <FormMessage kind="ok">{codeNote}</FormMessage> : null}
+          <PillButton title={busy ? 'Sprawdzam…' : 'Potwierdź i utwórz konto'} onPress={() => void confirmCode()} disabled={busy} />
+          <TextLink center label="Wyślij kod jeszcze raz" onPress={() => void resendCode()} />
         </>
       ) : null}
     </View>

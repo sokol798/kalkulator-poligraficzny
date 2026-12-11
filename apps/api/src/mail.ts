@@ -43,6 +43,31 @@ export function createMailer(smtp: SmtpConfig | null): Mailer {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
+/** Wiadomość z kodem potwierdzającym adres e-mail przy zakładaniu konta (kod ważny `minutes` minut). */
+export function verificationCodeMessage(to: string, code: string, minutes: number): Message {
+  const text = [
+    'Dzień dobry,',
+    '',
+    'kod potwierdzający adres e-mail do konta DrukStudio:',
+    '',
+    `    ${code}`,
+    '',
+    `Wpisz go na stronie, na której zakładasz konto. Kod działa przez ${minutes} minut.`,
+    'Jeśli to nie Ty zakładasz konto, zignoruj tę wiadomość – konto nie powstanie.',
+    '',
+    'DrukStudio',
+  ].join('\n');
+  const html = `<!doctype html><html lang="pl"><body style="margin:0;padding:24px;background:#eceff2;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111">
+<div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:28px">
+<p style="margin:0 0 16px;font-size:18px;font-weight:600">Potwierdź adres e-mail</p>
+<p style="margin:0 0 12px;font-size:15px;line-height:22px">Kod do konta DrukStudio:</p>
+<p style="margin:0 0 20px;font-size:32px;font-weight:700;letter-spacing:8px">${escapeHtml(code)}</p>
+<p style="margin:0 0 12px;font-size:13px;line-height:19px;color:#5c6670">Wpisz go na stronie, na której zakładasz konto. Kod działa przez ${minutes} minut.</p>
+<p style="margin:0;font-size:13px;line-height:19px;color:#5c6670">Jeśli to nie Ty zakładasz konto, zignoruj tę wiadomość – konto nie powstanie.</p>
+</div></body></html>`;
+  return { to, subject: `DrukStudio – kod potwierdzający: ${code}`, text, html };
+}
+
 /** Wiadomość z linkiem do ustawienia nowego hasła (link ważny `minutes` minut, jednorazowy). */
 export function resetPasswordMessage(to: string, link: string, minutes: number): Message {
   const text = [
