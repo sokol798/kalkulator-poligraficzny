@@ -1,15 +1,14 @@
 <?php
-// Ustawienia serwera kont DrukStudio. Po zmianie wgraj ten plik ponownie przez FTP.
+// Ustawienia serwera kont DrukStudio. Plik trafia na serwer z każdą paczką (apps/hosting/README.md).
 return [
     // Strony, które mogą korzystać z kont (bez ukośnika na końcu).
     'allowed_origins' => [
-        'https://sokol798.github.io',
         'https://drukstudio.site',
         'https://www.drukstudio.site',
     ],
 
     // Adres aplikacji – trafia do linków w e-mailach („ustaw nowe hasło”).
-    'app_url' => 'https://sokol798.github.io/kalkulator-poligraficzny/',
+    'app_url' => 'https://drukstudio.site/',
 
     // Nadawca e-maili z linkiem do ustawienia nowego hasła. Pusty tekst = bez e-maili
     // (na stronie nie działa wtedy „Nie pamiętasz hasła?”).

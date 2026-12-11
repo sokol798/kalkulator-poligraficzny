@@ -108,17 +108,17 @@ function loadConfig(string $apiDir): array
         $raw = [];
     }
     $origins = [];
-    foreach ((array) ($raw['allowed_origins'] ?? ['https://sokol798.github.io']) as $origin) {
+    foreach ((array) ($raw['allowed_origins'] ?? ['https://drukstudio.site']) as $origin) {
         $origin = rtrim(trim((string) $origin), '/');
         if ($origin === '') {
             continue;
         }
         if (!preg_match('~^https?://[^/]+$~', $origin)) {
-            throw new \RuntimeException("config.php: „{$origin}” w allowed_origins nie wygląda na adres strony (np. https://sokol798.github.io)");
+            throw new \RuntimeException("config.php: „{$origin}” w allowed_origins nie wygląda na adres strony (np. https://drukstudio.site)");
         }
         $origins[] = $origin;
     }
-    $appUrl = trim((string) ($raw['app_url'] ?? 'https://sokol798.github.io/kalkulator-poligraficzny/'));
+    $appUrl = trim((string) ($raw['app_url'] ?? 'https://drukstudio.site/'));
     if (!preg_match('~^https?://~', $appUrl)) {
         throw new \RuntimeException('config.php: app_url musi zaczynać się od https://');
     }

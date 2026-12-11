@@ -1,13 +1,12 @@
-# Serwer kont DrukStudio na zwykłym hostingu (FTP)
+# DrukStudio na zwykłym hostingu (FTP)
 
-Wersja serwera kont dla hostingu z PHP i dostępem przez FTP (np. hosting OVH) – bez VPS, bez Dockera, bez osobnej bazy danych. Robi to samo co serwer z [apps/api](../api/README.md): konta (e-mail + hasło), profil i synchronizacja historii, formatów i ustawień między urządzeniami.
+Strona **https://drukstudio.site/** i jej serwer kont leżą na zwykłym hostingu z PHP i dostępem przez FTP (hosting OVH) – bez VPS, bez Dockera, bez osobnej bazy danych. Serwer kont robi to samo co wersja z [apps/api](../api/README.md): konta (e-mail + hasło), profil i synchronizacja historii, formatów i ustawień między urządzeniami.
 
-Katalog [`ftp/`](./ftp) to dokładnie to, co wgrywa się na serwer:
+Na serwerze leży to:
 
 ```
-www/
-  index.html        przekierowanie z adresu domeny do aplikacji
-  api/              serwer kont (PHP) – adres: https://twojadomena/api
+www/                strona DrukStudio (pliki z apps/app/dist) + .htaccess
+  api/              serwer kont (PHP) – adres: https://drukstudio.site/api
 baza/               to, co konta zapisują: historia obliczeń, formaty, ustawienia
 uzytkownicy/        konta: e-mail, nazwa, skrót hasła, sesje logowania
 kopia/              kopie zapasowe – robią się same, raz na dobę, trzymane 30 dni
@@ -15,18 +14,44 @@ kopia/              kopie zapasowe – robią się same, raz na dobę, trzymane 
 
 Katalogi `baza`, `uzytkownicy` i `kopia` leżą **obok** katalogu `www`, a nie w nim – dlatego nie da się ich otworzyć w przeglądarce.
 
+Katalog [`ftp/`](./ftp) w repozytorium to szkielet tego układu (serwer kont, ustawienia, puste katalogi danych). Pliki strony dokłada skrypt paczki.
+
 ## Czego potrzebujesz
 
 - hostingu z PHP 8.0 lub nowszym i SQLite (hosting OVH ma oba),
 - domeny podpiętej do tego hostingu, z włączonym certyfikatem SSL (adres zaczyna się od `https://`),
-- dostępu do plików przez FTP.
+- dostępu do plików przez FTP albo SFTP.
 
-## Wgranie – krok po kroku
+## Paczka
 
-1. **Certyfikat SSL.** W panelu OVH: **Hosting → twój hosting → zakładka „SSL”**. Jeśli przy Twojej domenie nie ma aktywnego certyfikatu, kliknij **Dodaj certyfikat** i wybierz darmowy **Let's Encrypt**. Aktywacja trwa od kilku minut do kilku godzin. Bez tego logowanie nie zadziała.
-2. **Pliki.** Połącz się z hostingiem przez FTP (np. programem FileZilla; dane logowania są w panelu OVH: **Hosting → FTP-SSH**). Po połączeniu widzisz katalog `www`. Wgraj zawartość paczki tak, żeby katalogi `baza`, `uzytkownicy` i `kopia` znalazły się **obok** `www`, a zawartość `www` z paczki – w środku `www` na serwerze. Na pytanie o nadpisanie plików odpowiedz „tak”.
-3. **Sprawdzenie.** Otwórz w przeglądarce `https://twojadomena/api/v1/health`. Poprawna odpowiedź zaczyna się od `{"ok":true`. Jeśli coś jest nie tak, zobaczysz komunikat po polsku z informacją, co poprawić.
-4. **Włączenie kont na stronie.** Adres serwera (`https://twojadomena/api`) wpisuje się w ustawieniach publikacji strony – tak samo jak przy serwerze na VPS ([krok 6 w apps/api/README.md](../api/README.md#6-włączenie-kont-na-stronie)). Wtedy na stronie pojawia się **Zaloguj się**.
+```bash
+EXPO_PUBLIC_API_URL=https://drukstudio.site/api npm run app:export:web   # strona → apps/app/dist
+npm run package -w @printcalc/hosting                                   # → apps/hosting/paczka/drukstudio-hosting(.zip)
+```
+
+Paczka powstaje też przy każdej publikacji (`.github/workflows/publish.yml`) i jest do pobrania z artefaktów przebiegu (`drukstudio-hosting`).
+
+## Wgrywanie automatyczne (zalecane)
+
+W ustawieniach repozytorium na GitHubie: **Settings → Secrets and variables → Actions → New repository secret** dodaj trzy sekrety (dane są w panelu OVH: **Hosting → FTP-SSH**):
+
+| Nazwa | Wartość |
+| --- | --- |
+| `FTP_HOST` | adres serwera FTP, np. `ftp.cluster029.hosting.ovh.net` |
+| `FTP_USER` | nazwa użytkownika FTP |
+| `FTP_PASSWORD` | hasło FTP |
+
+Od tej chwili każda zmiana na `main` po przejściu testów sama trafia na hosting: `scripts/deploy.sh` łączy się przez SFTP (a gdy hosting go nie ma – przez FTP), wgrywa pliki i niczego nie usuwa, a `scripts/check-live.mjs` sprawdza, czy strona i serwer kont odpowiadają. Haseł nie wpisuje się nigdzie indziej – nie ma ich w repozytorium ani w dziennikach.
+
+## Wgrywanie ręczne
+
+1. **Certyfikat SSL.** W panelu OVH: **Hosting → twój hosting → zakładka „SSL”** (lub „Multisite”). Jeśli przy domenie nie ma aktywnego certyfikatu, włącz darmowy **Let's Encrypt**. Bez tego strona i logowanie nie zadziałają.
+2. **Pliki.** Połącz się z hostingiem przez FTP (np. programem FileZilla). Po połączeniu widzisz katalog `www`. Wgraj zawartość paczki tak, żeby katalogi `baza`, `uzytkownicy` i `kopia` znalazły się **obok** `www`, a zawartość `www` z paczki – w środku `www` na serwerze. Na pytanie o nadpisanie plików odpowiedz „tak”. Niczego nie usuwaj.
+3. **Sprawdzenie.** `https://drukstudio.site/` otwiera DrukStudio, a `https://drukstudio.site/api/v1/health` odpowiada tekstem zaczynającym się od `{"ok":true`. Jeśli coś jest nie tak z serwerem kont, zobaczysz komunikat po polsku z informacją, co poprawić. To samo sprawdza `node apps/hosting/scripts/check-live.mjs`.
+
+## Stary adres
+
+Wcześniej strona działała pod `sokol798.github.io/kalkulator-poligraficzny`. Po uruchomieniu nowej domeny stary adres wyłącza ręcznie uruchamiany workflow **„Wyłącz stary adres”** (`.github/workflows/old-address.yml`): publikuje pliki z [apps/old-address](../old-address), które każdy stary link przenoszą na `drukstudio.site`.
 
 ## Ustawienia
 
@@ -40,7 +65,7 @@ Plik `www/api/config.php`:
 | `mail_reply_to` | adres, na który trafi odpowiedź na taki e-mail |
 | `registration` | `true` – każdy może założyć konto, `false` – tylko logowanie na istniejące konta |
 
-Po zmianie wgraj plik ponownie przez FTP.
+Plik zmienia się w repozytorium; trafia na serwer z kolejną paczką.
 
 ## Dane i kopie zapasowe
 
@@ -58,7 +83,7 @@ Plików `.db` nie zmieniaj ręcznie i nie pobieraj „na żywo” jako kopii –
 
 ## Aktualizacja
 
-Wgraj ponownie katalog `www/api` z nowej paczki (bez `config.php`, jeśli zmieniałeś ustawienia). Katalogów `baza`, `uzytkownicy` i `kopia` nie ruszaj – dane zostają.
+Nową paczkę wgrywa się tak samo, na stare pliki (przy wgrywaniu automatycznym dzieje się to samo). Niczego nie usuwaj: w katalogach `baza`, `uzytkownicy` i `kopia` są dane, a stare pliki w `www/_expo` pozwalają działać kartom otwartym przed aktualizacją. Ustawienia serwera kont zmienia się w repozytorium (`ftp/www/api/config.php`), nie na serwerze – kolejna paczka nadpisuje ten plik.
 
 ## Różnice względem serwera z apps/api
 

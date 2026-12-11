@@ -11,7 +11,6 @@ import { startAccountSync } from '@/features/account/sync';
 import { AppDrawer, SideNav } from '@/features/shell/app-drawer';
 import { useDockedNav } from '@/hooks/use-wide';
 import { useAppFonts } from '@/hooks/use-app-fonts';
-import { cleanupLegacyServiceWorker } from '@/lib/cleanup-legacy-sw';
 import { registerOffline } from '@/lib/offline';
 import { isStaleChunkError, recoverFromStaleChunk } from '@/lib/stale-version';
 import { palette } from '@/theme/tokens';
@@ -30,8 +29,7 @@ export default function RootLayout() {
   }, [fontsLoaded, fontError]);
 
   useEffect(() => {
-    // Najpierw usuwamy stary service worker prototypu, potem włączamy tryb offline.
-    void cleanupLegacyServiceWorker().then(registerOffline);
+    registerOffline();
   }, []);
 
   // Konto (jeśli jest włączone): śledzenie zmian i synchronizacja danych w tle.

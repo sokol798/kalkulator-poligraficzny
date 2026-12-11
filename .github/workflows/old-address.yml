@@ -1,0 +1,28 @@
+name: Wyłącz stary adres (GitHub Pages)
+
+# Uruchamiany ręcznie, gdy strona działa już pod https://drukstudio.site/.
+# Zastępuje starą stronę sokol798.github.io/kalkulator-poligraficzny przekierowaniem na nową domenę.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  redirect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nowy adres musi działać
+        run: node apps/hosting/scripts/check-live.mjs
+      - name: Pliki przekierowania
+        run: |
+          mkdir out
+          cp apps/old-address/index.html apps/old-address/404.html apps/old-address/app-sw.js apps/old-address/sw.js out/
+          touch out/.nojekyll
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: out
+          publish_branch: gh-pages
+          force_orphan: true

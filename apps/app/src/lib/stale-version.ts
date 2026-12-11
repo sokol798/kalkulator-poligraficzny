@@ -27,7 +27,7 @@ export function recoverFromStaleChunk(error: unknown): boolean {
   } catch {
     // brak sessionStorage – przeładowujemy mimo to
   }
-  const root = new URL(SITE.url).pathname; // /kalkulator-poligraficzny/
+  const root = new URL(SITE.url).pathname; // „/”
   const chunk = /\/web\/(.+?)-[0-9a-f]{16,}\.js/.exec((error as Error).message ?? '')?.[1] ?? '';
   const atRoot = location.pathname === root || location.pathname === root.slice(0, -1);
   let target = location.pathname;

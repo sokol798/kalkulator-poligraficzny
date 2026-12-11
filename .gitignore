@@ -21,3 +21,6 @@ apps/api/data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Paczka na hosting (budowana skryptem)
+apps/hosting/paczka/

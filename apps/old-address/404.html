@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrukStudio ma nowy adres – drukstudio.site</title>
+<link rel="canonical" href="https://drukstudio.site/">
+<script>
+(function () {
+  var base = '/kalkulator-poligraficzny';
+  var p = location.pathname;
+  if (p.indexOf(base) === 0) p = p.slice(base.length);
+  if (p.charAt(0) !== '/') p = '/' + p;
+  location.replace('https://drukstudio.site' + p + location.search + location.hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://drukstudio.site/"></noscript>
+<style>body{margin:0;padding:32px 24px;background:#0b0c0e;color:#f2f2f0;font:16px/1.5 system-ui,sans-serif}a{color:#f2f2f0}</style>
+</head>
+<body>
+<p>DrukStudio działa teraz pod adresem <a href="https://drukstudio.site/">drukstudio.site</a>.</p>
+</body>
+</html>

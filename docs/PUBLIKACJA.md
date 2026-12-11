@@ -1,9 +1,9 @@
 # Pakiet publikacyjny – DrukStudio
 
-**Adres:** https://sokol798.github.io/kalkulator-poligraficzny/
+**Adres:** https://drukstudio.site/
 
 Przykładowy link do gotowego obliczenia (wizytówki 90 × 50, 5000 szt., SRA3, 350 g, 0,90 zł/ark.):
-https://sokol798.github.io/kalkulator-poligraficzny/?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9
+https://drukstudio.site/?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9
 
 ## Lista kontrolna przed publikacją
 
@@ -23,7 +23,7 @@ DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia w przeglądarce: 
 > **DrukStudio – poligrafia w jednym miejscu (za darmo)**
 >
 > Cześć, zrobiłem prosty kalkulator dla drukarni, grafików i osób zamawiających druk:
-> https://sokol798.github.io/kalkulator-poligraficzny/
+> https://drukstudio.site/
 >
 > Co liczy:
 > - ile użytków zmieści się na arkuszu (sam wybiera najlepszy układ, także mieszany),
@@ -47,7 +47,7 @@ DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia w przeglądarce: 
 ## Post na Facebooka (krótki)
 
 > Zrobiłem darmowy kalkulator poligraficzny 🖨️ Wpisujesz format, nakład i arkusz – dostajesz liczbę użytków, arkuszy, wagę i koszt papieru oraz kartę zlecenia do PDF. Bez logowania, działa na telefonie.
-> 👉 https://sokol798.github.io/kalkulator-poligraficzny/
+> 👉 https://drukstudio.site/
 
 ## Odpowiedzi na częste pytania
 

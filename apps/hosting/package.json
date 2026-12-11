@@ -2,12 +2,13 @@
   "name": "@printcalc/hosting",
   "version": "1.1.0",
   "private": true,
-  "description": "Serwer kont DrukStudio w wersji na zwykły hosting z FTP (PHP + SQLite). Katalog ftp/ to dokładnie to, co wgrywa się na serwer.",
+  "description": "DrukStudio na zwykłym hostingu z FTP: serwer kont (PHP + SQLite) i paczka ze stroną. Katalog ftp/ to szkielet tego, co wgrywa się na serwer.",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.mjs"
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.mjs",
+    "package": "node scripts/build-package.mjs"
   }
 }

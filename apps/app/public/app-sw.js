@@ -28,6 +28,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(SCOPE)) return;
   const url = new URL(req.url);
+  // Serwer kont leży pod tym samym adresem (/api) – jego odpowiedzi nigdy nie trafiają do pamięci podręcznej.
+  if (req.url.startsWith(SCOPE + 'api/')) return;
   const isStatic = /\/(_expo|fonts|assets)\//.test(url.pathname) || /\.(png|woff2|webmanifest|ico|txt|xml)$/.test(url.pathname);
 
   if (req.mode === 'navigate') {

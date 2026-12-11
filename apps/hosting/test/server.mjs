@@ -22,6 +22,22 @@ const php = (value) => `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\
 /**
  * @param {{ origins: string[], appUrl: string, mail?: boolean, registration?: boolean }} options
  */
+/**
+ * Usuwa katalog z danymi serwera. Serwer mógł właśnie coś do niego dopisać (kopia zapasowa po odpowiedzi),
+ * a wtedy pojedyncze usuwanie kończy się błędem „katalog nie jest pusty” – ponawiamy od początku.
+ */
+export function removeDir(dir) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt >= 40 || !['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
 export async function startHostingApi({ origins, appUrl, mail = true, registration = true }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drukstudio-hosting-'));
   fs.cpSync(ftpDir, root, { recursive: true });
@@ -56,6 +72,9 @@ export async function startHostingApi({ origins, appUrl, mail = true, registrati
     proc.kill();
     throw new Error(`Serwer kont (PHP) nie wystartował:\n${log}`);
   }
+  // Pierwsze żądanie uruchamia po odpowiedzi porządki i kopię zapasową. Wbudowany serwer PHP obsługuje żądania
+  // po kolei, więc odpowiedź na drugie przychodzi dopiero, gdy tamte prace się skończą – testy startują na czysto.
+  await fetch(`${local}/v1/health`).catch(() => undefined);
   return {
     /** Adres serwera – odpowiednik https://domena/api. */
     local,
@@ -77,7 +96,7 @@ export async function startHostingApi({ origins, appUrl, mail = true, registrati
         .map(({ name }) => JSON.parse(fs.readFileSync(path.join(mailDir, name), 'utf8'))),
     stop: () => {
       proc.kill();
-      fs.rmSync(root, { recursive: true, force: true });
+      removeDir(root);
     },
   };
 }

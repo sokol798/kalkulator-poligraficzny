@@ -6,10 +6,10 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
 
-import { phpProblem, startHostingApi } from './server.mjs';
+import { phpProblem, removeDir, startHostingApi } from './server.mjs';
 
-const ORIGIN = 'https://sokol798.github.io';
-const APP_URL = 'https://sokol798.github.io/kalkulator-poligraficzny/';
+const ORIGIN = 'https://drukstudio.site';
+const APP_URL = 'https://drukstudio.site/';
 const PASSWORD = 'Dluga-Fraza-Do-Testow-1';
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -251,7 +251,7 @@ describe('serwer na hosting: ustawienie nowego hasła z e-maila', { skip }, () =
     assert.equal(mail.to, a.email);
     assert.equal(mail.subject, 'DrukStudio – ustaw nowe hasło');
     const link = /https:\/\/\S+/.exec(mail.text)[0];
-    assert.match(link, /^https:\/\/sokol798\.github\.io\/kalkulator-poligraficzny\/nowe-haslo#kod=[\w-]{43}$/);
+    assert.match(link, /^https:\/\/drukstudio\.site\/nowe-haslo#kod=[\w-]{43}$/);
     assert.ok(mail.html.includes(link) && mail.text.includes('60 minut'));
     const token = link.split('#kod=')[1];
     assert.ok(!ctx.db(ctx.paths.users, (db) => JSON.stringify(db.prepare('SELECT * FROM reset_tokens').all())).includes(token), 'w bazie jest tylko skrót kodu');
@@ -467,7 +467,7 @@ describe('serwer na hosting: katalogi uzytkownicy, baza, kopia', { skip }, () =>
   test('kopia najwyżej raz na dobę; starsze niż 30 dni znikają; porządki usuwają wygasłe sesje i dane bez konta', async () => {
     const a = await ctx.account();
     const stamp = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-');
-    for (const name of copies()) fs.rmSync(path.join(ctx.paths.backupDir, name), { recursive: true });
+    for (const name of copies()) removeDir(path.join(ctx.paths.backupDir, name));
     const old = stamp(Date.now() - 31 * DAY);
     const recent = stamp(Date.now() - 2 * 60 * 60 * 1000);
     for (const name of [old, recent]) {
@@ -487,7 +487,7 @@ describe('serwer na hosting: katalogi uzytkownicy, baza, kopia', { skip }, () =>
     assert.equal(fs.readFileSync(path.join(ctx.paths.backupDir, 'notatka.txt'), 'utf8'), 'moje');
 
     // Porządki są raz na godzinę: kolejne żądania niczego nie ruszają.
-    fs.rmSync(path.join(ctx.paths.backupDir, recent), { recursive: true });
+    removeDir(path.join(ctx.paths.backupDir, recent));
     await ctx.call('GET', '/v1/health');
     await sleep(300);
     assert.deepEqual(copies(), []);
@@ -503,8 +503,8 @@ describe('serwer na hosting: kłopoty z instalacją są opisane po ludzku', { sk
     if (process.getuid?.() === 0) return t.skip('administrator może zapisywać wszędzie');
     const ctx = await start();
     try {
-      fs.rmSync(path.join(ctx.root, 'kopia'), { recursive: true });
-      fs.rmSync(path.join(ctx.root, 'baza'), { recursive: true });
+      removeDir(path.join(ctx.root, 'kopia'));
+      removeDir(path.join(ctx.root, 'baza'));
       fs.mkdirSync(path.join(ctx.root, 'baza'), { mode: 0o500 });
       const res = await ctx.call('GET', '/v1/health');
       assert.equal(res.status, 500);
@@ -518,11 +518,11 @@ describe('serwer na hosting: kłopoty z instalacją są opisane po ludzku', { sk
   test('brakujące katalogi tworzą się same; błąd w config.php jest zgłaszany', async () => {
     const ctx = await start();
     try {
-      for (const dir of ['baza', 'uzytkownicy', 'kopia']) fs.rmSync(path.join(ctx.root, dir), { recursive: true });
+      for (const dir of ['baza', 'uzytkownicy', 'kopia']) removeDir(path.join(ctx.root, dir));
       assert.equal((await ctx.call('GET', '/v1/health')).status, 200);
       for (const dir of ['baza', 'uzytkownicy', 'kopia']) assert.ok(fs.existsSync(path.join(ctx.root, dir, '.htaccess')), dir);
 
-      fs.writeFileSync(path.join(ctx.root, 'www/api/config.php'), "<?php\nreturn ['allowed_origins' => ['sokol798.github.io']];\n");
+      fs.writeFileSync(path.join(ctx.root, 'www/api/config.php'), "<?php\nreturn ['allowed_origins' => ['drukstudio.site']];\n");
       const res = await ctx.call('GET', '/v1/health');
       assert.equal(res.status, 500);
       assert.match(res.json.error.message, /config\.php.*allowed_origins/);

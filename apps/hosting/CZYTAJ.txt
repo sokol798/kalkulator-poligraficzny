@@ -1,0 +1,24 @@
+DrukStudio – paczka na hosting (strona + serwer kont)
+
+1. Włącz darmowy certyfikat SSL (Let's Encrypt) w panelu OVH:
+   Hosting -> twój hosting -> zakładka "SSL" (albo "Multisite").
+   Bez niego strona i logowanie nie zadziałają.
+2. Połącz się z hostingiem przez FTP (np. programem FileZilla).
+   Zobaczysz katalog "www".
+3. Wgraj wszystko z tej paczki (oprócz tego pliku):
+   - katalogi "baza", "uzytkownicy" i "kopia" – obok katalogu "www",
+   - zawartość katalogu "www" z paczki – do katalogu "www" na serwerze
+     (na pytanie o nadpisanie plików odpowiedz "tak").
+4. Sprawdź w przeglądarce:
+   https://drukstudio.site/                 – otwiera się DrukStudio
+   https://drukstudio.site/api/v1/health    – odpowiedź zaczyna się od {"ok":true
+
+Aktualizacja: nową paczkę wgrywa się tak samo, na stare pliki.
+Niczego nie usuwaj – szczególnie plików w "baza", "uzytkownicy" i "kopia".
+
+Co gdzie leży:
+   www          – strona DrukStudio
+   www/api      – serwer kont
+   uzytkownicy  – konta (e-mail, nazwa, zaszyfrowane hasło)
+   baza         – to, co ludzie zapisują (historia, formaty, ustawienia)
+   kopia        – kopie zapasowe; robią się same raz na dobę, trzymane 30 dni

@@ -240,8 +240,8 @@ export function privacySections(): LegalSection[] {
         key: 'hosting',
         title: 'Hosting',
         paragraphs: [
-          'Serwis jest hostowany w usłudze GitHub Pages (GitHub, Inc., USA). Jak każdy serwer WWW, GitHub może technicznie rejestrować adres IP, adres otwieranej strony i informacje o przeglądarce w celu dostarczenia strony i zapewnienia bezpieczeństwa. Administrator nie ma dostępu do tych logów i z nich nie korzysta.',
-          'GitHub przetwarza te dane jako odrębny administrator, zgodnie ze swoim oświadczeniem o prywatności (GitHub General Privacy Statement). GitHub deklaruje, że dane przekazuje do USA w ramach programu EU-US Data Privacy Framework (decyzja wykonawcza Komisji Europejskiej (UE) 2023/1795 z 10 lipca 2023 r.) oraz na podstawie standardowych klauzul umownych.',
+          `Serwis działa na hostingu, który Administrator wynajmuje w firmie ${SITE.accountsHost}; serwery znajdują się w Unii Europejskiej. Jak każdy serwer WWW, hosting zapisuje w dziennikach adres IP, datę i godzinę, adres otwieranej strony oraz informacje o przeglądarce – w celu dostarczenia strony i zapewnienia bezpieczeństwa (art. 6 ust. 1 lit. f RODO – prawnie uzasadniony interes polegający na bezpiecznym działaniu Serwisu).`,
+          'Dostawca hostingu przetwarza dane zapisane na hostingu na zlecenie Administratora. Dzienniki serwera prowadzi także na własne potrzeby – bezpieczeństwo usługi i obowiązki wynikające z przepisów – i przechowuje je przez okres wynikający ze swoich zasad. Administrator ma wgląd w dzienniki w panelu hostingu i korzysta z nich tylko wtedy, gdy jest to potrzebne do usunięcia błędu albo wyjaśnienia nadużycia. Nie łączy ich z innymi danymi i nie używa ich do analityki ani marketingu.',
         ],
       },
       {
@@ -304,8 +304,8 @@ export function cookiesSections(): LegalSection[] {
         paragraphs: [
           `Serwis „${SITE.name}” nie zapisuje i nie odczytuje żadnych plików cookies – ani własnych, ani podmiotów trzecich. Nie ma cookies analitycznych, reklamowych, społecznościowych ani służących do śledzenia.`,
           ACCOUNTS_ENABLED
-            ? 'Serwis nie łączy się z serwerami firm trzecich (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Serwer kont, z którym Serwis łączy się, gdy korzystasz z konta, też nie ustawia cookies – logowanie działa bez nich. Według naszego sprawdzenia serwer hostingu (GitHub Pages) również nie ustawia plików cookies przy otwieraniu Serwisu.'
-            : 'Serwis nie łączy się z zewnętrznymi serwerami (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Według naszego sprawdzenia serwer hostingu (GitHub Pages) również nie ustawia plików cookies przy otwieraniu Serwisu.',
+            ? 'Serwis nie łączy się z serwerami firm trzecich (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Serwer kont, z którym Serwis łączy się, gdy korzystasz z konta, też nie ustawia cookies – logowanie działa bez nich. Według naszego sprawdzenia serwer hostingu również nie ustawia plików cookies przy otwieraniu Serwisu.'
+            : 'Serwis nie łączy się z zewnętrznymi serwerami (np. Google Analytics, Facebook, serwery czcionek), więc żaden zewnętrzny podmiot nie zapisuje cookies za jego pośrednictwem. Według naszego sprawdzenia serwer hostingu również nie ustawia plików cookies przy otwieraniu Serwisu.',
         ],
       },
       {
@@ -316,7 +316,7 @@ export function cookiesSections(): LegalSection[] {
           ...withAccounts(
             'Pamięć lokalna (localStorage), wpis „printcalc-auth” – daty ostatnich zmian ustawień, formatów, arkuszy i historii (potrzebne, żeby po zalogowaniu poprawnie połączyć dane z kilku urządzeń), a gdy jesteś zalogowany także: klucz logowania, dane konta (adres e-mail, nazwa, data założenia), stan synchronizacji (numer wersji danych na koncie, data ostatniej synchronizacji) oraz lista pozycji usuniętych na tym urządzeniu. Cel: utrzymanie zalogowania i synchronizacja. Czas: klucz, dane konta i stan synchronizacji – do wylogowania; daty zmian – do chwili, gdy usuniesz dane.',
           ),
-          'Pamięć sesji (sessionStorage), wpisy „printcalc-stale-reload” i „legacy-sw-cleared” – techniczne znaczniki, dzięki którym strona po aktualizacji Serwisu odświeża się tylko raz. Nie zawierają Twoich danych. Czas: do zamknięcia karty przeglądarki.',
+          'Pamięć sesji (sessionStorage), wpis „printcalc-stale-reload” – techniczny znacznik, dzięki któremu strona po aktualizacji Serwisu odświeża się tylko raz. Nie zawiera Twoich danych. Czas: do zamknięcia karty przeglądarki.',
           'Pamięć podręczna plików (Cache Storage „printcalc-offline-v1” i service worker „app-sw.js”) – kopia plików Serwisu (strony, skrypty, czcionki, ikony). Cel: działanie bez internetu i szybsze otwieranie. Nie zawiera Twoich danych ani parametrów otwieranych linków. Czas: do usunięcia danych witryny albo zastąpienia plików nowszą wersją Serwisu.',
           ACCOUNTS_ENABLED
             ? 'Żadna z tych informacji nie służy do śledzenia. Dopóki nie zalogujesz się na konto, nie są też nigdzie wysyłane. Po zalogowaniu ustawienia, własne formaty i arkusze oraz historia trafiają na serwer kont, żeby były dostępne na Twoich pozostałych urządzeniach – opisuje to Polityka prywatności.'

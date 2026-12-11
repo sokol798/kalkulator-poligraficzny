@@ -1,5 +1,5 @@
 // Uzupełnia statyczny eksport web: język pl, meta/SEO/Open Graph, lokalna czcionka Inter,
-// manifest PWA, ikony, 404 dla GitHub Pages i plik z licencjami.
+// manifest PWA, ikony, strona 404 i plik z licencjami.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -9,7 +9,16 @@ const appDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..
 const dist = path.join(appDir, 'dist');
 const app = JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).expo;
 const base = (app.experiments?.baseUrl ?? '').replace(/\/$/, '');
-const siteUrl = `https://sokol798.github.io${base}/`;
+/** Adres strony – jedno źródło: SITE.url w src/config/site.ts. */
+const siteUrl = /\burl: '(https:\/\/[^']+\/)'/.exec(fs.readFileSync(path.join(appDir, 'src/config/site.ts'), 'utf8'))?.[1];
+if (!siteUrl || new URL(siteUrl).pathname !== `${base}/`) throw new Error(`SITE.url (${siteUrl}) nie zgadza się ze ścieżką bazową z app.json („${base}/”).`);
+const siteHost = new URL(siteUrl).hostname;
+/**
+ * Jeden adres strony: wejście przez http:// albo z „www.” przenosimy na https://domena. Robi to skrypt, a nie
+ * reguła serwera – na hostingu współdzielonym reguły wymuszające https potrafią się zapętlić. Dane w przeglądarce
+ * są przypisane do adresu, więc bez tego ktoś mógłby mieć osobną historię pod „www”.
+ */
+const canonicalHostScript = `<script>(function(){var l=location,h=l.hostname;if(h==="www.${siteHost}"||(h==="${siteHost}"&&l.protocol==="http:"))l.replace("https://${siteHost}"+l.pathname+l.search+l.hash)})()</script>`;
 const title = 'DrukStudio – poligrafia w jednym miejscu: użytki, arkusze, przelicznik, specyfikacja, baza drukarni';
 const description =
   'DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia online: ile użytków zmieści się na arkuszu, ile arkuszy na nakład, waga i koszt papieru, karta zlecenia PDF, kalkulator klasyczny, przelicznik mm/cale/punkty/DPI, generator specyfikacji pliku do druku i baza drukarni z całej Polski. Bez logowania.';
@@ -151,7 +160,7 @@ if (apiUrl) {
 }
 
 /**
- * Content-Security-Policy (meta – GitHub Pages nie pozwala ustawić nagłówków): skrypty tylko z tej domeny
+ * Content-Security-Policy (meta – działa na każdym hostingu, bez ustawiania nagłówków): skrypty tylko z tej domeny
  * oraz wbudowane skrypty strony po skrócie SHA-256; style inline potrzebne react-native-web; połączenia
  * tylko z tą domeną i – gdy konta są włączone – z serwerem kont.
  */
@@ -192,6 +201,7 @@ function patch(file) {
     /<body>/,
     '<body><noscript><p style="font-family:sans-serif;padding:24px;color:#f2f2f0">DrukStudio wymaga włączonej obsługi JavaScript w przeglądarce.</p></noscript>',
   );
+  html = html.replace(/<head>/, `<head>${canonicalHostScript}`);
   // CSP na początku <head>, żeby obejmowała wszystkie kolejne elementy strony.
   html = html.replace(/<head>/, `<head>${csp(html)}`);
   fs.writeFileSync(file, html);
@@ -228,10 +238,10 @@ fs.writeFileSync(
     2,
   ),
 );
-// GitHub Pages pokazuje 404.html dla nieistniejących adresów – używamy polskiej strony „Nie ma takiej strony”.
+// Serwer pokazuje 404.html dla nieistniejących adresów (ErrorDocument w apps/hosting/ftp/www/.htaccess) –
+// używamy polskiej strony „Nie ma takiej strony”.
 const notFound = path.join(dist, '+not-found.html');
 fs.copyFileSync(fs.existsSync(notFound) ? notFound : path.join(dist, 'index.html'), path.join(dist, '404.html'));
-fs.writeFileSync(path.join(dist, '.nojekyll'), '');
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`);
 const pages = ['', 'poligraficzny', 'kalkulator', 'przelicznik', 'specyfikacja', 'drukarnie', ...GUIDES.map((g) => g.id), 'o-kalkulatorze', 'help', 'regulamin', 'polityka-prywatnosci', 'polityka-cookies', 'licencje'];
 fs.writeFileSync(
@@ -239,8 +249,8 @@ fs.writeFileSync(
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')}\n</urlset>\n`,
 );
 execFileSync(process.execPath, [path.join(appDir, 'scripts/third-party-licenses.mjs'), path.join(dist, 'licencje.txt')], { stdio: 'inherit' });
-// Lista plików tej wersji: przy kolejnej publikacji zostają one na serwerze, żeby otwarte wcześniej karty
-// (np. Safari na iPhonie) mogły nadal otwierać ekrany. Patrz krok w .github/workflows/pages.yml.
+// Lista plików tej wersji. Przy wgrywaniu nowej wersji na hosting starych plików z _expo się nie usuwa, żeby
+// otwarte wcześniej karty (np. Safari na iPhonie) mogły nadal otwierać ekrany.
 const own = [];
 const walk = (dir) => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

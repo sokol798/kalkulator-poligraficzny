@@ -2,7 +2,7 @@
 
 Mały serwer, dzięki któremu w DrukStudio można **założyć konto, zalogować się (e-mail + hasło) i mieć swoje dane na kilku urządzeniach** – historię obliczeń, własne formaty i arkusze oraz ustawienia.
 
-Strona DrukStudio dalej leży na GitHub Pages. Ten serwer uruchamiasz na swoim VPS (np. w OVH) pod własną subdomeną, np. `api.twojadomena.pl`. Dopóki go nie uruchomisz i nie wpiszesz jego adresu w ustawieniach publikacji (krok 6), strona działa jak dotąd – bez kont.
+Wersja serwera kont na VPS (z Dockerem). **Strona https://drukstudio.site/ korzysta z wersji na zwykły hosting – [apps/hosting](../hosting/README.md)**; ten katalog przyda się, gdy konta mają działać na osobnym serwerze, pod własną subdomeną, np. `api.twojadomena.pl`. Adres serwera wpisuje się wtedy w ustawieniach publikacji (krok 6).
 
 - Jeden kontener Dockera z serwerem + drugi z Caddy, który sam załatwia certyfikat HTTPS.
 - Baza danych to pliki SQLite na dysku serwera – nie trzeba instalować osobnej bazy. Dane leżą w trzech katalogach: `uzytkownicy`, `baza` i `kopia` ([Gdzie leżą dane](#gdzie-leżą-dane)).
@@ -121,7 +121,7 @@ Najczęstsze przyczyny: rekord DNS jeszcze się nie rozszedł, porty 80/443 są 
 
 ### 6. Włączenie kont na stronie
 
-W pliku `.github/workflows/pages.yml` (w repozytorium) wpisz adres serwera:
+W pliku `.github/workflows/publish.yml` (w repozytorium) wpisz adres serwera:
 
 ```yaml
 env:
@@ -240,8 +240,8 @@ Nagłówek `X-Forwarded-For` jest potrzebny, żeby ograniczanie liczby prób log
 | Zmienna | Znaczenie | Domyślnie |
 | --- | --- | --- |
 | `API_DOMAIN` | subdomena serwera kont (dla Caddy) | – (wymagana) |
-| `ALLOWED_ORIGINS` | strony, które mogą korzystać z kont (po przecinku, bez `/` na końcu) | `https://sokol798.github.io` |
-| `APP_URL` | adres aplikacji – do linków „ustaw nowe hasło” | adres DrukStudio na GitHub Pages |
+| `ALLOWED_ORIGINS` | strony, które mogą korzystać z kont (po przecinku, bez `/` na końcu) | `https://drukstudio.site` |
+| `APP_URL` | adres aplikacji – do linków „ustaw nowe hasło” | `https://drukstudio.site/` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | skrzynka do wysyłki linków; puste `SMTP_HOST` = bez e-maili | puste |
 | `REGISTRATION` | `open` – każdy może założyć konto, `closed` – tylko logowanie | `open` |
 | `MAX_DOC_KB` | największy rozmiar danych jednego konta | `1024` |

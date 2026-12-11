@@ -34,9 +34,11 @@ print-calc/
 │   ├── test/                    # testy API (node:test)
 │   ├── install.sh               # instalator na VPS jednym poleceniem (Docker, pliki, .env, start, kontrola HTTPS)
 │   └── Dockerfile, docker-compose.yml, Caddyfile, .env.example
-├── apps/hosting/                # @printcalc/hosting – serwer kont w wersji na zwykły hosting z FTP (PHP + SQLite)
-│   ├── ftp/                     # dokładnie to, co wgrywa się na serwer: www/api (kod), www/index.html, baza/, uzytkownicy/, kopia/
+├── apps/hosting/                # @printcalc/hosting – hosting strony (OVH, FTP): serwer kont w PHP + SQLite i paczka ze stroną
+│   ├── ftp/                     # szkielet tego, co leży na serwerze: www/.htaccess, www/api (kod), baza/, uzytkownicy/, kopia/
+│   ├── scripts/                 # build-package.mjs (ftp/ + apps/app/dist → paczka i ZIP), deploy.sh (SFTP/FTP), check-live.mjs
 │   └── test/                    # testy przez HTTP na wbudowanym serwerze PHP (node:test) + server.mjs dla testu dymnego
+├── apps/old-address/            # przekierowanie ze starego adresu (GitHub Pages) na drukstudio.site + wyłącznik starego trybu offline
 └── apps/app/                    # @printcalc/app – Expo (iOS / Android / web)
     ├── app.json, eas.json
     └── src/
@@ -105,7 +107,7 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.27)
+## 6. Ekrany i narzędzia (wersja 1.28)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
@@ -165,7 +167,7 @@ Buildy sklepowe: `cd apps/app && npx eas-cli build --profile production --platfo
 4. Druk dwustronny z odwracaniem (work-and-turn / work-and-tumble) – liczba form.
 5. Rozbudowa wyceny o cenniki uszlachetnień (lakier, folia, big) per arkusz.
 
-Tryb offline (od 1.6): `public/app-sw.js` – strony „najpierw sieć”, pliki statyczne „najpierw pamięć”, cache `printcalc-offline-v1`; rejestracja w `src/lib/offline.ts` po usunięciu starego `sw.js` prototypu.
+Tryb offline (od 1.6): `public/app-sw.js` – strony „najpierw sieć”, pliki statyczne „najpierw pamięć”, cache `printcalc-offline-v1`; rejestracja w `src/lib/offline.ts`. Serwer kont leży pod tym samym adresem (`/api`) – service worker pomija jego odpowiedzi.
 
 
 ## 10. Publikacja web i zgodność (od wersji 1.1.0)
@@ -173,8 +175,10 @@ Tryb offline (od 1.6): `public/app-sw.js` – strony „najpierw sieć”, pliki
 - **Brak zewnętrznych połączeń.** Czcionka Inter jest serwowana z `public/fonts` (woff2, łacina + łacina rozszerzona), bez Google Fonts. Test dymny sprawdza, że strona nie łączy się z żadnym obcym serwerem. Jedyny wyjątek to własny serwer kont – tylko gdy konta są włączone (§ 11) i tylko na ekranach konta albo po zalogowaniu.
 - **Dokumenty:** `/regulamin` (wymagany przez art. 8 ustawy o świadczeniu usług drogą elektroniczną), `/polityka-prywatnosci`, `/licencje` + `licencje.txt` generowany przy buildzie (`scripts/third-party-licenses.mjs`) i `fonts/OFL.txt`. Linki w stopce i w Ustawieniach.
 - **Brak cookies i analityki.** Dane zapisywane tylko w localStorage (wyjątek „niezbędne do świadczenia usługi”), więc baner zgody nie jest potrzebny. Logowanie też nie używa cookies – klucz sesji leży w localStorage (`printcalc-auth`).
-- **Build web:** `npm run export:web` = `expo export` + `scripts/postbuild-web.mjs` (lang="pl", osobny tytuł, meta description i Open Graph/Twitter dla każdej podstrony, `og.png`, manifest PWA i ikony, `robots.txt`, `sitemap.xml`, `404.html`, `.nojekyll`). Każda strona dostaje też meta Content-Security-Policy (skrypty tylko z tej domeny + skrót SHA-256 wbudowanego skryptu hydratacji; bez połączeń z zewnątrz) – nowy skrypt inline w HTML trzeba objąć tą samą funkcją `csp()`.
-- **Odporność:** `ErrorBoundary` w `src/app/_layout.tsx` (ekran awaryjny z opcją wyczyszczenia danych), bezpieczna nawigacja `src/lib/nav.ts` przy wejściu z bezpośredniego linku, sprzątanie starego service workera.
+- **Build web:** `npm run export:web` = `expo export` + `scripts/postbuild-web.mjs` (lang="pl", osobny tytuł, meta description i Open Graph/Twitter dla każdej podstrony, `og.png`, manifest PWA i ikony, `robots.txt`, `sitemap.xml`, `404.html`). Adres strony pochodzi z `SITE.url`; każda strona ma krótki skrypt, który wejście przez `http://` albo z `www.` przenosi na `https://drukstudio.site` (zamiast reguły serwera – na hostingu współdzielonym takie reguły potrafią się zapętlić). Każda strona dostaje też meta Content-Security-Policy (skrypty tylko z tej domeny + skrót SHA-256 wbudowanego skryptu hydratacji; bez połączeń z zewnątrz) – nowy skrypt inline w HTML trzeba objąć tą samą funkcją `csp()`.
+- **Odporność:** `ErrorBoundary` w `src/app/_layout.tsx` (ekran awaryjny z opcją wyczyszczenia danych), bezpieczna nawigacja `src/lib/nav.ts` przy wejściu z bezpośredniego linku.
+- **Hosting (od 1.28):** strona leży w głównym katalogu domeny `https://drukstudio.site/` na zwykłym hostingu (OVH), razem z serwerem kont (`/api`, § 11). `.github/workflows/publish.yml`: testy → kontrola typów → build → test dymny → paczka (`npm run package -w @printcalc/hosting`: `apps/hosting/ftp` + `apps/app/dist`) jako artefakt → gdy w repozytorium są sekrety `FTP_HOST`, `FTP_USER`, `FTP_PASSWORD` – wgranie (`deploy.sh`: SFTP, a gdy go nie ma – FTP; niczego nie usuwa, strony HTML na końcu) i kontrola opublikowanej strony (`check-live.mjs`). `www/.htaccess`: adresy bez `.html`, strona 404, nagłówki pamięci podręcznej i bezpieczeństwa.
+- **Stary adres** `sokol798.github.io/kalkulator-poligraficzny`: `apps/old-address` (przekierowanie każdego adresu z zachowaniem ścieżki, parametrów i `#`, wyłącznik starego service workera) publikuje ręcznie uruchamiany workflow `old-address.yml`. Dane zapisane w przeglądarce pod starym adresem nie przenoszą się (inna domena).
 
 ## 11. Konta i synchronizacja (od wersji 1.24.0)
 
@@ -182,7 +186,7 @@ Kalkulatory, przelicznik i poradniki działają bez konta, a dane zawsze są naj
 
 **Profil (`/profil`) to jedno miejsce na wszystko, co „moje”** – cztery zakładki (`?tab=`): Profil (dane konta, synchronizacja, hasło, wylogowanie, usunięcie konta), Historia (`HistorySection`), Ustawienia (`SettingsBody embedded`) i Aktywność (podsumowanie i ostatnie obliczenia – liczone z danych, które już są na urządzeniu; serwer niczego nowego nie zbiera). Gdy konta są włączone, przycisk na dole menu bocznego otwiera profil (awatar z inicjałami albo ikona osoby) zamiast zębatki ustawień; strona `/settings` nadal działa (menu „⋯”). Osoba bez konta też wejdzie do profilu: Ustawienia działają bez logowania, pozostałe zakładki pokazują `MembersGate`. Wylogowanie, usunięcie konta i wygaśnięcie sesji na tej stronie przenoszą na `/logowanie`. Po zalogowaniu historia, własne formaty i arkusze oraz ustawienia są też na koncie i na pozostałych urządzeniach. Bieżące obliczenie (wpisane parametry) nie jest synchronizowane.
 
-**Włączanie.** Adres serwera to zmienna `EXPO_PUBLIC_API_URL` ustawiana przy budowaniu (`.github/workflows/pages.yml`). Czyta ją aplikacja (`config/site.ts` → `API_URL`, `ACCOUNTS_ENABLED`), `postbuild-web.mjs` (dopisuje serwer do `connect-src` w CSP, zmienia opisy stron) i test dymny. Pusta = konta wyłączone: nie ma przycisków logowania, strona z niczym się nie łączy, dokumenty mają wariant „bez kont”. Przy włączaniu trzeba zmienić `SITE.legalDate`.
+**Włączanie.** Adres serwera to zmienna `EXPO_PUBLIC_API_URL` ustawiana przy budowaniu (`.github/workflows/publish.yml`). Czyta ją aplikacja (`config/site.ts` → `API_URL`, `ACCOUNTS_ENABLED`), `postbuild-web.mjs` (dopisuje serwer do `connect-src` w CSP, zmienia opisy stron) i test dymny. Pusta = konta wyłączone: nie ma przycisków logowania, strona z niczym się nie łączy, dokumenty mają wariant „bez kont”. Przy włączaniu trzeba zmienić `SITE.legalDate`.
 
 **Serwer (`apps/api`).** Celowo ogólny i stały: konta, sesje, profil oraz jeden nieprzezroczysty dokument JSON na konto z numerem wersji. Nie zna struktury danych aplikacji, więc zmiany w aplikacji rzadko wymagają jego aktualizacji.
 
@@ -194,7 +198,7 @@ Kalkulatory, przelicznik i poradniki działają bez konta, a dane zawsze są naj
 - Zapis danych z kontrolą wersji: `GET /v1/sync?since=rev` i `PUT /v1/sync { baseRev, data }`; gdy ktoś zapisał wcześniej, serwer odpowiada `409` z aktualnym dokumentem.
 - Dane na dysku serwera (`DATA_DIR`, po instalatorze `/opt/drukstudio/dane`) w trzech katalogach: `uzytkownicy/konta.db` (konta, sesje, kody), `baza/dane.db` (dokumenty kont; plik dołączony przez `ATTACH`, więc dane konta usuwa `deleteUser`, a nie klucz obcy) i `kopia/` (kopia obu plików raz na dobę, robiona przez serwer i trzymana 30 dni).
 - Lista tras i obsługa serwera: `apps/api/README.md`.
-- **Wersja na zwykły hosting (`apps/hosting`, PHP + SQLite)** – te same trasy i odpowiedzi, więc aplikacja nie rozróżnia serwerów. Katalog `ftp/` to gotowy układ do wgrania przez FTP: `www/api` (kod), a obok `www` katalogi `uzytkownicy`, `baza`, `kopia`. Różnice: hasła bcrypt, liczniki prób w pliku `uzytkownicy/limity.db` (skróty HMAC), e-maile funkcją `mail()`, porządki i kopia przy żądaniach (raz na godzinę / dobę). Test dymny przechodzi scenariusz kont z tym serwerem, gdy `ACCOUNTS_SERVER=php` (tak jest w `pages.yml`).
+- **Wersja na zwykły hosting (`apps/hosting`, PHP + SQLite)** – te same trasy i odpowiedzi, więc aplikacja nie rozróżnia serwerów. Z niej korzysta strona (`https://drukstudio.site/api`). Katalog `ftp/` to szkielet układu na serwerze: `www/api` (kod), a obok `www` katalogi `uzytkownicy`, `baza`, `kopia`; pliki strony dokłada do `www` skrypt paczki. Różnice: hasła bcrypt, liczniki prób w pliku `uzytkownicy/limity.db` (skróty HMAC), e-maile funkcją `mail()`, porządki i kopia przy żądaniach (raz na godzinę / dobę). Test dymny przechodzi scenariusz kont z tym serwerem, gdy `ACCOUNTS_SERVER=php` (tak jest w `publish.yml`).
 
 **Dokument konta (`features/account/sync-doc.ts`, czysta logika z testami w `apps/app/tests`).**
 

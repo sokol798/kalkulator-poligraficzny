@@ -6,22 +6,22 @@ export const SITE = {
   name: 'DrukStudio',
   /** Krótki opis (bio) pod nazwą. */
   tagline: 'Poligrafia w jednym miejscu.',
-  url: 'https://sokol798.github.io/kalkulator-poligraficzny/',
+  url: 'https://drukstudio.site/',
   owner: 'Jerzy Owczak',
   /** Adres e-mail do kontaktu i reklamacji. Pusty = w dokumentach pokazuje się formularz zgłoszeń na GitHubie. */
   contactEmail: 'kontakt.drukstudio@gmail.com',
   /** Publiczny kanał zgłoszeń (zawsze dostępny). */
   issuesUrl: 'https://github.com/sokol798/kalkulator-poligraficzny/issues',
-  /** Firma, w której wynajmowany jest serwer kont (wymieniana w polityce prywatności, gdy konta są włączone). */
+  /** Firma, w której wynajmowany jest hosting strony i serwera kont (wymieniana w polityce prywatności). */
   accountsHost: 'OVHcloud',
   /** Data wejścia w życie dokumentów. Zmień ją także przy włączaniu kont – treść dokumentów jest wtedy inna. */
-  legalDate: '10 grudnia 2026 r.',
-  version: '1.27.2',
+  legalDate: '11 grudnia 2026 r.',
+  version: '1.28.0',
 } as const;
 
 /**
  * Adres serwera kont (bez ukośnika na końcu). Ustawiany przy budowaniu strony zmienną EXPO_PUBLIC_API_URL
- * (.github/workflows/pages.yml). Pusty = konta wyłączone – aplikacja działa wyłącznie na urządzeniu.
+ * (.github/workflows/publish.yml). Pusty = konta wyłączone – aplikacja działa wyłącznie na urządzeniu.
  */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
 export const ACCOUNTS_ENABLED = API_URL !== '';

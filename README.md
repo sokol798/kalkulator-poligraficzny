@@ -9,7 +9,7 @@
 
 DrukStudio (dawniej „Kalkulator poligraficzny”) to darmowe narzędzia dla drukarni i grafików: **kalkulator poligraficzny** (użytki na arkuszu, arkusze na nakład, naddatek, waga i koszt papieru, wycena z narzutem i VAT, karta zlecenia PDF), **kalkulator klasyczny**, **przelicznik** w folderach (jednostki, DPI ↔ piksele, waga i grubość papieru, grzbiet książki, m², skalowanie), **generator specyfikacji pliku do druku** i **baza drukarni** z kontaktem. Działa w przeglądarce, bez logowania, także offline; dane zostają na urządzeniu użytkownika. Dla chętnych jest **konto** (e-mail + hasło) z profilem i synchronizacją historii, własnych formatów, arkuszy i ustawień między urządzeniami – wymaga uruchomienia własnego serwera kont; gdy konta są włączone, specyfikacja do druku, baza drukarni i historia obliczeń są dostępne po zalogowaniu ([apps/api](./apps/api/README.md)).
 
-**Strona:** https://sokol798.github.io/kalkulator-poligraficzny/
+**Strona:** https://drukstudio.site/
 
 ## Uruchomienie lokalne
 
@@ -22,7 +22,7 @@ npm run app:export:web     # build produkcyjny → apps/app/dist (z meta, czcion
 node apps/app/scripts/smoke-test.mjs   # test dymny gotowego buildu
 ```
 
-Każdy push na `main` uruchamia testy, kontrolę typów, build i test dymny, a następnie publikuje stronę na GitHub Pages (`.github/workflows/pages.yml`).
+Każdy push na `main` uruchamia testy, kontrolę typów, build i test dymny, składa paczkę na hosting (strona + serwer kont) i – gdy w repozytorium są sekrety FTP – wgrywa ją na `drukstudio.site` (`.github/workflows/publish.yml`, opis: [apps/hosting/README.md](./apps/hosting/README.md)).
 
 ## Publikacja
 
@@ -30,7 +30,7 @@ Gotowe teksty postów, odpowiedzi na pytania i lista kontrolna: [docs/PUBLIKACJA
 
 - Kontakt i dane właściciela: `apps/app/src/config/site.ts`.
 - Regulamin i polityka prywatności: `apps/app/src/features/legal/legal-texts.ts`.
-- Konta: adres serwera w `.github/workflows/pages.yml` (`EXPO_PUBLIC_API_URL`; pusty = konta wyłączone). Uruchomienie serwera: na zwykłym hostingu z FTP – [apps/hosting/README.md](./apps/hosting/README.md), na VPS – [apps/api/README.md](./apps/api/README.md).
+- Konta: adres serwera w `.github/workflows/publish.yml` (`EXPO_PUBLIC_API_URL`; pusty = konta wyłączone). Serwer kont leży na tym samym hostingu co strona – [apps/hosting/README.md](./apps/hosting/README.md); wersja na VPS – [apps/api/README.md](./apps/api/README.md).
 - Link do obliczenia: `poligraficzny?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9` (starsze linki z adresu głównego nadal działają) (`apps/app/src/lib/calc-link.ts`).
 
 ## Struktura

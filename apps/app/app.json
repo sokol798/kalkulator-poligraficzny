@@ -2,7 +2,7 @@
   "expo": {
     "name": "DrukStudio",
     "slug": "kalkulator-poligraficzny",
-    "version": "1.27.2",
+    "version": "1.28.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "printcalc",
@@ -46,8 +46,7 @@
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true,
-      "baseUrl": "/kalkulator-poligraficzny"
+      "reactCompiler": true
     },
     "description": "Darmowe narzędzia poligraficzne: kalkulator użytków i arkuszy, kalkulator klasyczny, przelicznik jednostek i DPI, specyfikacja pliku do druku."
   }

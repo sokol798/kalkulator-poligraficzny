@@ -14,7 +14,7 @@ import type { Mailer, Message } from '../src/mail.ts';
 import { hashPassword, verifyPassword } from '../src/passwords.ts';
 import { RateLimiter } from '../src/rate-limit.ts';
 
-const ORIGIN = 'https://sokol798.github.io';
+const ORIGIN = 'https://drukstudio.site';
 /** Szybkie parametry scrypt – tylko w testach. */
 const FAST = { N: 1 << 10, r: 8, p: 1 };
 
@@ -339,7 +339,7 @@ describe('zmiany konta w trakcie obsługi żądania', () => {
 describe('ustawienie nowego hasła z e-maila', () => {
   let ctx: Ctx;
   before(async () => {
-    ctx = await start({ APP_URL: 'https://sokol798.github.io/kalkulator-poligraficzny' });
+    ctx = await start({ APP_URL: 'https://drukstudio.site' });
     await ctx.call('POST', '/v1/auth/register', { body: USER });
   });
   after(() => ctx.close());
@@ -358,7 +358,7 @@ describe('ustawienie nowego hasła z e-maila', () => {
     assert.equal(ctx.sent.length, 1);
     const mail = ctx.sent[0]!;
     assert.equal(mail.to, 'anna.nowak@example.com');
-    assert.ok(mail.text.includes('https://sokol798.github.io/kalkulator-poligraficzny/nowe-haslo#kod='));
+    assert.ok(mail.text.includes('https://drukstudio.site/nowe-haslo#kod='));
     assert.ok(mail.html.includes('Ustaw nowe hasło'));
   });
 
@@ -706,8 +706,8 @@ describe('pierwszy krok okna logowania: czy konto z tym adresem istnieje', () =>
 describe('konfiguracja', () => {
   test('wartości domyślne', () => {
     const c = loadConfig({});
-    assert.deepEqual(c.allowedOrigins, ['https://sokol798.github.io']);
-    assert.equal(c.appUrl, 'https://sokol798.github.io/kalkulator-poligraficzny/');
+    assert.deepEqual(c.allowedOrigins, ['https://drukstudio.site']);
+    assert.equal(c.appUrl, 'https://drukstudio.site/');
     assert.equal(c.port, 8787);
     assert.equal(c.smtp, null);
     assert.equal(c.registrationOpen, true);
@@ -720,7 +720,7 @@ describe('konfiguracja', () => {
   });
 
   test('błędne wartości są zgłaszane po polsku', () => {
-    assert.throws(() => loadConfig({ ALLOWED_ORIGINS: 'sokol798.github.io' }), /ALLOWED_ORIGINS/);
+    assert.throws(() => loadConfig({ ALLOWED_ORIGINS: 'drukstudio.site' }), /ALLOWED_ORIGINS/);
     assert.throws(() => loadConfig({ PORT: 'abc' }), /PORT/);
     assert.throws(() => loadConfig({ SMTP_HOST: 'smtp.x.pl' }), /MAIL_FROM/);
   });

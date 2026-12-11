@@ -28,8 +28,8 @@ export interface Config {
   maxDocBytes: number;
 }
 
-const DEFAULT_ORIGIN = 'https://sokol798.github.io';
-const DEFAULT_APP_URL = 'https://sokol798.github.io/kalkulator-poligraficzny/';
+const DEFAULT_ORIGIN = 'https://drukstudio.site';
+const DEFAULT_APP_URL = 'https://drukstudio.site/';
 
 function flag(value: string | undefined, fallback: boolean): boolean {
   if (value == null || value.trim() === '') return fallback;
@@ -49,7 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
   for (const o of origins) {
-    if (!/^https?:\/\/[^/]+$/.test(o)) throw new Error(`ALLOWED_ORIGINS: „${o}” nie wygląda na adres strony (np. https://sokol798.github.io)`);
+    if (!/^https?:\/\/[^/]+$/.test(o)) throw new Error(`ALLOWED_ORIGINS: „${o}” nie wygląda na adres strony (np. https://drukstudio.site)`);
   }
   let appUrl = (env.APP_URL ?? DEFAULT_APP_URL).trim();
   if (!/^https?:\/\//.test(appUrl)) throw new Error(`APP_URL musi zaczynać się od https:// – jest: ${appUrl}`);
