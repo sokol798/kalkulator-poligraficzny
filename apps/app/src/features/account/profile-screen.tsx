@@ -133,7 +133,7 @@ function AccountPanel({ user }: { user: AccountUser }) {
 
       <SectionLabel>Sesja</SectionLabel>
       <Group>
-        <Item icon={(c) => <LogoutIcon color={c} size={ICON} />} title={leaving ? 'Wylogowuję…' : 'Wyloguj'} hint="dane zostaną na tym urządzeniu i na koncie" onPress={leave} last />
+        <Item icon={(c) => <LogoutIcon color={c} size={ICON} />} title={leaving ? 'Wylogowuję…' : 'Wyloguj'} onPress={leave} last />
       </Group>
 
       <Group>
