@@ -1,0 +1,8 @@
+# Serwer kont DrukStudio: wszystkie adresy w tym katalogu obsługuje index.php.
+Options -Indexes
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Część hostingów nie przekazuje do PHP nagłówka logowania – podajemy go osobno.
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^ index.php [L]
+</IfModule>

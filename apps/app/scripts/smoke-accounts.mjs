@@ -13,8 +13,52 @@ import { spawn } from 'node:child_process';
 const apiDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../api');
 const node = (...args) => [process.execPath, ['--disable-warning=ExperimentalWarning', ...args]];
 
+/**
+ * Serwer kont w wersji na hosting (PHP, apps/hosting) – ten sam scenariusz co z serwerem z apps/api.
+ * Wybór: zmienna ACCOUNTS_SERVER=php (tak jest przy publikacji, bo strona korzysta z serwera na hostingu).
+ */
+async function startLocalPhpApi(origin, appUrl) {
+  const { startHostingApi } = await import('../../hosting/test/server.mjs');
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createHash, randomBytes } = await import('node:crypto');
+  // Bez wysyłki e-maili – jak serwer z apps/api w tym teście; link do hasła powstaje „ręcznie” (cli).
+  const api = await startHostingApi({ origins: [origin], appUrl, mail: false });
+  const db = (fn) => {
+    const handle = new DatabaseSync(api.paths.users);
+    try {
+      return fn(handle);
+    } finally {
+      handle.close();
+    }
+  };
+  return {
+    local: api.local,
+    log: api.log,
+    /** Odpowiedniki poleceń administratora: lista kont i jednorazowy link do ustawienia hasła. */
+    cli: async (command, arg) => {
+      if (command === 'users') {
+        const users = db((h) => h.prepare('SELECT email, name, password_hash FROM users ORDER BY created_at').all());
+        return users.length ? users.map((u) => `${u.email}\t${u.name || '—'}\t${u.password_hash}`).join('\n') : 'Brak kont.';
+      }
+      if (command === 'reset-link') {
+        const token = randomBytes(32).toString('base64url');
+        const now = Date.now();
+        const added = db((h) => {
+          const user = h.prepare('SELECT id FROM users WHERE email = ?').get(String(arg).trim().toLowerCase());
+          if (user) h.prepare('INSERT INTO reset_tokens (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(createHash('sha256').update(token).digest('hex'), user.id, now, now + 60 * 60_000);
+          return Boolean(user);
+        });
+        return added ? `${appUrl}nowe-haslo#kod=${token}` : `Nie ma konta z adresem ${arg}.`;
+      }
+      throw new Error(`Nieznane polecenie: ${command}`);
+    },
+    stop: api.stop,
+  };
+}
+
 /** Uruchamia lokalny serwer kont, który przyjmuje żądania ze strony testowej (`origin`). */
 export async function startLocalApi(origin, appUrl) {
+  if ((process.env.ACCOUNTS_SERVER ?? '').trim() === 'php') return startLocalPhpApi(origin, appUrl);
   const port = await new Promise((resolve) => {
     const s = net.createServer();
     s.listen(0, '127.0.0.1', () => {

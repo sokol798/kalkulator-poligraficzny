@@ -9,6 +9,8 @@ Strona DrukStudio dalej leży na GitHub Pages. Ten serwer uruchamiasz na swoim V
 - Kopia zapasowa robi się sama, raz na dobę.
 - Hasła są przechowywane wyłącznie jako skrót (scrypt). Serwer nie używa cookies.
 
+> **Masz zwykły hosting z FTP zamiast VPS?** Użyj wersji na hosting: [apps/hosting](../hosting/README.md) – te same konta, bez Dockera.
+
 ## Czego potrzebujesz
 
 - VPS z Ubuntu lub Debianem i dostępem przez SSH (wystarczy najmniejszy plan),

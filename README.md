@@ -30,7 +30,7 @@ Gotowe teksty postów, odpowiedzi na pytania i lista kontrolna: [docs/PUBLIKACJA
 
 - Kontakt i dane właściciela: `apps/app/src/config/site.ts`.
 - Regulamin i polityka prywatności: `apps/app/src/features/legal/legal-texts.ts`.
-- Konta: adres serwera w `.github/workflows/pages.yml` (`EXPO_PUBLIC_API_URL`; pusty = konta wyłączone). Uruchomienie serwera na VPS: [apps/api/README.md](./apps/api/README.md).
+- Konta: adres serwera w `.github/workflows/pages.yml` (`EXPO_PUBLIC_API_URL`; pusty = konta wyłączone). Uruchomienie serwera: na zwykłym hostingu z FTP – [apps/hosting/README.md](./apps/hosting/README.md), na VPS – [apps/api/README.md](./apps/api/README.md).
 - Link do obliczenia: `poligraficzny?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9` (starsze linki z adresu głównego nadal działają) (`apps/app/src/lib/calc-link.ts`).
 
 ## Struktura
@@ -39,7 +39,8 @@ Gotowe teksty postów, odpowiedzi na pytania i lista kontrolna: [docs/PUBLIKACJA
 packages/core           silnik obliczeń (TypeScript, testy Vitest)
 apps/app                aplikacja Expo (web; kod gotowy też na iOS/Android)
 apps/app/scripts        postbuild-web (meta, PWA, czcionki), licencje, test dymny
-apps/api                serwer kont (Node.js + SQLite, Docker) – opcjonalny
+apps/api                serwer kont (Node.js + SQLite, Docker) – opcjonalny, na VPS
+apps/hosting            serwer kont w wersji na zwykły hosting z FTP (PHP + SQLite)
 docs/                   zrzuty ekranów i makiety
 ```
 

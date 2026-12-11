@@ -31,7 +31,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 // Czas sesji, liczba sesji i ważność linku do hasła są podane w regulaminie i polityce prywatności
-// (apps/app/src/features/legal/legal-texts.ts) – przy zmianie trzeba poprawić oba miejsca.
+// (apps/app/src/features/legal/legal-texts.ts) oraz w serwerze na hosting (apps/hosting) – przy zmianie
+// trzeba poprawić wszystkie miejsca.
 /** Sesja wygasa po 60 dniach bez używania. */
 const SESSION_TTL = 60 * DAY;
 const SESSION_TOUCH = HOUR;

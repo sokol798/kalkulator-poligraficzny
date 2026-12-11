@@ -28,7 +28,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Testy (silnik obliczeń, synchronizacja, serwer kont)
+      - name: Testy (silnik obliczeń, synchronizacja, serwer kont – także wersja na hosting, PHP)
         run: npm test
       - name: Kontrola typów
         run: npm run typecheck
@@ -38,6 +38,9 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: '1'
       - name: Test dymny w przeglądarce
+        env:
+          # Strona korzysta z serwera kont na hostingu (apps/hosting, PHP) – z nim przechodzi scenariusz kont.
+          ACCOUNTS_SERVER: php
         run: |
           npm i --no-save playwright@1.63.0
           npx playwright install --with-deps chromium

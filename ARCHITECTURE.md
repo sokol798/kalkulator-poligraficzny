@@ -34,6 +34,9 @@ print-calc/
 │   ├── test/                    # testy API (node:test)
 │   ├── install.sh               # instalator na VPS jednym poleceniem (Docker, pliki, .env, start, kontrola HTTPS)
 │   └── Dockerfile, docker-compose.yml, Caddyfile, .env.example
+├── apps/hosting/                # @printcalc/hosting – serwer kont w wersji na zwykły hosting z FTP (PHP + SQLite)
+│   ├── ftp/                     # dokładnie to, co wgrywa się na serwer: www/api (kod), www/index.html, baza/, uzytkownicy/, kopia/
+│   └── test/                    # testy przez HTTP na wbudowanym serwerze PHP (node:test) + server.mjs dla testu dymnego
 └── apps/app/                    # @printcalc/app – Expo (iOS / Android / web)
     ├── app.json, eas.json
     └── src/
@@ -191,6 +194,7 @@ Kalkulatory, przelicznik i poradniki działają bez konta, a dane zawsze są naj
 - Zapis danych z kontrolą wersji: `GET /v1/sync?since=rev` i `PUT /v1/sync { baseRev, data }`; gdy ktoś zapisał wcześniej, serwer odpowiada `409` z aktualnym dokumentem.
 - Dane na dysku serwera (`DATA_DIR`, po instalatorze `/opt/drukstudio/dane`) w trzech katalogach: `uzytkownicy/konta.db` (konta, sesje, kody), `baza/dane.db` (dokumenty kont; plik dołączony przez `ATTACH`, więc dane konta usuwa `deleteUser`, a nie klucz obcy) i `kopia/` (kopia obu plików raz na dobę, robiona przez serwer i trzymana 30 dni).
 - Lista tras i obsługa serwera: `apps/api/README.md`.
+- **Wersja na zwykły hosting (`apps/hosting`, PHP + SQLite)** – te same trasy i odpowiedzi, więc aplikacja nie rozróżnia serwerów. Katalog `ftp/` to gotowy układ do wgrania przez FTP: `www/api` (kod), a obok `www` katalogi `uzytkownicy`, `baza`, `kopia`. Różnice: hasła bcrypt, liczniki prób w pliku `uzytkownicy/limity.db` (skróty HMAC), e-maile funkcją `mail()`, porządki i kopia przy żądaniach (raz na godzinę / dobę). Test dymny przechodzi scenariusz kont z tym serwerem, gdy `ACCOUNTS_SERVER=php` (tak jest w `pages.yml`).
 
 **Dokument konta (`features/account/sync-doc.ts`, czysta logika z testami w `apps/app/tests`).**
 
