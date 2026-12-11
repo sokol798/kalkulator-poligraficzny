@@ -25,6 +25,7 @@ async function startLocalPhpApi(origin, appUrl) {
   const api = await startHostingApi({ origins: [origin], appUrl, mail: false });
   const db = (fn) => {
     const handle = new DatabaseSync(api.paths.users);
+    handle.exec('PRAGMA busy_timeout = 5000');
     try {
       return fn(handle);
     } finally {

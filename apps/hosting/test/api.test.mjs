@@ -35,6 +35,8 @@ async function start(options = {}) {
   /** Bezpośredni dostęp do plików bazy (jak administrator przez FTP). */
   const db = (file, fn) => {
     const handle = new DatabaseSync(file);
+    // Serwer może właśnie kończyć pracę po odesłaniu odpowiedzi (porządki, kopia) – czekamy na zwolnienie pliku.
+    handle.exec('PRAGMA busy_timeout = 5000');
     try {
       return fn(handle);
     } finally {
