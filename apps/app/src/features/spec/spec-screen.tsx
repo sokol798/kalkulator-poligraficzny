@@ -18,6 +18,8 @@ import { TextField } from '@/components/text-field';
 import { Card, Chip, Label, PillButton, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
 import { SITE } from '@/config/site';
 import { COLORS, CATEGORY_SPEC, CUSTOM_SPEC, EXTRAS, LAMINATIONS, LAMINATION_NOTES, METHODS, PAPERS, SIDES, SOFTWARE, colorCode, colorRules, exportHint, type ColorKind, type Extra, type Lamination, type PaperKind, type PrintMethod, type Sides, type Software } from '@/features/spec/spec-data';
+import { MembersGate } from '@/features/account/members-gate';
+import { useMemberAccess } from '@/features/account/members';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { companyHeader, companyHtml, copyText, printHtml } from '@/lib/export';
 import { fmtInt, fmtNum } from '@/lib/format';
@@ -46,7 +48,21 @@ const EXTRA_KEYS = EXTRAS.map((e) => e.value);
 const FILE_NAME_LABEL = 'Nazwa pliku';
 const TILE_GAP = 8;
 
+/** Specyfikacja jest dla zalogowanych (gdy konta są włączone) – osoba bez konta widzi zachętę do logowania. */
 export function SpecScreen() {
+  const access = useMemberAccess();
+  // Link do specyfikacji: parametry zostają w adresie, więc po zalogowaniu otworzy się właśnie ta specyfikacja.
+  const fromLink = useLocalSearchParams<{ c?: string }>().c != null;
+  if (access === 'granted') return <SpecTool />;
+  // Do chwili odczytania stanu konta strona jest pusta (tak jak w gotowym HTML) – zalogowanej osobie nie miga zachęta.
+  return (
+    <Screen footer wide header={<ToolHeader active="spec" />}>
+      {access === 'locked' ? <MembersGate feature="spec" note={fromLink ? 'Po zalogowaniu zobaczysz specyfikację z tego linku.' : undefined} /> : null}
+    </Screen>
+  );
+}
+
+function SpecTool() {
   const theme = useTheme();
   const [category, setCategory] = useState<ProductKey>('leaflets');
   const [customName, setCustomName] = useState('');

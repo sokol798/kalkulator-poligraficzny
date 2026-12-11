@@ -1,4 +1,4 @@
-/** Karta „tylko dla zalogowanych” – pokazywana zamiast bazy drukarni i historii osobie bez konta. */
+/** Karta „tylko dla zalogowanych” – pokazywana zamiast specyfikacji do druku, bazy drukarni i historii osobie bez konta. */
 import { StyleSheet, View } from 'react-native';
 
 import { LockIcon } from '@/components/icons';
@@ -9,6 +9,10 @@ import { useTheme } from '@/theme/use-theme';
 import { openMembersDialog } from './auth-dialog';
 
 const COPY = {
+  spec: {
+    title: 'Specyfikacja do druku jest dla zalogowanych',
+    text: 'Zaloguj się albo załóż bezpłatne konto, żeby przygotować specyfikację pliku do druku: spady, margines bezpieczny, kolory i profil ICC.',
+  },
   printers: {
     title: 'Baza drukarni jest dla zalogowanych',
     text: 'Zaloguj się albo załóż bezpłatne konto, żeby przeglądać drukarnie z całej Polski – z telefonem, e-mailem i stroną, z wyszukiwarką i filtrami.',
@@ -35,7 +39,7 @@ export function MembersGate({ feature, note }: { feature: MembersFeature; note?:
       <Label style={styles.center}>{copy.text}</Label>
       {note ? <Label style={styles.center}>{note}</Label> : null}
       <PillButton title="Zaloguj się lub załóż konto" onPress={openMembersDialog} style={styles.button} />
-      <Label style={[styles.center, { fontSize: 12 }]}>Konto jest bezpłatne. Kalkulatory, przelicznik i specyfikacja działają bez logowania.</Label>
+      <Label style={[styles.center, { fontSize: 12 }]}>Konto jest bezpłatne. Kalkulatory i przelicznik działają bez logowania.</Label>
     </Card>
   );
 }

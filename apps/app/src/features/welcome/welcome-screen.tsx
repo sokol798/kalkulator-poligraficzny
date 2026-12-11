@@ -14,7 +14,7 @@ import { ACCOUNTS_ENABLED } from '@/config/site';
 import { Avatar } from '@/features/account/account-ui';
 import { openAuthDialog } from '@/features/account/auth-dialog';
 import { useAuthReady, useSignedInUser } from '@/features/account/auth-store';
-import { useMemberAccess } from '@/features/account/members';
+import { isMemberTool, useMemberAccess } from '@/features/account/members';
 import { TOOLS, ToolIcon, type ToolKey } from '@/features/calculator/functions-menu';
 import { parseCalcLink } from '@/lib/calc-link';
 import { CALC_ROUTE } from '@/lib/nav';
@@ -60,10 +60,10 @@ export function WelcomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Baza drukarni jest dla zalogowanych – niezalogowanej osobie pokazujemy przy niej kłódkę (wejście prowadzi do zachęty).
+  // Specyfikacja i baza drukarni są dla zalogowanych – niezalogowanej osobie pokazujemy przy nich kłódkę (wejście prowadzi do zachęty).
   const membersLocked = useMemberAccess() === 'locked';
   const rows: Hit[] = TOOLS.map((tool) => {
-    const locked = membersLocked && tool.key === 'printers';
+    const locked = membersLocked && isMemberTool(tool.key);
     return { key: tool.key, label: tool.label, hint: locked ? `po zalogowaniu: ${HINTS[tool.key]}` : HINTS[tool.key], icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={22} />, open: () => router.push(tool.route), locked };
   });
 

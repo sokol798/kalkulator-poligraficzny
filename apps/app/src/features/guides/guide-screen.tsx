@@ -165,6 +165,7 @@ export function GuideScreen({ id }: { id: GuideId }) {
         </Link>
 
         {MEMBERS_ONLY && g.id === 'baza-drukarni' ? <Label>Baza drukarni jest dostępna po zalogowaniu – konto jest bezpłatne.</Label> : null}
+        {MEMBERS_ONLY && g.id === 'specyfikacja-do-druku' ? <Label>Generator specyfikacji jest dostępny po zalogowaniu – konto jest bezpłatne.</Label> : null}
 
         <Card style={{ gap: spacing.sm }}>
           <Text variant="bodySemibold" accessibilityRole="header" aria-level={2}>

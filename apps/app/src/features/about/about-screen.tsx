@@ -44,7 +44,7 @@ export function AboutScreen() {
         <Text variant="bodySemibold">{ACCOUNTS_ENABLED ? 'Kalkulatory bez logowania, bez śledzenia' : 'Bez logowania, bez śledzenia'}</Text>
         <Label style={styles.p}>
           {ACCOUNTS_ENABLED
-            ? 'Kalkulatory, przelicznik i specyfikacja działają bez konta. Baza drukarni i historia obliczeń są dostępne po założeniu bezpłatnego konta – wtedy Twoje ustawienia, własne formaty i historia są zapisane także na koncie, żeby były na innych urządzeniach. Nie ma cookies ani analityki.'
+            ? 'Kalkulatory i przelicznik działają bez konta. Specyfikacja do druku, baza drukarni i historia obliczeń są dostępne po założeniu bezpłatnego konta – wtedy Twoje ustawienia, własne formaty i historia są zapisane także na koncie, żeby były na innych urządzeniach. Nie ma cookies ani analityki.'
             : 'Nie ma kont, cookies ani analityki. Ustawienia, własne formaty i historia obliczeń są zapisane wyłącznie w Twojej przeglądarce.'}
         </Label>
       </Card>

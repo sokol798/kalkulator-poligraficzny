@@ -1,5 +1,5 @@
 /**
- * Funkcje tylko dla zalogowanych: baza drukarni i historia obliczeń.
+ * Funkcje tylko dla zalogowanych: specyfikacja do druku, baza drukarni i historia obliczeń.
  *
  * Zasada obowiązuje wyłącznie wtedy, gdy konta są włączone (ACCOUNTS_ENABLED). Bez serwera kont nikt nie mógłby
  * założyć konta, więc wtedy wszystko działa jak dotąd – bez logowania.
@@ -12,6 +12,10 @@ import { ACCOUNTS_ENABLED } from '@/config/site';
 import { useAuthReady, useAuthStore } from './auth-store';
 
 export const MEMBERS_ONLY = ACCOUNTS_ENABLED;
+
+/** Narzędzia z listy TOOLS dostępne po zalogowaniu (kłódka w menu i na ekranie głównym). */
+const MEMBER_TOOLS: readonly string[] = ['spec', 'printers'];
+export const isMemberTool = (key: string): boolean => MEMBERS_ONLY && MEMBER_TOOLS.includes(key);
 
 /** „checking” trwa do odczytania stanu konta z pamięci urządzenia (pierwszy render = gotowy HTML strony). */
 export type MemberAccess = 'granted' | 'checking' | 'locked';

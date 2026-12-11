@@ -135,7 +135,7 @@ export function SettingsScreen() {
           <Item
             icon={(c) => <UserIcon color={c} size={ICON} />}
             title={account ? account.name || account.email : 'Konto'}
-            hint={account ? 'dane zapisują się na koncie' : 'baza drukarni, historia i dane na każdym urządzeniu'}
+            hint={account ? 'dane zapisują się na koncie' : 'wszystko w jednym miejscu: specyfikacja, baza drukarni, historia'}
             onPress={() => (account ? router.push('/profil') : openAuthDialog())}
             last
           />

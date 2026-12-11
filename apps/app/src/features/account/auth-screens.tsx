@@ -1,6 +1,6 @@
 /**
  * Ekrany przed zalogowaniem: logowanie i nowe konto (wspólny formularz z auth-flow.tsx), prośba o link do nowego
- * hasła i ustawienie hasła z linku. Kalkulatory działają bez konta; konto otwiera bazę drukarni i historię
+ * hasła i ustawienie hasła z linku. Kalkulatory działają bez konta; konto otwiera specyfikację, bazę drukarni i historię
  * (members.ts) i daje te same dane na kilku urządzeniach.
  */
 import { router } from 'expo-router';

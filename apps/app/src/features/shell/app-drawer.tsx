@@ -15,7 +15,7 @@ import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
 import { Avatar } from '@/features/account/account-ui';
 import { openAuthDialog } from '@/features/account/auth-dialog';
 import { useAuthReady, useSignedInUser } from '@/features/account/auth-store';
-import { useMemberAccess } from '@/features/account/members';
+import { isMemberTool, useMemberAccess } from '@/features/account/members';
 import { TOOLS, ToolIcon } from '@/features/calculator/functions-menu';
 import { useHistory } from '@/features/history/use-history';
 import { t } from '@/i18n/pl';
@@ -115,7 +115,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
   const groups: NavEntry[][] = [
     [
       { key: 'home', label: 'Ekran główny', icon: (c) => <HomeIcon color={c} size={21} />, path: '/', match: '/' },
-      ...TOOLS.map((tool) => ({ key: tool.key, label: tool.label, icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={21} />, path: tool.route, match: tool.route, locked: locked && tool.key === 'printers' })),
+      ...TOOLS.map((tool) => ({ key: tool.key, label: tool.label, icon: (c: string) => <ToolIcon tool={tool.key} color={c} size={21} />, path: tool.route, match: tool.route, locked: locked && isMemberTool(tool.key) })),
     ],
     [
       { key: 'library', label: t.library.title, icon: (c) => <LibraryIcon color={c} size={21} />, path: '/library', match: '/library' },
@@ -188,7 +188,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
             ))
           ) : (
             <Text variant="label" color="muted" style={styles.recentEmpty}>
-              {locked ? 'Zapisane obliczenia zobaczysz po zalogowaniu.' : 'Tu pojawią się Twoje obliczenia z kalkulatora poligraficznego.'}
+              {locked ? 'Zobaczysz je po zalogowaniu.' : 'Tu pojawią się Twoje obliczenia z kalkulatora poligraficznego.'}
             </Text>
           )}
         </ScrollView>
@@ -199,7 +199,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
               Co chcesz policzyć?
             </Text>
             {TOOLS.map((tool) => (
-              <Pressable key={tool.key} onPress={start(tool)} accessibilityRole="menuitem" accessibilityLabel={tool.label} style={({ pressed }) => [styles.choice, { backgroundColor: pressed ? theme.field : 'transparent' }]}>
+              <Pressable key={tool.key} onPress={start(tool)} accessibilityRole="menuitem" accessibilityLabel={locked && isMemberTool(tool.key) ? `${tool.label} – po zalogowaniu` : tool.label} style={({ pressed }) => [styles.choice, { backgroundColor: pressed ? theme.field : 'transparent' }]}>
                 <ToolIcon tool={tool.key} color={theme.ink} size={21} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text variant="bodySemibold" numberOfLines={1}>
@@ -209,6 +209,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
                     {tool.hint}
                   </Text>
                 </View>
+                {locked && isMemberTool(tool.key) ? <LockIcon color={theme.muted} size={15} /> : null}
               </Pressable>
             ))}
           </View>
@@ -234,9 +235,9 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
           </Pressable>
         ) : choosing || onSignInPage ? null : screenHeight >= 700 ? (
           <View style={[styles.promo, { backgroundColor: theme.field }]}>
-            <Text variant="bodySemibold">Bezpłatne konto</Text>
+            <Text variant="bodySemibold">Miej wszystko w jednym miejscu</Text>
             <Text variant="small" color="muted">
-              Baza drukarni, historia obliczeń i te same dane na telefonie i komputerze.
+              Specyfikacja, baza drukarni i historia – z bezpłatnym kontem.
             </Text>
             <PillButton kind="secondary" title="Zaloguj się" onPress={signIn} style={styles.promoButton} />
           </View>
@@ -255,7 +256,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
                 Zaloguj się
               </Text>
               <Text variant="small" color="muted" numberOfLines={1}>
-                baza drukarni i historia
+                wszystko w jednym miejscu
               </Text>
             </View>
             <ChevronRight color={theme.muted} />
