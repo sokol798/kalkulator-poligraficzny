@@ -5,7 +5,9 @@
 #
 # Dwa tryby, zależnie od podanego adresu:
 #   drukstudio.site      – cała strona DrukStudio i serwer kont pod tym adresem (https://drukstudio.site/api);
-#                          strona aktualizuje się sama co 10 minut (update.sh, systemd),
+#                          strona aktualizuje się sama co 10 minut (update.sh, systemd). Jeśli na serwerze działa
+#                          już Caddy z innymi stronami, DrukStudio zostaje do niego dopisane (Caddyfile.system),
+#                          a pozostałe strony działają dalej bez zmian,
 #   api.twojadomena.pl   – sam serwer kont pod własną subdomeną (strona działa gdzie indziej).
 # Instaluje Dockera i Gita (jeśli ich nie ma), pobiera pliki do /opt/drukstudio, zapisuje ustawienia (.env),
 # uruchamia serwer z automatycznym certyfikatem HTTPS i sprawdza, czy odpowiada.
@@ -128,12 +130,32 @@ if [ -z "$RUNNING" ] && command -v docker >/dev/null 2>&1; then
   # Serwer kont uruchomiony wcześniej ręcznie z innego katalogu – nowy start po prostu go zastąpi.
   RUNNING=$(docker ps -q --filter 'name=^api-caddy-1$' 2>/dev/null || true)
 fi
+# Caddy zainstalowany na serwerze (np. z innymi stronami): DrukStudio dopisujemy do niego, zamiast uruchamiać własny.
+SYSTEM_CADDY=''
+system_caddy_ok() {
+  [ -f /etc/caddy/Caddyfile ] && command -v caddy >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1 &&
+    systemctl is-active --quiet caddy 2>/dev/null
+}
+if [ "$MODE" = strona ] && system_caddy_ok; then
+  # Działający Caddy z systemu i tak zajmuje porty 80/443 – kontener Caddy by nie wystartował.
+  SYSTEM_CADDY=1
+  RUNNING=system
+  if [ ! -f "$DIR/.caddy-systemowy" ]; then
+    note 'Na serwerze działa już Caddy (np. z innymi stronami) – dopiszę do niego DrukStudio.'
+    note 'Pozostałe strony działają dalej bez zmian; zmiana jest sprawdzana przed włączeniem.'
+  fi
+fi
 if [ -z "$RUNNING" ] && command -v ss >/dev/null 2>&1; then
   BUSY=$(ss -ltnpH 2>/dev/null | awk '$4 ~ /:(80|443)$/ {print "    " $4 "  " $NF}' | sort -u || true)
   if [ -n "$BUSY" ]; then
     fail 'Porty 80/443 są zajęte – na tym serwerze działa już inna strona lub serwer WWW:' "$BUSY" \
       'Serwer kont da się uruchomić obok niej, ale wymaga to kilku ręcznych kroków:' "$GUIDE#serwer-z-działającą-już-stroną"
   fi
+fi
+if [ -n "$SYSTEM_CADDY" ] && command -v ss >/dev/null 2>&1; then
+  # Serwer kont słucha wtedy lokalnie na porcie 8787 – nie może go zajmować inny program.
+  PORT_8787=$(ss -ltnpH 2>/dev/null | awk '$4 ~ /:8787$/ {print "    " $4 "  " $NF}' | grep -v 'docker-proxy' || true)
+  [ -z "$PORT_8787" ] || fail 'Port 8787 (lokalny port serwera kont) zajmuje inny program:' "$PORT_8787"
 fi
 
 # ---------- 4. Git i Docker ----------
@@ -191,6 +213,14 @@ if [ "$MODE" = strona ]; then
 else
   set_env CADDYFILE Caddyfile
 fi
+if [ -n "$SYSTEM_CADDY" ]; then
+  # Serwer kont tylko lokalnie (127.0.0.1:8787), bez kontenera Caddy – także przy ręcznym „docker compose …”.
+  set_env COMPOSE_FILE docker-compose.yml:docker-compose.nginx.yml
+  touch "$DIR/.caddy-systemowy"
+else
+  sed -i '/^COMPOSE_FILE=/d' .env
+  rm -f "$DIR/.caddy-systemowy"
+fi
 chmod 600 .env
 
 # ---------- 7. Zapora ----------
@@ -208,7 +238,7 @@ esac
 if [ "$MODE" = strona ]; then
   say 'Pobieram stronę, buduję i uruchamiam serwer kont (pierwszy raz trwa 1–3 minuty)'
   bash "$DIR/apps/api/update.sh" --zawsze ||
-    fail 'Nie udało się pobrać strony albo uruchomić serwera (szczegóły powyżej).' 'Jeśli Docker nie działa, uruchom go: sudo systemctl start docker'
+    fail 'Nie udało się dokończyć instalacji – przyczyna jest opisana powyżej.' 'Jeśli Docker nie działa, uruchom go: sudo systemctl start docker'
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
     say 'Włączam automatyczne aktualizacje (co 10 minut sprawdzanie nowej wersji)'
     cat >/etc/systemd/system/drukstudio-aktualizacja.service <<UNIT
@@ -281,6 +311,7 @@ if [ "$MODE" = strona ]; then
 
      https://$DOMAIN
      (serwer kont: https://$DOMAIN/api)
+$([ -n "$SYSTEM_CADDY" ] && printf '\n Dopisane do Caddy na tym serwerze: /etc/caddy/drukstudio.caddy\n Pozostałe strony działają bez zmian. Poprzednia konfiguracja:\n /etc/caddy/Caddyfile.przed-drukstudio\n')
 
  Nowe wersje instalują się same (co 10 minut sprawdzanie).
  Ręczna aktualizacja:  sudo bash $DIR/apps/api/update.sh

@@ -1,8 +1,12 @@
-# Dodatek dla serwera, na którym porty 80/443 zajmuje już nginx albo Apache:
-#   docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d --build api
+# Dodatek dla serwera, na którym porty 80/443 zajmuje już inny serwer WWW (Caddy, nginx albo Apache):
+#   docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d --build
 # Serwer kont słucha wtedy lokalnie na 127.0.0.1:8787, a Twój serwer WWW przekazuje do niego ruch
-# (przykład w README.md). Caddy nie jest uruchamiany.
+# (przykład w README.md). Kontener Caddy nie jest uruchamiany.
+# Instalator przy Caddy zainstalowanym na serwerze ustawia to sam (COMPOSE_FILE w .env).
 services:
   api:
     ports:
       - "127.0.0.1:8787:8787"
+  caddy:
+    # Wyłączony: ten tryb korzysta z serwera WWW zainstalowanego na serwerze.
+    profiles: ["nieuzywany"]

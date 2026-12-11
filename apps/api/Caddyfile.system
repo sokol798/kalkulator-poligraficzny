@@ -1,0 +1,46 @@
+# DrukStudio – strona i serwer kont w Caddy zainstalowanym na serwerze (obok innych stron).
+# Wzór: update.sh wstawia adres i katalog, zapisuje wynik jako /etc/caddy/drukstudio.caddy
+# i dopisuje do /etc/caddy/Caddyfile jedną linię:  import /etc/caddy/drukstudio.caddy
+# Pliku /etc/caddy/drukstudio.caddy nie zmieniaj ręcznie – aktualizacja go nadpisuje.
+__DOMENA__ {
+	encode zstd gzip
+	root * __STRONA__
+
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+	}
+
+	# Serwer kont (Docker, tylko lokalnie): /api/v1/... → /v1/...
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	handle {
+		@static path /_expo/static/*
+		header @static Cache-Control "public, max-age=31536000, immutable"
+		@other not path /_expo/static/*
+		header @other Cache-Control "no-cache"
+		# Adresy bez „.html”: /poligraficzny otwiera poligraficzny.html.
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+
+	# Nieistniejący adres: polska strona „Nie ma takiej strony” (z kodem 404).
+	handle_errors {
+		@brak expression {err.status_code} == 404
+		handle @brak {
+			root * __STRONA__
+			rewrite * /404.html
+			file_server
+		}
+		respond "{err.status_code} {err.status_text}"
+	}
+}
+
+# Adres z „www” prowadzi na adres główny.
+www.__DOMENA__ {
+	redir https://__DOMENA__{uri} permanent
+}

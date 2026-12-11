@@ -232,6 +232,8 @@ Ustaw w `.env` `REGISTRATION=closed` i uruchom `sudo docker compose up -d`. Istn
 
 ## Serwer z działającą już stroną
 
+**Caddy zainstalowany na serwerze (np. z innymi stronami)** – instalator w trybie `drukstudio.site` robi wszystko sam: uruchamia serwer kont lokalnie (`127.0.0.1:8787`, `COMPOSE_FILE` w `.env`), zapisuje stronę DrukStudio jako `/etc/caddy/drukstudio.caddy` (wzór: [Caddyfile.system](./Caddyfile.system)) i dopisuje do `/etc/caddy/Caddyfile` jedną linię `import /etc/caddy/drukstudio.caddy`. Przed włączeniem sprawdza całą konfigurację (`caddy validate`); jeśli Caddy jej nie przyjmie, przywraca poprzednią – pozostałe strony działają bez przerwy. Kopia pliku sprzed zmiany: `/etc/caddy/Caddyfile.przed-drukstudio`. Aktualizacje (`update.sh`) odświeżają `/etc/caddy/drukstudio.caddy` tak samo.
+
 Jeśli porty 80/443 zajmuje nginx albo Apache, uruchom sam serwer kont (bez Caddy), z dodatkowym plikiem, który wystawia go lokalnie:
 
 ```bash
