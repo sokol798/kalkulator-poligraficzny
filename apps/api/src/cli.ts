@@ -7,12 +7,14 @@
  *   docker compose exec api node src/cli.ts delete-user <e-mail>  usuwa konto z danymi
  *   docker compose exec api node src/cli.ts backup                kopia zapasowa od ręki (katalog „kopia”); usuwa kopie starsze niż 30 dni
  *   docker compose exec api node src/cli.ts backups               lista kopii zapasowych
+ *   docker compose exec api node src/cli.ts test-mail <e-mail>    wiadomość próbna – sprawdza ustawienia skrzynki (SMTP)
  */
 import { createHash, randomBytes } from 'node:crypto';
 
 import { RESET_TTL_MINUTES, resetLink } from './app.ts';
 import { loadConfig } from './config.ts';
 import { BACKUP_DAYS, listBackups, pruneBackups, Store, storePaths } from './db.ts';
+import { createMailer } from './mail.ts';
 
 const [command, arg] = process.argv.slice(2);
 const config = loadConfig();
@@ -91,8 +93,35 @@ switch (command) {
     for (const c of copies) console.log(c.name);
     break;
   }
+  case 'test-mail': {
+    const to = (arg ?? '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      console.error('Podaj adres e-mail, na który wysłać wiadomość próbną.');
+      process.exitCode = 2;
+      break;
+    }
+    const mailer = createMailer(config.smtp);
+    if (!mailer.enabled) {
+      console.error('Wysyłka e-maili nie jest ustawiona (puste SMTP_HOST w .env).');
+      process.exitCode = 1;
+      break;
+    }
+    try {
+      await mailer.send({
+        to,
+        subject: 'DrukStudio – wiadomość próbna',
+        text: 'Wysyłka e-maili z serwera DrukStudio działa. Na tę wiadomość nie trzeba odpowiadać.\n\nDrukStudio',
+        html: '<p>Wysyłka e-maili z serwera DrukStudio działa. Na tę wiadomość nie trzeba odpowiadać.</p><p>DrukStudio</p>',
+      });
+      console.log(`Wysłano wiadomość próbną na ${plain(to)}.`);
+    } catch (err) {
+      console.error(`Nie udało się wysłać: ${plain(err instanceof Error ? err.message : String(err))}`);
+      process.exitCode = 1;
+    }
+    break;
+  }
   default:
-    console.log('Polecenia: users | stats | reset-link <e-mail> | export-user <e-mail> | delete-user <e-mail> | backup | backups');
+    console.log('Polecenia: users | stats | reset-link <e-mail> | export-user <e-mail> | delete-user <e-mail> | backup | backups | test-mail <e-mail>');
     process.exitCode = command ? 2 : 0;
 }
 store.close();

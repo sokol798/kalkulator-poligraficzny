@@ -166,13 +166,17 @@ Polecenia uruchamiaj na serwerze, w katalogu z plikami serwera: po instalatorze 
 | Usunięcie konta z danymi | `sudo docker compose exec api node src/cli.ts delete-user adres@przyklad.pl` |
 | Kopia zapasowa od ręki | `sudo docker compose exec api node src/cli.ts backup` |
 | Lista kopii zapasowych | `sudo docker compose exec api node src/cli.ts backups` |
+| Wiadomość próbna (sprawdzenie skrzynki) | `sudo docker compose exec api node src/cli.ts test-mail adres@przyklad.pl` |
 | Dziennik serwera | `sudo docker compose logs --tail 100 api` |
 | Zatrzymanie / start | `sudo docker compose stop` / `sudo docker compose start` |
 
 ### Ktoś zapomniał hasła
 
 - **Bez wysyłki e-maili (ustawienie domyślne):** uruchom `reset-link` z adresem konta i przekaż tej osobie wyświetlony link. Link działa 60 minut i tylko raz. Upewnij się, że rozmawiasz z właścicielem konta – np. odpisując na adres e-mail, na który konto jest założone.
-- **Z wysyłką e-maili:** uzupełnij w `.env` dane skrzynki (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) i uruchom ponownie `sudo docker compose up -d`. Na ekranie logowania zacznie działać „Nie pamiętasz hasła?”. Dla skrzynki w OVH: `SMTP_HOST=ssl0.ovh.net`, `SMTP_PORT=465`, `SMTP_USER` = pełny adres skrzynki.
+- **Z wysyłką e-maili:** uruchom `sudo bash /opt/drukstudio/apps/api/poczta.sh`. Skrypt pyta o adres skrzynki i hasło (hasła nie widać podczas pisania), zapisuje je w `.env`, uruchamia ponownie serwer kont i wysyła wiadomość próbną; jeśli wysyłka się nie uda, przywraca poprzednie ustawienia. Na ekranie logowania zacznie działać „Nie pamiętasz hasła?”. Wyłączenie: `sudo bash /opt/drukstudio/apps/api/poczta.sh wylacz`.
+  - **Gmail** (np. kontakt.drukstudio@gmail.com): konto Google musi mieć włączoną weryfikację dwuetapową; zamiast zwykłego hasła wpisuje się *hasło aplikacji* (16 liter) utworzone na stronie myaccount.google.com/apppasswords. Serwer: `smtp.gmail.com`, port 465 – skrypt ustawia to sam. Polityka prywatności opisuje wysyłkę przez Gmail.
+  - **Inna skrzynka** (np. w OVH: serwer `ssl0.ovh.net`, port 465, login = pełny adres skrzynki): skrypt zapyta też o serwer SMTP. Wtedy zaktualizuj w polityce prywatności opis dostawcy poczty.
+  - Ręcznie: te same dane w `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`), potem `sudo docker compose up -d --force-recreate api`.
 
 ### Gdzie leżą dane
 
@@ -225,6 +229,18 @@ sudo docker compose up -d --build
 ```
 
 Dane kont zostają – leżą w katalogu `dane` na dysku serwera, a nie w kontenerze. Nie usuwaj tego katalogu.
+
+### Przeprowadzka na inny serwer
+
+Konta (z hasłami – działają dalej bez zmian), sesje i zapisane dane przenosi skrypt [przeprowadzka.sh](./przeprowadzka.sh):
+
+1. Na **starym** serwerze: `curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/przeprowadzka.sh | sudo bash -s -- spakuj` – zatrzymuje serwer kont (strona dalej działa) i automatyczne aktualizacje, pakuje katalogi `uzytkownicy` i `baza` do `~/drukstudio-dane.tar.gz` i pokazuje liczbę kont.
+2. Plik trzeba skopiować do katalogu domowego na **nowym** serwerze (np. `scp` przez własny komputer).
+3. Wpisy DNS domeny → adres nowego serwera.
+4. Na **nowym** serwerze: zwykły instalator. Gdy w katalogu domowym leży `drukstudio-dane.tar.gz`, a na serwerze nie ma jeszcze kont, wczytuje go przed pierwszym startem, pokazuje liczbę przeniesionych kont i usuwa plik. Paczka może zawierać tylko pliki z katalogów `uzytkownicy` i `baza`. Inną ścieżkę wskazuje zmienna `DRUKSTUDIO_DANE`.
+5. Na **starym** serwerze, gdy nowy działa: `... | sudo bash -s -- usun` – usuwa DrukStudio (kontenery, pliki, dane, wpis w Caddy). Odmawia, dopóki domena wskazuje na stary serwer albo nowy nie odpowiada; pyta o potwierdzenie.
+
+Rezygnacja po kroku 1: `... | sudo bash -s -- wznow` (serwer kont i aktualizacje znów działają). Ustawień poczty (`SMTP_*`) paczka nie zawiera – na nowym serwerze ustawia się je ponownie skryptem `poczta.sh`.
 
 ### Zamknięcie rejestracji
 

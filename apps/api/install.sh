@@ -223,6 +223,41 @@ else
 fi
 chmod 600 .env
 
+# ---------- 6b. Konta z poprzedniego serwera (przeprowadzka) ----------
+# Plik drukstudio-dane.tar.gz (z „przeprowadzka.sh spakuj” na starym serwerze) w katalogu domowym – albo wskazany
+# w DRUKSTUDIO_DANE. Wczytywany tylko na serwer bez kont, więc ponowne uruchomienie instalatora niczego nie nadpisze.
+PACZKA=${DRUKSTUDIO_DANE:-}
+IMPORTED=''
+if [ -z "$PACZKA" ]; then
+  for h in "$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)" /root; do
+    if [ -n "$h" ] && [ -f "$h/drukstudio-dane.tar.gz" ]; then
+      PACZKA="$h/drukstudio-dane.tar.gz"
+      break
+    fi
+  done
+fi
+if [ -n "$PACZKA" ]; then
+  [ -f "$PACZKA" ] || fail "Nie ma pliku $PACZKA."
+  if [ -e "$DIR/dane/uzytkownicy/konta.db" ]; then
+    note "Pomijam $PACZKA – na tym serwerze są już konta, nie nadpisuję ich (plik możesz usunąć)."
+  else
+    say "Przenoszę konta i dane z $PACZKA"
+    LISTA=$(tar -tzvf "$PACZKA" 2>/dev/null) || fail "Plik $PACZKA jest uszkodzony albo niepełny." 'Skopiuj go jeszcze raz ze starego serwera.'
+    # Tylko zwykłe pliki i katalogi „uzytkownicy” i „baza” – nic poza katalogiem danych.
+    if printf '%s\n' "$LISTA" | cut -c1 | grep -qv '^[-d]$' ||
+      tar -tzf "$PACZKA" | grep -Evq '^(uzytkownicy|baza)(/[A-Za-z0-9._-]+)?/?$'; then
+      fail "Plik $PACZKA nie wygląda na paczkę z danymi DrukStudio – nie wczytuję go."
+    fi
+    tar -tzf "$PACZKA" | grep -qx 'uzytkownicy/konta.db' || fail "W pliku $PACZKA nie ma kont (uzytkownicy/konta.db)."
+    mkdir -p "$DIR/dane"
+    tar -xzf "$PACZKA" -C "$DIR/dane" --numeric-owner
+    # Serwer kont działa w kontenerze jako użytkownik „node” (uid 1000).
+    chown -R 1000:1000 "$DIR/dane/uzytkownicy" "$DIR/dane/baza"
+    chmod 700 "$DIR/dane/uzytkownicy" "$DIR/dane/baza"
+    IMPORTED=1
+  fi
+fi
+
 # ---------- 7. Zapora ----------
 UFW=''
 if command -v ufw >/dev/null 2>&1; then UFW=$(ufw status 2>/dev/null || true); fi
@@ -303,6 +338,16 @@ if [ -z "$OK" ]; then
     "Sprawdź za kilka minut:  curl $HEALTH   (poprawna odpowiedź zaczyna się od {\"ok\":true)"
 fi
 
+PRZENIESIONE=''
+if [ -n "$IMPORTED" ]; then
+  KONTA=$(docker compose exec -T api node src/cli.ts stats 2>/dev/null || true)
+  # Dane są już na serwerze – kopia w katalogu domowym nie jest potrzebna.
+  rm -f "$PACZKA"
+  PRZENIESIONE=$(printf '\n Przeniesione z poprzedniego serwera:\n   %s\n' "${KONTA:-konta i dane}")
+fi
+POCZTA=''
+grep -q '^SMTP_HOST=..*' .env || POCZTA=$(printf '\n E-maile „Nie pamiętasz hasła?” (opcjonalnie):\n   sudo bash %s/apps/api/poczta.sh\n' "$DIR")
+
 if [ "$MODE" = strona ]; then
   cat <<EOF
 
@@ -312,6 +357,7 @@ if [ "$MODE" = strona ]; then
      https://$DOMAIN
      (serwer kont: https://$DOMAIN/api)
 $([ -n "$SYSTEM_CADDY" ] && printf '\n Dopisane do Caddy na tym serwerze: /etc/caddy/drukstudio.caddy\n Pozostałe strony działają bez zmian. Poprzednia konfiguracja:\n /etc/caddy/Caddyfile.przed-drukstudio\n')
+$PRZENIESIONE$POCZTA
 
  Nowe wersje instalują się same (co 10 minut sprawdzanie).
  Ręczna aktualizacja:  sudo bash $DIR/apps/api/update.sh
@@ -338,6 +384,7 @@ cat <<EOF
  Ostatni krok: podaj ten adres osobie (lub asystentowi), która
  prowadzi stronę – po wpisaniu go do ustawień strony pojawi się
  na niej przycisk „Zaloguj się”.
+$PRZENIESIONE$POCZTA
 
  Pliki serwera:  $DIR/apps/api   (obsługa: README.md)
 
