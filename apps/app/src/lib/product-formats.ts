@@ -6,6 +6,7 @@
  */
 
 export type ProductCategory =
+  | 'iso'
   | 'leaflets'
   | 'cards'
   | 'postcards'
@@ -35,6 +36,11 @@ export interface CategoryDef {
 
 /** Kolejność folderów jak w proponowanym menu produktów. */
 export const PRODUCT_CATEGORIES: CategoryDef[] = [
+  {
+    key: 'iso',
+    label: 'Formaty A, B, C',
+    hint: 'A – standardowe formaty papieru (ulotki, plakaty, dokumenty). B – formaty pośrednie, często w druku i plakatach. C – formaty kopert: C4 mieści arkusz A4 bez składania, C5 – arkusz A5. Najważniejsze: A4 210 × 297, B4 250 × 353, C4 229 × 324 mm.',
+  },
   { key: 'leaflets', label: 'Ulotki' },
   { key: 'cards', label: 'Wizytówki', bleed: 2 },
   { key: 'posters', label: 'Plakaty' },
@@ -71,6 +77,12 @@ export interface ProductFormat {
 type Row = [name: string, w: number, h: number, id?: string, extra?: Partial<ProductFormat>];
 
 const DATA: Record<ProductCategory, Row[]> = {
+  // Pełne serie ISO 216 (A, B) i ISO 269 (C – koperty).
+  iso: [
+    ['A0', 841, 1189], ['A1', 594, 841], ['A2', 420, 594], ['A3', 297, 420], ['A4', 210, 297], ['A5', 148, 210], ['A6', 105, 148], ['A7', 74, 105], ['A8', 52, 74], ['A9', 37, 52], ['A10', 26, 37],
+    ['B0', 1000, 1414], ['B1', 707, 1000], ['B2', 500, 707], ['B3', 353, 500], ['B4', 250, 353], ['B5', 176, 250], ['B6', 125, 176], ['B7', 88, 125], ['B8', 62, 88], ['B9', 44, 62], ['B10', 31, 44],
+    ['C0', 917, 1297], ['C1', 648, 917], ['C2', 458, 648], ['C3', 324, 458], ['C4', 229, 324], ['C5', 162, 229], ['C6', 114, 162], ['C7', 81, 114], ['C8', 57, 81], ['C9', 40, 57], ['C10', 28, 40],
+  ],
   leaflets: [
     ['A7', 74, 105, 'f-a7'], ['A6', 105, 148, 'f-a6'], ['A5', 148, 210, 'f-a5'], ['A4', 210, 297, 'f-a4'], ['A3', 297, 420, 'f-a3'],
     ['DL', 99, 210, 'f-dl'], ['1/3 A4', 99, 210],

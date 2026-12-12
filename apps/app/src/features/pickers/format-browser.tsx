@@ -52,6 +52,8 @@ function groupsOf(folder: FolderKey, items: LibraryFormat[]): { key: string; tit
     case 'menus':
     case 'books':
       return by([['Standardowe', (f) => !square(f) && !/prostok|album/i.test(f.name)], ['Kwadratowe', square], ['Inne proporcje', () => true]]);
+    case 'iso':
+      return by([['Seria A', (f) => /^A\d/.test(f.name)], ['Seria B', (f) => /^B\d/.test(f.name)], ['Seria C – koperty', () => true]]);
     case 'posters':
       return by([['Seria A', (f) => /^A\d/.test(f.name)], ['Seria B', (f) => /^B\d/.test(f.name)], ['Ramowe (cm)', () => true]]);
     case 'envelopes':

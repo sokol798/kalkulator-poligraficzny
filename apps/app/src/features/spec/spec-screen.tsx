@@ -92,7 +92,7 @@ function SpecTool() {
   const params = useLocalSearchParams<{ c?: string; n?: string; w?: string; h?: string; b?: string; s?: string; m?: string; p?: string; f?: string; k?: string; d?: string; pc?: string; fo?: string; x?: string; pg?: string; sw?: string }>();
   useEffect(() => {
     const c = params.c as ProductKey | undefined;
-    if (!c || !(c === 'custom' || PRODUCT_CATEGORIES.some((x) => x.key === c))) return;
+    if (!c || !(c === 'custom' || PRODUCT_CATEGORIES.some((x) => x.key === c && x.key !== 'iso'))) return;
     const n = (v: string | undefined, min: number, max: number, def: number) => {
       const x = Number(v);
       return Number.isFinite(x) && x >= min && x <= max ? x : def;
@@ -325,8 +325,10 @@ ${notes.length ? `<section><h2>Uwagi</h2><ul>${notes.map((n) => `<li>${esc(n)}</
   const clearMenu = [{ label: 'Wyczyść dane', icon: <RefreshIcon size={20} color={theme.ink} />, onPress: reset }];
 
   // Produkty: popularne + wybrany (jeśli spoza listy) albo wszystkie.
-  const shownProducts = allProducts ? PRODUCT_CATEGORIES : PRODUCT_CATEGORIES.filter((c) => POPULAR.includes(c.key) || c.key === category);
-  const hiddenCount = PRODUCT_CATEGORIES.length - shownProducts.length;
+  // „Formaty A, B, C” to folder samych wymiarów, nie produkt – w specyfikacji go nie ma.
+  const products = PRODUCT_CATEGORIES.filter((c) => c.key !== 'iso');
+  const shownProducts = allProducts ? products : products.filter((c) => POPULAR.includes(c.key) || c.key === category);
+  const hiddenCount = products.length - shownProducts.length;
   const selIndex = formats.findIndex((f) => f.id === formatId);
   const shownFormats = allFormats || formats.length <= FORMATS_SHOWN + 1 ? formats : formats.filter((_, i) => i < FORMATS_SHOWN || i === selIndex);
 

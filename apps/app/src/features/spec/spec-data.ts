@@ -107,6 +107,8 @@ export interface CategorySpec {
 export const CUSTOM_SPEC: CategorySpec = { bleed: 3, safe: 3, method: 'digital', notes: ['Produkt nietypowy: potwierdź z drukarnią spad, margines i ewentualny wykrojnik.'] };
 
 export const CATEGORY_SPEC: Record<ProductCategory, CategorySpec> = {
+  // Folder z samymi formatami (nie produkt) – w generatorze specyfikacji go nie pokazujemy.
+  iso: { bleed: 3, safe: 3, method: 'digital', notes: [] },
   leaflets: { bleed: 3, safe: 3, method: 'offset', notes: [] },
   cards: { bleed: 2, safe: 3, method: 'digital', notes: ['Na małym formacie trzymaj tekst co najmniej 3 mm od linii cięcia – wizytówki tnie się w stosie, możliwe przesunięcie ±1 mm.'] },
   postcards: { bleed: 3, safe: 4, method: 'digital', notes: ['Strona adresowa: zostaw białe pole na adres i znaczek (prawa połowa).'] },

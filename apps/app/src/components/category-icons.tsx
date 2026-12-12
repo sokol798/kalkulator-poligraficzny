@@ -12,6 +12,14 @@ const S = (props: { color: string; children: React.ReactNode; size?: number }) =
 export function CategoryIcon({ category, color, size }: { category: ProductCategory | 'mine' | 'recent'; color: string; size?: number }) {
   const p = { color, size };
   switch (category) {
+    case 'iso':
+      // Arkusz dzielony na połówki – jak kolejne formaty serii A.
+      return (
+        <S {...p}>
+          <Rect x={4.5} y={3} width={15} height={18} rx={1.5} />
+          <Path d="M4.5 12h15M12 12v9M12 16.5h7.5" />
+        </S>
+      );
     case 'leaflets':
       return (
         <S {...p}>
