@@ -7,6 +7,18 @@ import { createHash } from 'node:crypto';
 
 const appDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const dist = path.join(appDir, 'dist');
+/**
+ * Znacznik wersji ikon (skrót ich zawartości) w adresach. Przeglądarki bardzo długo pamiętają ikonę karty pod tym
+ * samym adresem – np. ikonę strony parkingowej OVH sprzed uruchomienia drukstudio.site. Nowy adres wymusza pobranie.
+ */
+const ICON_V = (() => {
+  const h = createHash('sha256');
+  for (const f of ['public/favicon.svg', 'public/apple-touch-icon.png', 'assets/images/favicon.png', 'assets/images/icon.png']) {
+    const full = path.join(path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), f);
+    if (fs.existsSync(full)) h.update(fs.readFileSync(full));
+  }
+  return h.digest('hex').slice(0, 8);
+})();
 const app = JSON.parse(fs.readFileSync(path.join(appDir, 'app.json'), 'utf8')).expo;
 const base = (app.experiments?.baseUrl ?? '').replace(/\/$/, '');
 /** Adres strony – jedno źródło: SITE.url w src/config/site.ts. */
@@ -42,8 +54,8 @@ const headFor = (pageTitle, pageDescription, pageUrl) => [
   `<meta name="apple-mobile-web-app-title" content="DrukStudio"/>`,
   `<meta name="author" content="Jerzy Owczak"/>`,
   `<link rel="manifest" href="${base}/manifest.webmanifest"/>`,
-  `<link rel="icon" type="image/svg+xml" href="${base}/favicon.svg"/>`,
-  `<link rel="apple-touch-icon" href="${base}/apple-touch-icon.png"/>`,
+  `<link rel="icon" type="image/svg+xml" href="${base}/favicon.svg?v=${ICON_V}"/>`,
+  `<link rel="apple-touch-icon" href="${base}/apple-touch-icon.png?v=${ICON_V}"/>`,
   `<link rel="preload" href="${base}/fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin/>`,
   `<meta property="og:type" content="website"/>`,
   `<meta property="og:locale" content="pl_PL"/>`,
@@ -198,6 +210,8 @@ function patch(file) {
   html = html.replace(/<title>[^<]*<\/title>/g, '');
   html = html.replace('</head>', `<title>${pageTitle}</title><link rel="canonical" href="${siteUrl}${route}"/>${NOINDEX.test(route) ? '<meta name="robots" content="noindex"/>' : ''}</head>`);
   html = html.replace(/<html lang="[^"]*"/, '<html lang="pl"');
+  // Ikona .ico z Expo – też ze znacznikiem wersji (patrz ICON_V).
+  html = html.replace(/(<link rel="icon" href="[^"?]*\/favicon\.ico)"/, `$1?v=${ICON_V}"`);
   html = html.replace(/<meta name="viewport" content="[^"]*"\/>/, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>');
   html = html.replace('</head>', `${headFor(pageTitle, pageDescription, siteUrl + route)}${faqJsonLd(route)}</head>`);
   html = html.replace(
@@ -232,9 +246,9 @@ fs.writeFileSync(
       background_color: '#0b0c0e',
       theme_color: '#0b0c0e',
       icons: [
-        { src: `${base}/icon-192.png`, sizes: '192x192', type: 'image/png' },
-        { src: `${base}/icon-512.png`, sizes: '512x512', type: 'image/png' },
-        { src: `${base}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: `${base}/icon-192.png?v=${ICON_V}`, sizes: '192x192', type: 'image/png' },
+        { src: `${base}/icon-512.png?v=${ICON_V}`, sizes: '512x512', type: 'image/png' },
+        { src: `${base}/icon-512.png?v=${ICON_V}`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
     },
     null,
