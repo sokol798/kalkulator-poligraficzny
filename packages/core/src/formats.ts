@@ -10,7 +10,9 @@ const iso = (series: SheetFormat['series'], name: string, w: number, h: number):
 
 /** Standardowe formaty arkuszy używane w poligrafii. */
 export const SHEET_FORMATS: SheetFormat[] = [
-  // Seria A (ISO 216)
+  // Seria A (ISO 216; 4A0 i 2A0 – duże formaty z DIN 476)
+  iso('A', '4A0', 1682, 2378),
+  iso('A', '2A0', 1189, 1682),
   iso('A', 'A0', 841, 1189),
   iso('A', 'A1', 594, 841),
   iso('A', 'A2', 420, 594),
@@ -52,6 +54,7 @@ export const SHEET_FORMATS: SheetFormat[] = [
   iso('RA', 'RA1', 610, 860),
   iso('RA', 'RA2', 430, 610),
   iso('RA', 'RA3', 305, 430),
+  iso('RA', 'RA4', 215, 305),
   iso('SRA', 'SRA0', 900, 1280),
   iso('SRA', 'SRA1', 640, 900),
   iso('SRA', 'SRA2', 450, 640),

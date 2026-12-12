@@ -122,6 +122,7 @@ export const CATEGORY_SPEC: Record<ProductCategory, CategorySpec> = {
   labels: { bleed: 2, safe: 2, method: 'digital', notes: ['Linię wykrojnika (Ø lub kształt) przygotuj jako kolor dodatkowy, np. „CutContour”, w trybie nadruku (overprint).'] },
   bookmarks: { bleed: 2, safe: 3, method: 'digital', notes: ['Jeśli zakładka ma otwór na tasiemkę, zostaw wokół niego min. 5 mm wolnego pola.'] },
   tickets: { bleed: 3, safe: 4, method: 'digital', notes: ['Perforację i numerację uzgodnij z drukarnią; trzymaj tekst min. 5 mm od linii perforacji.'] },
+  stationery: { bleed: 3, safe: 5, method: 'offset', notes: ['Papier firmowy zadrukowuje się potem w drukarce biurowej – zostaw wolne pole na treść pisma i nie foliuj go ani nie lakieruj.', 'Dyplom i certyfikat: zostaw miejsce na imię, datę i podpis, jeśli będą wpisywane ręcznie lub dodrukowywane.'] },
   folders: { bleed: 5, safe: 5, method: 'offset', notes: ['Teczkę przygotuj na wykrojniku od drukarni (format rozłożony ze skrzydłami).', 'Linie wykrojnika i bigów jako osobna warstwa/kolor dodatkowy.'] },
   menus: { bleed: 3, safe: 5, method: 'digital', notes: ['Przy foliowaniu/laminowaniu ciemne aple mogą lekko pociemnieć – unikaj bardzo drobnego jasnego tekstu na ciemnym tle.'] },
   banners: { bleed: 0, safe: 30, method: 'large', notes: ['Na oczkowanie/zgrzew zostaw 30–50 mm od krawędzi bez ważnych treści.', 'Roll-up: dolne ok. 100–200 mm chowa się w kasecie, górne ok. 30 mm w listwie.', 'Plik można przygotować w skali 1:10 z rozdzielczością ×10 (np. 1000 dpi) – zapytaj drukarnię.'] },

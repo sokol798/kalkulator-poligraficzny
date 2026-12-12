@@ -109,6 +109,9 @@
       "Sprawdź spady i marginesy, a potem skopiuj specyfikację, wyślij ją e-mailem lub wydrukuj."
     ],
     "faq": [
+      ["Co to jest format netto i brutto?", "Format netto to wymiar gotowego produktu po przycięciu, np. ulotka A5 148 × 210 mm. Format brutto to wymiar projektu razem ze spadami – przy spadzie 3 mm ta sama ulotka ma 154 × 216 mm."],
+      ["Co to jest spad drukarski?", "To pas grafiki wychodzący poza linię cięcia. Dzięki niemu po przycięciu przy krawędzi nie zostaje biały pasek, nawet gdy nóż przesunie się o ułamek milimetra."],
+      ["Co to jest margines bezpieczeństwa?", "To odległość tekstu i ważnych elementów od linii cięcia – zwykle 3–5 mm. Wszystko, co ma się nie uciąć, trzymaj wewnątrz tego marginesu."],
       ["Jaki spad zostawić?", "Najczęściej 2–3 mm z każdej strony. Wielki format i opakowania mogą wymagać więcej – zawsze potwierdź to z drukarnią."],
       ["Jaki profil ICC wybrać?", "Zależy od techniki druku i papieru – inny dla kredy, inny dla papieru niepowlekanego. Generator podpowiada typowy profil, ale ostatecznie wskazuje go drukarnia."],
       ["Czym jest czerń głęboka?", "To czarny z domieszką innych farb (np. C40 M30 Y30 K100) do dużych czarnych pól. Drobny tekst zostaw w samym K100, żeby nie było przesunięć kolorów."]

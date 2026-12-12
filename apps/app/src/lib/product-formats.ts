@@ -21,6 +21,7 @@ export type ProductCategory =
   | 'bookmarks'
   | 'tickets'
   | 'folders'
+  | 'stationery'
   | 'menus'
   | 'banners'
   | 'packaging';
@@ -39,13 +40,13 @@ export const PRODUCT_CATEGORIES: CategoryDef[] = [
   {
     key: 'iso',
     label: 'Formaty A, B, C',
-    hint: 'A – standardowe formaty papieru (ulotki, plakaty, dokumenty). B – formaty pośrednie, często w druku i plakatach. C – formaty kopert: C4 mieści arkusz A4 bez składania, C5 – arkusz A5. Najważniejsze: A4 210 × 297, B4 250 × 353, C4 229 × 324 mm.',
+    hint: 'A – standardowe formaty papieru (ulotki, plakaty, dokumenty), także duże 2A0 i 4A0. B – formaty pośrednie, często w druku i plakatach. C – formaty kopert: C4 mieści A4 bez składania, C5 – A4 złożone na pół (albo arkusz A5), C6 – A4 złożone na cztery. Najważniejsze: A4 210 × 297, B4 250 × 353, C4 229 × 324 mm.',
   },
-  { key: 'leaflets', label: 'Ulotki' },
+  { key: 'leaflets', label: 'Ulotki', hint: 'Ulotka DL ma 99 × 210 mm – nie myl jej z kopertą DL (110 × 220 mm).' },
   { key: 'cards', label: 'Wizytówki', bleed: 2 },
   { key: 'posters', label: 'Plakaty' },
   { key: 'books', label: 'Katalogi i książki' },
-  { key: 'envelopes', label: 'Koperty' },
+  { key: 'envelopes', label: 'Koperty', hint: 'C4 mieści A4 bez składania, C5 – A4 złożone na pół, C6 – A4 złożone na cztery. Koperta DL ma 110 × 220 mm, a wkładka lub ulotka DL – 99 × 210 mm.' },
   { key: 'tickets', label: 'Bilety i vouchery' },
   { key: 'labels', label: 'Etykiety i naklejki', bleed: 2, hint: 'Naklejki okrągłe liczone są jako kwadrat o boku równym średnicy.' },
   { key: 'calendars', label: 'Kalendarze' },
@@ -56,6 +57,7 @@ export const PRODUCT_CATEGORIES: CategoryDef[] = [
   { key: 'packaging', label: 'Opakowania', hint: 'Wymiar opakowania zależy od wykrojnika. Wpisz format rozłożonego wykroju jako własny wymiar.' },
   { key: 'menus', label: 'Menu i cenniki' },
   { key: 'bookmarks', label: 'Zakładki', bleed: 2 },
+  { key: 'stationery', label: 'Druki firmowe i dyplomy' },
   { key: 'folders', label: 'Teczki ofertowe', hint: 'Wymiary zależą od wykrojnika i sposobu wykonania skrzydeł – przy druku liczy się rozłożony wykrój.' },
   { key: 'postcards', label: 'Pocztówki i karty' },
 ];
@@ -79,6 +81,7 @@ type Row = [name: string, w: number, h: number, id?: string, extra?: Partial<Pro
 const DATA: Record<ProductCategory, Row[]> = {
   // Pełne serie ISO 216 (A, B) i ISO 269 (C – koperty).
   iso: [
+    ['4A0', 1682, 2378], ['2A0', 1189, 1682],
     ['A0', 841, 1189], ['A1', 594, 841], ['A2', 420, 594], ['A3', 297, 420], ['A4', 210, 297], ['A5', 148, 210], ['A6', 105, 148], ['A7', 74, 105], ['A8', 52, 74], ['A9', 37, 52], ['A10', 26, 37],
     ['B0', 1000, 1414], ['B1', 707, 1000], ['B2', 500, 707], ['B3', 353, 500], ['B4', 250, 353], ['B5', 176, 250], ['B6', 125, 176], ['B7', 88, 125], ['B8', 62, 88], ['B9', 44, 62], ['B10', 31, 44],
     ['C0', 917, 1297], ['C1', 648, 917], ['C2', 458, 648], ['C3', 324, 458], ['C4', 229, 324], ['C5', 162, 229], ['C6', 114, 162], ['C7', 81, 114], ['C8', 57, 81], ['C9', 40, 57], ['C10', 28, 40],
@@ -148,7 +151,10 @@ const DATA: Record<ProductCategory, Row[]> = {
   ],
   tickets: [
     ['Bilet 50 × 148', 50, 148], ['Bilet 50 × 150', 50, 150], ['Bilet 60 × 150', 60, 150], ['Bilet 70 × 200', 70, 200], ['Bilet 100 × 200', 100, 200],
-    ['Voucher 90 × 50', 90, 50], ['Voucher 100 × 200', 100, 200], ['Voucher 100 × 210', 100, 210], ['Voucher 148 × 210', 148, 210], ['Voucher 150 × 70', 150, 70], ['Voucher 210 × 99', 210, 99],
+    ['Voucher 90 × 50', 90, 50], ['Voucher 100 × 200', 100, 200], ['Voucher DL', 99, 210], ['Voucher 100 × 210', 100, 210], ['Voucher 148 × 210', 148, 210], ['Voucher 150 × 70', 150, 70], ['Voucher 210 × 99', 210, 99],
+  ],
+  stationery: [
+    ['Papier firmowy A4', 210, 297, 'f-papier-firmowy'], ['Dyplom A4', 210, 297, 'f-dyplom'], ['Certyfikat A4', 210, 297, 'f-certyfikat'],
   ],
   folders: [
     ['Teczka A4', 220, 307, 'f-teczka'], ['Teczka A5', 155, 220], ['Teczka DL', 110, 220],

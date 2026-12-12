@@ -125,6 +125,15 @@ export function CategoryIcon({ category, color, size }: { category: ProductCateg
           <Path d="M7 3.5h10v17l-5-3.5-5 3.5z" />
         </S>
       );
+    case 'stationery':
+      // Kartka z logo i linią podpisu.
+      return (
+        <S {...p}>
+          <Rect x={5} y={3} width={14} height={18} rx={1.5} />
+          <Circle cx={9} cy={7.5} r={1.6} />
+          <Path d="M8 12h8M8 15h8M12.5 18.5h3.5" />
+        </S>
+      );
     case 'folders':
       return (
         <S {...p}>
