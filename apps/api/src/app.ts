@@ -320,7 +320,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
       case 'GET /v1/health':
         return { status: 200, body: { ok: true, service: 'drukstudio-api', version: API_VERSION, registration: config.registrationOpen, passwordReset: mailer.enabled, emailVerification: verifyEmail, reports: true } };
 
-      // Pierwszy krok okna „Zaloguj się lub zarejestruj”: czy dla tego adresu pokazać pole hasła, czy formularz
+      // Pierwszy krok rejestracji w oknie „Zaloguj się | Zarejestruj się”: czy adres ma już konto (okno przechodzi do logowania), czy formularz
       // nowego konta. To samo zdradza już rejestracja („konto istnieje”), więc pilnujemy tu tylko tempa pytań.
       case 'POST /v1/auth/lookup': {
         limit(`lookup:${ip}`, 30, 15 * MINUTE);

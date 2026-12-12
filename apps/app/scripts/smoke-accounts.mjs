@@ -1,5 +1,5 @@
-// Test kont w przeglądarce (część testu dymnego): okno „Zaloguj się lub zarejestruj” (e-mail → hasło albo nowe
-// konto), przyciski na ekranie głównym i karta w menu, profil, synchronizacja między
+// Test kont w przeglądarce (część testu dymnego): okno z przełącznikiem „Zaloguj się | Zarejestruj się” (logowanie:
+// e-mail i hasło; rejestracja: e-mail → nowe konto), przyciski na ekranie głównym i karta w menu, profil, synchronizacja między
 // dwoma „urządzeniami”, zmiana i reset hasła, wylogowanie, usunięcie konta. Sprawdza też, że specyfikacja do druku,
 // baza drukarni i historia są zamknięte dla osoby bez konta i otwierają się po zalogowaniu.
 // Aplikacja łączy się z adresem z buildu (EXPO_PUBLIC_API_URL); test kieruje te żądania do serwera kont
@@ -166,27 +166,45 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     }
   };
   const field = (page, name) => page.getByRole('textbox', { name, exact: true }).last();
-  /** Okno „Zaloguj się lub zarejestruj” nad stroną. */
+  /** Okno logowania i rejestracji nad stroną. */
   const dialog = (page) => page.getByRole('dialog', { name: 'Logowanie i rejestracja' });
   /** Formularz logowania: okno nad stroną, a gdy go nie ma – strona /logowanie (ten sam formularz w karcie). */
   const form = async (page) => ((await dialog(page).count()) ? dialog(page) : page);
-  /** Pierwszy krok: sam e-mail. Zwraca tytuł następnego kroku („Wpisz hasło” albo „Utwórz konto”). */
-  const enterEmail = async (page, email) => {
+  /** Zakładka „Zaloguj się” albo „Zarejestruj się” w oknie (przełącznik nad formularzem). */
+  const tab = async (page, name) => {
     const f = await form(page);
     const change = f.getByRole('button', { name: 'Zmień adres e-mail' });
     if (await change.count()) {
       await change.last().click();
       await page.waitForTimeout(200);
     }
+    const radio = f.getByRole('radio', { name, exact: true }).last();
+    if ((await radio.getAttribute('aria-checked')) !== 'true') {
+      await radio.click();
+      await page.waitForTimeout(200);
+    }
+    return f;
+  };
+  /**
+   * Rejestracja, pierwszy krok: e-mail i „Kontynuuj”. Zwraca, co pokazało okno: „Utwórz konto”, „Sprawdź skrzynkę”
+   * albo „Zaloguj się” (konto z tym adresem już istnieje – okno przełączyło się na logowanie).
+   */
+  const enterEmail = async (page, email) => {
+    const f = await tab(page, 'Zarejestruj się');
     await f.getByRole('textbox', { name: 'E-mail', exact: true }).last().fill(email);
     await f.getByRole('button', { name: 'Kontynuuj', exact: true }).last().click();
-    const next = f.getByRole('heading', { name: /^(Wpisz hasło|Utwórz konto)$/ }).last();
-    await next.waitFor({ timeout: 10_000 }).catch(() => undefined);
-    return (await next.count()) ? (await next.innerText()).trim() : '';
+    for (let i = 0; i < 40; i++) {
+      const next = f.getByRole('heading', { name: /^(Utwórz konto|Sprawdź skrzynkę)$/ }).last();
+      if (await next.count()) return (await next.innerText()).trim();
+      if (/Konto z tym adresem już istnieje/.test(await (f === page ? page.innerText('body') : f.innerText()))) return 'Zaloguj się';
+      await page.waitForTimeout(250);
+    }
+    return '';
   };
+  /** Logowanie: zakładka „Zaloguj się”, e-mail i hasło w jednym kroku. */
   const signIn = async (page, email, password) => {
-    await enterEmail(page, email);
-    const f = await form(page);
+    const f = await tab(page, 'Zaloguj się');
+    await f.getByRole('textbox', { name: 'E-mail', exact: true }).last().fill(email);
     await f.getByRole('textbox', { name: 'Hasło', exact: true }).last().fill(password);
     await f.getByRole('button', { name: 'Zaloguj się', exact: true }).last().click();
     await page.waitForTimeout(900);
@@ -325,17 +343,27 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await a.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
     await a.waitForTimeout(500);
     const da = dialog(a);
-    check((await da.getByRole('heading', { name: 'Zaloguj się lub zarejestruj' }).count()) === 1 && a.url() === url, 'okno logowania otwiera się nad ekranem głównym (bez zmiany strony), zaczyna od e-maila');
-    check((await da.getByRole('textbox', { name: 'Hasło', exact: true }).count()) === 0, 'okno logowania: w pierwszym kroku nie ma pola hasła');
-    await da.getByRole('button', { name: 'Kontynuuj', exact: true }).click();
+    check((await da.getByRole('heading', { name: 'Konto DrukStudio' }).count()) === 1 && a.url() === url, 'okno logowania otwiera się nad ekranem głównym (bez zmiany strony)');
+    check(
+      (await da.getByRole('radio', { name: 'Zaloguj się', exact: true }).getAttribute('aria-checked')) === 'true' && (await da.getByRole('radio', { name: 'Zarejestruj się', exact: true }).count()) === 1,
+      'okno logowania: przełącznik „Zaloguj się | Zarejestruj się”, otwarte na logowaniu',
+    );
+    check((await da.getByRole('textbox', { name: 'E-mail', exact: true }).count()) === 1 && (await da.getByRole('textbox', { name: 'Hasło', exact: true }).count()) === 1, 'logowanie: e-mail i hasło w jednym kroku');
+    await da.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
     await a.waitForTimeout(300);
     check(/Podaj poprawny adres e-mail/.test(await da.innerText()), 'okno logowania: wymaga poprawnego e-maila');
+    await da.getByRole('radio', { name: 'Zarejestruj się', exact: true }).click();
+    await a.waitForTimeout(300);
+    check((await da.getByRole('textbox', { name: 'Hasło', exact: true }).count()) === 0 && (await da.getByRole('button', { name: 'Kontynuuj', exact: true }).count()) === 1, 'rejestracja: najpierw sam e-mail (bez hasła)');
 
     /* ——— Rejestracja: nieznany adres → formularz nowego konta ——— */
     check((await enterEmail(a, EMAIL)) === 'Utwórz konto' && /Nie ma jeszcze konta z tym adresem/.test(await da.innerText()), 'nieznany adres → okno proponuje utworzenie konta');
     await da.getByRole('button', { name: 'Zmień adres e-mail' }).click();
     await a.waitForTimeout(300);
-    check((await da.getByRole('heading', { name: 'Zaloguj się lub zarejestruj' }).count()) === 1 && (await da.getByRole('textbox', { name: 'E-mail', exact: true }).inputValue()) === EMAIL, '„Zmień” wraca do pierwszego kroku z wpisanym adresem');
+    check(
+      (await da.getByRole('radio', { name: 'Zarejestruj się', exact: true }).getAttribute('aria-checked')) === 'true' && (await da.getByRole('textbox', { name: 'E-mail', exact: true }).inputValue()) === EMAIL,
+      '„Zmień” wraca do pierwszego kroku rejestracji z wpisanym adresem',
+    );
     await enterEmail(a, EMAIL);
     const submit = async () => {
       await da.getByRole('button', { name: 'Utwórz konto', exact: true }).click();
@@ -374,13 +402,16 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     check((await sideNav.getByRole('link', { name: /– po zalogowaniu$/ }).count()) === 3, 'komputer: przed zalogowaniem kłódki przy specyfikacji, bazie drukarni i historii');
     await banner.getByRole('button', { name: 'Zarejestruj się', exact: true }).click();
     await b.waitForTimeout(400);
-    check((await dialog(b).count()) === 1 && (await b.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'E-mail', '„Zarejestruj się” otwiera to samo okno, kursor jest w polu e-mail');
+    check(
+      (await dialog(b).count()) === 1 && (await dialog(b).getByRole('radio', { name: 'Zarejestruj się', exact: true }).getAttribute('aria-checked')) === 'true' && (await b.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'E-mail',
+      '„Zarejestruj się” otwiera okno na zakładce rejestracji, kursor jest w polu e-mail',
+    );
     await b.keyboard.press('Escape');
     await b.waitForTimeout(300);
     check((await dialog(b).count()) === 0, 'okno logowania: Escape zamyka (także z pola tekstowego)');
     await sideNav.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
     await b.waitForTimeout(400);
-    check((await enterEmail(b, EMAIL)) === 'Wpisz hasło', 'znany adres → okno pyta o hasło');
+    check((await enterEmail(b, EMAIL)) === 'Zaloguj się' && (await dialog(b).getByRole('radio', { name: 'Zaloguj się', exact: true }).getAttribute('aria-checked')) === 'true' && (await dialog(b).getByRole('textbox', { name: 'E-mail', exact: true }).inputValue()) === EMAIL, 'rejestracja na istniejący adres → okno przełącza się na logowanie z wpisanym adresem');
     await signIn(b, EMAIL, 'zle-haslo-zle');
     check(/Nieprawidłowy e-mail lub hasło/.test(await dialog(b).innerText()), 'logowanie: złe hasło → błąd');
     await signIn(b, EMAIL.toUpperCase(), PASS1);

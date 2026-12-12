@@ -1,15 +1,15 @@
 /**
- * Logowanie i rejestracja w jednym formularzu: najpierw sam e-mail, a potem – zależnie od tego, czy konto
- * z tym adresem istnieje – hasło albo zakładanie konta: 4-cyfrowy kod z e-maila (gdy serwer potwierdza
- * adresy), a po nim hasło i zgody. Ten sam formularz jest w oknie nad
- * stroną (AuthDialog) i na stronach /logowanie oraz /rejestracja.
+ * Logowanie i rejestracja w jednym oknie z przełącznikiem „Zaloguj się | Zarejestruj się”.
+ * Logowanie: e-mail i hasło. Rejestracja: e-mail, potem 4-cyfrowy kod z e-maila (gdy serwer potwierdza adresy),
+ * a po nim hasło i zgody; gdy konto z tym adresem już istnieje, okno przełącza się na logowanie.
+ * Ten sam formularz jest w oknie nad stroną (AuthDialog) i na stronach /logowanie oraz /rejestracja.
  */
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { TextField } from '@/components/text-field';
-import { PillButton, Text } from '@/components/ui';
+import { PillButton, Segmented, Text } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 
 import { accountExists, getServerInfo, login, register, startVerification, verifyCode, type ServerInfo } from './account-actions';
@@ -42,7 +42,13 @@ function openDocument(path: 'regulamin' | 'polityka-prywatnosci'): void {
   else router.push(`/${path}`);
 }
 
+export type AuthMode = 'login' | 'register';
 type Step = 'email' | 'login' | 'create' | 'code';
+
+const MODES: { value: AuthMode; label: string }[] = [
+  { value: 'login', label: 'Zaloguj się' },
+  { value: 'register', label: 'Zarejestruj się' },
+];
 
 /** Kod potwierdzający adres e-mail: 4 cyfry, ważny 15 minut (tak samo w serwerze kont: apps/api/src/app.ts). */
 const CODE_DIGITS = 4;
@@ -50,9 +56,10 @@ const CODE_MINUTES = 15;
 /** Po wysłaniu kodu kolejny można zamówić po tylu sekundach. */
 const RESEND_SECONDS = 30;
 
+const LEAD = 'Miej wszystko w jednym miejscu: specyfikację do druku, bazę drukarni, historię obliczeń i swoje ustawienia – na każdym urządzeniu.';
 const HEAD: Record<Step, { title: string; lead: string | null }> = {
-  email: { title: 'Zaloguj się lub zarejestruj', lead: 'Miej wszystko w jednym miejscu: specyfikację do druku, bazę drukarni, historię obliczeń i swoje ustawienia – na każdym urządzeniu.' },
-  login: { title: 'Wpisz hasło', lead: null },
+  email: { title: 'Konto DrukStudio', lead: LEAD },
+  login: { title: 'Konto DrukStudio', lead: LEAD },
   create: { title: 'Utwórz konto', lead: 'Nie ma jeszcze konta z tym adresem. Ustaw hasło – dane z tego urządzenia zapiszą się na koncie.' },
   code: { title: 'Sprawdź skrzynkę', lead: null },
 };
@@ -61,6 +68,7 @@ export function AuthFlow({
   onDone,
   autoFocus,
   inDialog,
+  initialMode = 'login',
 }: {
   /** Po zalogowaniu albo utworzeniu konta. */
   onDone: (how: 'login' | 'register') => void;
@@ -68,10 +76,12 @@ export function AuthFlow({
   autoFocus?: boolean;
   /** W oknie nad stroną tytuł zostawia miejsce na przycisk zamknięcia. */
   inDialog?: boolean;
+  /** Która zakładka jest otwarta na początku. */
+  initialMode?: AuthMode;
 }) {
   const notice = useAuthStore((s) => s.notice);
   const info = useServerInfo();
-  const [step, setStep] = useState<Step>('email');
+  const [step, setStep] = useState<Step>(initialMode === 'register' ? 'email' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -80,9 +90,7 @@ export function AuthFlow({
   const [error, setError] = useState<string | null>(null);
   /** Wyjaśnienie nad polem hasła, np. że konto z tym adresem już istnieje. */
   const [hint, setHint] = useState<string | null>(null);
-  /** Serwer nie umiał powiedzieć, czy konto istnieje – przy haśle pokazujemy też drogę do nowego konta. */
-  const [unsure, setUnsure] = useState(false);
-  /** Powrót do pierwszego kroku („Zmień”) ustawia kursor w polu e-mail. */
+  /** Powrót do pierwszego kroku („Zmień”, zmiana zakładki) ustawia kursor w polu e-mail. */
   const [returned, setReturned] = useState(false);
   /** Bilet z serwera po poprawnym kodzie – z nim powstaje konto (ważny 30 minut). */
   const ticket = useRef<string | null>(null);
@@ -117,6 +125,14 @@ export function AuthFlow({
     setReturned(true);
     go('email');
   };
+  /** Przełącznik „Zaloguj się | Zarejestruj się” – wpisany adres zostaje. */
+  const switchMode = (mode: AuthMode) => {
+    ticket.current = null;
+    setVerified(false);
+    setHint(null);
+    setReturned(true);
+    go(mode === 'login' ? 'login' : 'email');
+  };
 
   const checkEmail = async () => {
     if (busy) return;
@@ -125,32 +141,30 @@ export function AuthFlow({
     setBusy(true);
     setError(null);
     setHint(null);
+    setEmail(address);
     try {
-      const exists = await accountExists(address);
-      setEmail(address);
-      setUnsure(false);
-      if (exists) go('login');
-      else await beginCreate(address);
+      if (await accountExists(address)) return alreadyExists();
     } catch (err) {
-      // Starsza wersja serwera kont nie zna tego pytania – wtedy pytamy o hasło i zostawiamy drogę do nowego konta.
-      if (err instanceof ApiError && err.code === 'not_found') {
-        setEmail(address);
-        setUnsure(true);
-        go('login');
+      // Starsza wersja serwera kont nie zna tego pytania – istniejące konto wykryje dopiero próba rejestracji.
+      if (!(err instanceof ApiError && err.code === 'not_found')) {
+        setError(errorText(err));
+        setBusy(false);
         return;
       }
-      setError(errorText(err));
-      setBusy(false);
     }
+    await beginCreate(address);
   };
 
   const signIn = async () => {
     if (busy) return;
+    const address = email.trim();
+    if (!isEmail(address)) return setError('Podaj poprawny adres e-mail.');
     if (!password) return setError('Wpisz hasło.');
     setBusy(true);
     setError(null);
+    setEmail(address);
     try {
-      await login(email, password);
+      await login(address, password);
       onDone('login');
     } catch (err) {
       setError(errorText(err));
@@ -164,7 +178,6 @@ export function AuthFlow({
     ticket.current = null;
     setVerified(false);
     setHint('Konto z tym adresem już istnieje. Wpisz hasło, aby się zalogować.');
-    setUnsure(false);
     go('login');
   };
 
@@ -283,27 +296,34 @@ export function AuthFlow({
         ) : null}
       </View>
 
+      {step === 'email' || step === 'login' ? <Segmented options={MODES} value={step === 'login' ? 'login' : 'register'} onChange={switchMode} /> : null}
+
       {step === 'email' ? (
         <>
           {notice && !error ? <FormMessage kind="info">{notice}</FormMessage> : null}
-          <EmailField value={email} onChangeText={setEmail} onSubmit={checkEmail} autoFocus={autoFocus || returned} />
-          {error ? <FormMessage>{error}</FormMessage> : null}
-          <PillButton title={busy ? 'Sprawdzam…' : 'Kontynuuj'} onPress={checkEmail} disabled={busy} />
-          <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
-            Konto jest bezpłatne. Kalkulatory i przelicznik działają bez logowania.
-          </Text>
+          {closed ? (
+            <FormMessage kind="info">Zakładanie nowych kont jest teraz wyłączone. Jeśli masz już konto, wybierz „Zaloguj się”.</FormMessage>
+          ) : (
+            <>
+              <EmailField value={email} onChangeText={setEmail} onSubmit={checkEmail} autoFocus={autoFocus || returned} />
+              {error ? <FormMessage>{error}</FormMessage> : null}
+              <PillButton title={busy ? 'Sprawdzam…' : 'Kontynuuj'} onPress={checkEmail} disabled={busy} />
+              <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
+                Konto jest bezpłatne. Kalkulatory i przelicznik działają bez logowania.
+              </Text>
+            </>
+          )}
         </>
       ) : null}
 
       {step === 'login' ? (
         <>
-          {hint && !error ? <FormMessage kind="info">{hint}</FormMessage> : null}
-          <LockedEmail value={email} onChange={changeEmail} />
-          <PasswordField value={password} onChangeText={setPassword} onSubmit={signIn} autoFocus />
+          {hint && !error ? <FormMessage kind="info">{hint}</FormMessage> : notice && !error ? <FormMessage kind="info">{notice}</FormMessage> : null}
+          <EmailField value={email} onChangeText={setEmail} onSubmit={signIn} autoFocus={!hint && (autoFocus || returned)} />
+          <PasswordField value={password} onChangeText={setPassword} onSubmit={signIn} autoFocus={!!hint} />
           {error ? <FormMessage>{error}</FormMessage> : null}
           <PillButton title={busy ? 'Loguję…' : 'Zaloguj się'} onPress={signIn} disabled={busy} />
           <TextLink center label="Nie pamiętasz hasła?" onPress={() => router.push(FORGOT_ROUTE)} />
-          {unsure && !closed ? <TextLink center label="Nie masz konta? Utwórz je" onPress={() => void beginCreate(email)} /> : null}
         </>
       ) : null}
 

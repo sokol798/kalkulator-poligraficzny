@@ -27,24 +27,24 @@ function useRedirectWhenSignedIn(): void {
 }
 
 /** Strona z tym samym formularzem co okno logowania (adres otwarty bezpośrednio, powrót z profilu, wygasła sesja). */
-function AuthPage({ title }: { title: string }) {
+function AuthPage({ title, mode }: { title: string; mode: 'login' | 'register' }) {
   useRedirectWhenSignedIn();
   if (!ACCOUNTS_ENABLED) return <AccountsOff title={title} />;
   return (
     <Screen footer header={<StackHeader title={title} />}>
       <Card style={{ paddingVertical: 20 }}>
-        <AuthFlow onDone={() => router.replace(PROFILE_ROUTE)} />
+        <AuthFlow onDone={() => router.replace(PROFILE_ROUTE)} initialMode={mode} />
       </Card>
     </Screen>
   );
 }
 
 export function LoginScreen() {
-  return <AuthPage title="Logowanie" />;
+  return <AuthPage title="Logowanie" mode="login" />;
 }
 
 export function RegisterScreen() {
-  return <AuthPage title="Nowe konto" />;
+  return <AuthPage title="Nowe konto" mode="register" />;
 }
 
 export function ForgotPasswordScreen() {

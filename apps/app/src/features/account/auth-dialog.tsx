@@ -1,5 +1,5 @@
 /**
- * Okno „Zaloguj się lub zarejestruj” nad bieżącą stroną. Otwierają je przyciski na ekranie głównym,
+ * Okno logowania i rejestracji (przełącznik „Zaloguj się | Zarejestruj się”) nad bieżącą stroną. Otwierają je przyciski na ekranie głównym,
  * karta w menu bocznym, pozycja „Konto” w ustawieniach oraz funkcje tylko dla zalogowanych (baza drukarni,
  * historia) – bez przechodzenia na osobny ekran.
  */
@@ -17,21 +17,22 @@ import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 import { PROFILE_ROUTE } from './account-routes';
-import { AuthFlow } from './auth-flow';
+import { AuthFlow, type AuthMode } from './auth-flow';
 
-const useAuthDialog = create<{ open: boolean; stay: boolean }>()(() => ({ open: false, stay: false }));
+const useAuthDialog = create<{ open: boolean; stay: boolean; mode: AuthMode }>()(() => ({ open: false, stay: false, mode: 'login' }));
 
 /** Web: element, z którego otwarto okno – po zamknięciu fokus wraca na niego. */
 let opener: { focus?: (options?: { preventScroll?: boolean }) => void; isConnected?: boolean } | null = null;
 
-function show(stay: boolean): void {
+function show(stay: boolean, mode: AuthMode = 'login'): void {
   if (!ACCOUNTS_ENABLED) return;
   opener = Platform.OS === 'web' && typeof document !== 'undefined' ? document.activeElement : null;
-  useAuthDialog.setState({ open: true, stay });
+  useAuthDialog.setState({ open: true, stay, mode });
 }
 
-export function openAuthDialog(): void {
-  show(false);
+/** Okno logowania; „register” otwiera je od razu na zakładce „Zarejestruj się”. Inny argument (np. zdarzenie kliknięcia) = logowanie. */
+export function openAuthDialog(mode?: unknown): void {
+  show(false, mode === 'register' ? 'register' : 'login');
 }
 
 /**
@@ -65,6 +66,7 @@ function Body() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const mode = useAuthDialog((s) => s.mode);
   const card = useRef<ViewInstance>(null);
   const anim = useRef(new Animated.Value(0)).current;
   // Kursor od razu w polu e-mail tylko tam, gdzie jest klawiatura – na telefonie nie wysuwamy jej bez pytania.
@@ -96,7 +98,7 @@ function Body() {
         <Animated.View style={[styles.frame, { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
           <View ref={card} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}>
             <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <AuthFlow onDone={done} autoFocus={keyboard} inDialog />
+              <AuthFlow onDone={done} autoFocus={keyboard} inDialog initialMode={mode} />
             </ScrollView>
             <View style={styles.close}>
               <IconButton accessibilityLabel="Zamknij okno logowania" onPress={closeAuthDialog} bordered={false} size={36} style={{ backgroundColor: theme.field }}>

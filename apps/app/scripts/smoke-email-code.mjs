@@ -80,7 +80,7 @@ export async function testEmailCode({ browser, url, origin, apiUrl, check, error
     const codeField = () => page.getByRole('textbox', { name: /^Kod z e-maila/ }).last();
     const boxes = () => page.evaluate(() => [...document.querySelectorAll('[aria-hidden="true"]')].map((el) => el.textContent).filter((t) => /^\d$/.test(t ?? '')).join(''));
 
-    await page.goto(`${url}logowanie`, { waitUntil: 'networkidle' });
+    await page.goto(`${url}rejestracja`, { waitUntil: 'networkidle' });
     await page.getByRole('textbox', { name: 'E-mail', exact: true }).last().fill(EMAIL);
     await page.getByRole('button', { name: 'Kontynuuj', exact: true }).last().click();
     await page.getByRole('heading', { name: 'Sprawdź skrzynkę' }).last().waitFor({ timeout: 10_000 }).catch(() => undefined);

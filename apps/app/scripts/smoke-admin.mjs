@@ -68,7 +68,6 @@ export async function testAdmin({ browser, url, origin, apiUrl, check, errors })
     check(/<meta name="robots" content="noindex/.test(html), 'panel: strona wyłączona z wyszukiwarek (noindex)');
     await page.getByRole('button', { name: 'Zaloguj się' }).last().click();
     await page.getByRole('textbox', { name: 'E-mail', exact: true }).last().fill('szef@example.com');
-    await page.getByRole('button', { name: 'Kontynuuj', exact: true }).last().click();
     await page.getByRole('textbox', { name: 'Hasło', exact: true }).last().fill('haslo-administratora');
     await page.getByRole('button', { name: 'Zaloguj się', exact: true }).last().click();
     await page.getByText('Brak dostępu').waitFor({ timeout: 10_000 }).catch(() => undefined);

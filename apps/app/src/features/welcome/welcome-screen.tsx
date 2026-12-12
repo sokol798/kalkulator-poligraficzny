@@ -86,7 +86,7 @@ export function WelcomeScreen() {
                 ) : (
                   <>
                     <PillButton title="Zaloguj się" onPress={openAuthDialog} style={styles.topPill} />
-                    {roomy ? <PillButton kind="secondary" title="Zarejestruj się" onPress={openAuthDialog} style={styles.topPill} /> : null}
+                    {roomy ? <PillButton kind="secondary" title="Zarejestruj się" onPress={() => openAuthDialog('register')} style={styles.topPill} /> : null}
                   </>
                 )
               ) : null}
