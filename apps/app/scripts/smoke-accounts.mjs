@@ -341,9 +341,8 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
       await da.getByRole('button', { name: 'Utwórz konto', exact: true }).click();
       await a.waitForTimeout(300);
     };
-    await da.getByRole('textbox', { name: 'Hasło', exact: true }).fill('krotkie');
     await submit();
-    check(/co najmniej 8 znaków/.test(await da.innerText()), 'rejestracja: hasło co najmniej 8 znaków');
+    check(/Wpisz hasło\./.test(await da.innerText()) && /Dowolne hasło/.test(await da.innerText()), 'rejestracja: hasło nie może być puste; dowolne hasło bez wymagań co do siły');
     await da.getByRole('textbox', { name: 'Hasło', exact: true }).fill(PASS1);
     await submit();
     check(/akceptujesz regulamin i znasz politykę prywatności/.test(await da.innerText()), 'rejestracja: wymaga akceptacji regulaminu i potwierdzenia znajomości polityki prywatności');

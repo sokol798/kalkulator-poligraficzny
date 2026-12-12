@@ -13,6 +13,13 @@ main() {
   local FORCE=${1:-}
   [ -d "$DIR/.git" ] || { echo "Brak plików DrukStudio w $DIR – najpierw uruchom install.sh." >&2; return 1; }
 
+  # Polecenie „drukstudio” (stan, admin, kopia, porządek…) – skrót w /usr/local/bin do pliku z repozytorium.
+  # Przy każdym uruchomieniu (także bez nowej wersji), żeby pojawił się zaraz po pierwszej aktualizacji, która go wnosi.
+  if [ -f "$DIR/apps/api/drukstudio.sh" ] && [ -d /usr/local/bin ] && [ -w /usr/local/bin ]; then
+    chmod a+x "$DIR/apps/api/drukstudio.sh" 2>/dev/null || true
+    ln -sfn "$DIR/apps/api/drukstudio.sh" /usr/local/bin/drukstudio 2>/dev/null || true
+  fi
+
   exec 9>"$DIR/.aktualizacja.lock"
   flock -n 9 || { echo 'Aktualizacja już trwa.'; return 0; }
 
@@ -76,6 +83,10 @@ main() {
     docker compose restart caddy >/dev/null
   else
     docker compose up -d --quiet-pull
+  fi
+  # Po przebudowie poprzedni obraz serwera kont zostaje bez nazwy – usuwamy tylko nasze (etykieta z Dockerfile).
+  if [ -n "$rebuild" ]; then
+    docker image prune -f --filter label=pl.drukstudio.app=drukstudio-api >/dev/null 2>&1 || true
   fi
   echo "DrukStudio: wersja ${sha:0:7} (strona i serwer kont)$([ -n "$rebuild" ] && echo ' – serwer przebudowany')."
 }

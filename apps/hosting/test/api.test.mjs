@@ -136,17 +136,19 @@ describe('serwer na hosting: konto', { skip }, () => {
     assert.equal(rows.sessions[0].token_hash, sha256(a.token));
   });
 
-  test('słabe hasła i błędne dane', async () => {
+  test('dowolne hasło (bez wymagań co do siły); puste i za długie – odrzucane; błędne dane', async () => {
     const reg = (body) => {
       ctx.resetLimits();
       return ctx.call('POST', '/v1/auth/register', { body });
     };
-    for (const password of ['krotkie', 'password123', 'slabe@przyklad.pl', 'slabe', 'x'.repeat(201)]) {
+    for (const password of ['', null, 'x'.repeat(201)]) {
       const res = await reg({ email: 'slabe@przyklad.pl', password });
-      assert.deepEqual([res.status, res.json.error.code], [400, 'weak_password'], password.slice(0, 20));
+      assert.deepEqual([res.status, res.json.error.code], [400, 'weak_password'], String(password).slice(0, 20));
     }
-    assert.equal((await reg({ email: 'slabe@przyklad.pl', password: 'ąęśćżźń' })).status, 400, '7 znaków to 14 bajtów – liczą się znaki');
-    assert.equal((await reg({ email: 'polskie@przyklad.pl', password: 'ąęśćżźńó' })).status, 201, '8 polskich znaków wystarcza');
+    assert.equal((await reg({ email: 'polskie-dlugie@przyklad.pl', password: 'ą'.repeat(200) })).status, 201, '200 polskich znaków (400 bajtów) mieści się w limicie – liczą się znaki');
+    for (const [i, password] of ['1', 'password123', 'slabe', 'ąęś'].entries()) {
+      assert.equal((await reg({ email: `dowolne${i}@przyklad.pl`, password })).status, 201, password);
+    }
     for (const email of ['bez-malpy', 'a@b', 'a b@przyklad.pl', 'a@przyklad.pl,b@przyklad.pl', 'a@przyklad.pl\nBcc: x@y.pl', 'ż@przyklad.pl', 123, null]) {
       const res = await reg({ email, password: PASSWORD });
       assert.deepEqual([res.status, res.json.error.code], [400, 'invalid_email'], String(email));
@@ -176,7 +178,7 @@ describe('serwer na hosting: konto', { skip }, () => {
     const other = (await ctx.call('POST', '/v1/auth/login', { body: { email: a.email, password: PASSWORD } })).json.token;
     const wrong = await ctx.call('POST', '/v1/me/password', { token: a.token, body: { currentPassword: 'nie-to-haslo-1', newPassword: 'Nowe-Haslo-Testowe-2' } });
     assert.deepEqual([wrong.status, wrong.json.error.code], [403, 'wrong_password']);
-    assert.equal((await ctx.call('POST', '/v1/me/password', { token: a.token, body: { currentPassword: PASSWORD, newPassword: 'krotkie' } })).status, 400);
+    assert.equal((await ctx.call('POST', '/v1/me/password', { token: a.token, body: { currentPassword: PASSWORD, newPassword: '' } })).status, 400);
     assert.equal((await ctx.call('POST', '/v1/me/password', { token: a.token, body: { currentPassword: PASSWORD, newPassword: 'Nowe-Haslo-Testowe-2' } })).status, 204);
     assert.equal((await ctx.call('GET', '/v1/me', { token: a.token })).status, 200);
     assert.equal((await ctx.call('GET', '/v1/me', { token: other })).status, 401);
@@ -256,7 +258,7 @@ describe('serwer na hosting: ustawienie nowego hasła z e-maila', { skip }, () =
     const token = link.split('#kod=')[1];
     assert.ok(!ctx.db(ctx.paths.users, (db) => JSON.stringify(db.prepare('SELECT * FROM reset_tokens').all())).includes(token), 'w bazie jest tylko skrót kodu');
 
-    const weak = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'krotkie' } });
+    const weak = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: '' } });
     assert.deepEqual([weak.status, weak.json.error.code], [400, 'weak_password']);
     assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'Haslo-Z-Linku-Testowe-3' } })).status, 204);
     const used = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'Haslo-Z-Linku-Testowe-4' } });

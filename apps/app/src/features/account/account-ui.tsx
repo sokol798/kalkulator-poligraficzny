@@ -12,7 +12,16 @@ import { useTheme } from '@/theme/use-theme';
 import type { AccountUser } from './api';
 import { initials } from './auth-store';
 
-export const MIN_PASSWORD = 8;
+/** Hasło wybiera użytkownik – bez wymagań co do siły; serwer odrzuca tylko puste i dłuższe niż 200 znaków. */
+export const MAX_PASSWORD = 200;
+/** Podpowiedź pod polem nowego hasła (niczego nie blokuje). */
+export const PASSWORD_HINT = 'Dowolne hasło. Im dłuższe (np. kilka słów), tym trudniej je odgadnąć.';
+/** Komunikat, gdy hasła nie da się przyjąć – albo null. */
+export function passwordProblem(password: string, label = 'hasło'): string | null {
+  if (!password) return `Wpisz ${label}.`;
+  if ([...password].length > MAX_PASSWORD) return `Hasło może mieć najwyżej ${MAX_PASSWORD} znaków.`;
+  return null;
+}
 
 export function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());

@@ -274,6 +274,8 @@ if [ "$MODE" = strona ]; then
   say 'Pobieram stronę, buduję i uruchamiam serwer kont (pierwszy raz trwa 1–3 minuty)'
   bash "$DIR/apps/api/update.sh" --zawsze ||
     fail 'Nie udało się dokończyć instalacji – przyczyna jest opisana powyżej.' 'Jeśli Docker nie działa, uruchom go: sudo systemctl start docker'
+  chmod a+x "$DIR/apps/api/drukstudio.sh" 2>/dev/null || true
+  [ -d /usr/local/bin ] && ln -sfn "$DIR/apps/api/drukstudio.sh" /usr/local/bin/drukstudio 2>/dev/null || true
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
     say 'Włączam automatyczne aktualizacje (co 10 minut sprawdzanie nowej wersji)'
     cat >/etc/systemd/system/drukstudio-aktualizacja.service <<UNIT

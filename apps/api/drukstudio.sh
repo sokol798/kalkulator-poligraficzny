@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+# Polecenie „drukstudio” – wszystkie czynności przy DrukStudio na serwerze w jednym miejscu, bez pamiętania ścieżek.
+# Aktualizacja (update.sh) zakłada skrót /usr/local/bin/drukstudio → ten plik. Użycie:  drukstudio  (pomoc)
+#
+#   drukstudio stan                     wersja, czy działa, miejsce na dysku, ostatnia kopia
+#   drukstudio konta                    lista kont
+#   drukstudio admin ADRES              uprawnienia administratora (panel /admin)
+#   drukstudio admin-off ADRES          odebranie uprawnień
+#   drukstudio link-hasla ADRES         jednorazowy link do ustawienia nowego hasła
+#   drukstudio kopia                    kopia zapasowa od ręki
+#   drukstudio logi                     ostatnie wpisy dziennika serwera kont
+#   drukstudio poczta [wylacz]          wysyłka e-maili (skrzynka) – poczta.sh
+#   drukstudio aktualizuj               pobranie i wgranie najnowszej wersji od razu
+#   drukstudio porzadek                 raport: co jest na serwerze, ile zajmuje, co można usunąć (niczego nie zmienia)
+#   drukstudio sprzataj                 bezpieczne sprzątanie – każdy krok po wpisaniu TAK
+#   drukstudio przeprowadzka spakuj|wznow|usun
+set -euo pipefail
+
+# Katalog DrukStudio = dwa poziomy nad tym plikiem (…/apps/api/drukstudio.sh), także gdy wywołany przez skrót.
+DIR=${DRUKSTUDIO_DIR:-$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)}
+API="$DIR/apps/api"
+DANE="$DIR/dane"
+
+if [ "$(id -u)" -ne 0 ]; then
+  exec sudo DRUKSTUDIO_DIR="$DIR" bash "$(readlink -f "$0")" "$@"
+fi
+
+b() { printf '\033[1m%s\033[0m\n' "$*"; }
+ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+uwaga() { printf '  \033[33m!\033[0m %s\n' "$*"; }
+info() { printf '    %s\n' "$*"; }
+rozmiar() { du -sh "$1" 2>/dev/null | cut -f1; }
+ma_docker() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
+compose() { (cd "$API" && docker compose "$@"); }
+cli() { compose exec -T api node src/cli.ts "$@"; }
+tak() {
+  local odp
+  printf '  %s Wpisz TAK, aby potwierdzić (Enter = pomiń): ' "$1"
+  read -r odp </dev/tty || odp=''
+  [ "$odp" = TAK ]
+}
+
+wymagaj_adresu() {
+  [ -n "${1:-}" ] || { echo "Podaj adres e-mail konta, np.: drukstudio $2 jan@przyklad.pl" >&2; exit 2; }
+}
+
+pomoc() {
+  cat <<'TXT'
+DrukStudio – polecenia na serwerze
+
+  drukstudio stan                  czy wszystko działa (wersja, dysk, kopie)
+  drukstudio konta                 lista kont
+  drukstudio admin ADRES           nadaj uprawnienia administratora (panel drukstudio.site/admin)
+  drukstudio admin-off ADRES       odbierz uprawnienia administratora
+  drukstudio link-hasla ADRES      link do ustawienia nowego hasła (działa 60 minut)
+  drukstudio kopia                 kopia zapasowa od ręki
+  drukstudio logi                  dziennik serwera kont
+  drukstudio poczta                ustaw skrzynkę do wysyłki e-maili (drukstudio poczta wylacz – wyłącz)
+  drukstudio aktualizuj            wgraj najnowszą wersję od razu (normalnie dzieje się to samo co 10 minut)
+  drukstudio porzadek              raport porządku na serwerze (niczego nie zmienia)
+  drukstudio sprzataj              sprzątanie – każdy krok trzeba potwierdzić słowem TAK
+  drukstudio przeprowadzka ...     przenosiny na inny serwer: spakuj | wznow | usun
+TXT
+}
+
+stan() {
+  b 'DrukStudio – stan'
+  [ -d "$DIR/.git" ] || { uwaga "Brak plików DrukStudio w $DIR."; return 1; }
+  local sha
+  sha=$(cat "$DIR/strona/ZRODLO" 2>/dev/null || true)
+  ok "Pliki: $DIR (wersja ${sha:0:7})"
+  if ma_docker; then
+    if compose ps --status running --services 2>/dev/null | grep -qx api; then
+      local health
+      health=$(compose exec -T api node -e "fetch('http://127.0.0.1:8787/v1/health').then(r=>r.text()).then(t=>console.log(t)).catch(()=>console.log('{}'))" 2>/dev/null || true)
+      ok "Serwer kont działa: $(printf '%s' "$health" | grep -o '"version":"[^"]*"' | cut -d'"' -f4)"
+      printf '%s' "$health" | grep -q '"passwordReset":true' && ok 'Wysyłka e-maili: włączona' || uwaga 'Wysyłka e-maili: wyłączona (drukstudio poczta)'
+    else
+      uwaga 'Serwer kont nie działa – uruchom: drukstudio aktualizuj'
+    fi
+  else
+    uwaga 'Docker nie działa – uruchom: sudo systemctl start docker'
+  fi
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet drukstudio-aktualizacja.timer 2>/dev/null; then
+    ok 'Automatyczne aktualizacje: włączone (co 10 minut)'
+  else
+    uwaga 'Automatyczne aktualizacje: wyłączone'
+  fi
+  local ostatnia
+  ostatnia=$(ls -1 "$DANE/kopia" 2>/dev/null | sort | tail -1)
+  [ -n "$ostatnia" ] && ok "Ostatnia kopia zapasowa: $ostatnia (UTC), wszystkie: $(ls -1 "$DANE/kopia" | wc -l), razem $(rozmiar "$DANE/kopia")" || uwaga 'Brak kopii zapasowych'
+  ok "Dane DrukStudio: $(rozmiar "$DANE") · strona: $(rozmiar "$DIR/strona")"
+  local wolne
+  wolne=$(df -h / | awk 'NR==2 {print $4 " wolne z " $2 " (zajęte " $5 ")"}')
+  ok "Dysk serwera: $wolne"
+}
+
+# ---------- Raport porządku (tylko odczyt) ----------
+
+porzadek() {
+  b '1. Dysk'
+  df -h / | awk 'NR==2 {print "    Cały dysk: " $2 ", zajęte " $3 " (" $5 "), wolne " $4}'
+  local d
+  for d in /opt /srv /var/www /home /root /var/lib/docker /var/log; do
+    [ -d "$d" ] && info "$(printf '%-7s %s' "$(rozmiar "$d")" "$d")"
+  done
+
+  b '2. Aplikacje na serwerze'
+  if ma_docker; then
+    info 'Kontenery Dockera (nazwa – obraz – stan – katalog):'
+    docker ps -a --format '{{.Names}}|{{.Image}}|{{.Status}}|{{.Label "com.docker.compose.project.working_dir"}}' |
+      while IFS='|' read -r n i s w; do info "  $n – $i – $s – ${w:-?}"; done
+  else
+    info 'Docker nie działa albo go nie ma.'
+  fi
+  if [ -d /etc/caddy ]; then
+    info 'Strony w Caddy (adresy):'
+    cat /etc/caddy/Caddyfile /etc/caddy/*.caddy 2>/dev/null | grep -E '^[^#[:space:]{(][^{]*\{\s*$' | sed 's/{\s*$//' | sort -u |
+      while read -r adr; do info "  $adr"; done
+  fi
+  info 'Własne usługi systemd:'
+  find /etc/systemd/system -maxdepth 1 -type f \( -name '*.service' -o -name '*.timer' \) -printf '      %f\n' 2>/dev/null | sort
+  info 'Katalogi aplikacji (/opt, /srv, /var/www):'
+  for d in /opt/* /srv/* /var/www/*; do
+    [ -d "$d" ] && info "$(printf '  %-7s %s' "$(rozmiar "$d")" "$d")"
+  done
+
+  b '3. DrukStudio'
+  if [ -d "$DIR/.git" ]; then
+    info "$DIR – kod i skrypty (serwer kont: apps/api)"
+    info "$(printf '  %-7s %s' "$(rozmiar "$DANE/uzytkownicy")" 'dane/uzytkownicy (konta)')"
+    info "$(printf '  %-7s %s' "$(rozmiar "$DANE/baza")" 'dane/baza (zapisane dane)')"
+    info "$(printf '  %-7s %s' "$(rozmiar "$DANE/kopia")" 'dane/kopia (kopie zapasowe)')"
+    info "$(printf '  %-7s %s' "$(rozmiar "$DANE/geo")" 'dane/geo (baza krajów)')"
+    info "$(printf '  %-7s %s' "$(rozmiar "$DIR/strona/www")" 'strona/www (pliki strony)')"
+    [ -f "$API/.env" ] && info '  ustawienia: apps/api/.env (treści nie pokazuję – są w niej hasła)'
+  else
+    uwaga "Brak $DIR"
+  fi
+
+  b '4. Do posprzątania (usuniesz to poleceniem: drukstudio sprzataj)'
+  local cos=''
+  while IFS= read -r f; do
+    cos=1
+    if [ -f "$DANE/uzytkownicy/konta.db" ]; then uwaga "Paczka z przeprowadzki (konta są już wczytane): $f ($(rozmiar "$f"))"; else uwaga "Paczka z przeprowadzki (jeszcze NIE wczytana – zostaw): $f"; fi
+  done < <(find /root /home -maxdepth 2 -name 'drukstudio-dane*.tar.gz' 2>/dev/null)
+  while IFS= read -r g; do
+    local repo=${g%/.git}
+    [ "$(readlink -f "$repo")" = "$(readlink -f "$DIR")" ] && continue
+    grep -q '@printcalc/api' "$repo/apps/api/package.json" 2>/dev/null || continue
+    cos=1
+    uwaga "Stara kopia plików DrukStudio: $repo ($(rozmiar "$repo"))$(find "$repo" -name konta.db -print -quit 2>/dev/null | grep -q . && echo ' – ZAWIERA konta.db, nie usuwam automatycznie')"
+  done < <(find /root /home /opt /srv /var/www -maxdepth 3 -type d -name .git 2>/dev/null)
+  if ma_docker; then
+    local wiszace
+    wiszace=$(docker images -f dangling=true -q | wc -l)
+    [ "$wiszace" -gt 0 ] && { cos=1; uwaga "Nieużywane obrazy Dockera (pozostałości po aktualizacjach): $wiszace"; }
+    docker system df 2>/dev/null | awk 'NR>1 && $1=="Build" {print "    Pamięć budowania Dockera: " $(NF-1) " do odzyskania"}'
+  fi
+  if command -v journalctl >/dev/null 2>&1; then
+    info "Dziennik systemowy: $(journalctl --disk-usage 2>/dev/null | grep -o '[0-9.]*[KMGT]' | head -1 || echo '?')"
+  fi
+  [ -d /var/cache/apt/archives ] && info "Pobrane paczki systemu (apt): $(rozmiar /var/cache/apt/archives)"
+  find "$DANE/geo" -name '*.tmp' 2>/dev/null | grep -q . && { cos=1; uwaga 'Niedokończone pobieranie bazy krajów (dane/geo/*.tmp)'; }
+  [ -n "$cos" ] || ok 'Nic oczywistego do usunięcia.'
+  echo
+  info 'Raport niczego nie zmienił. Możesz go skopiować i wysłać – nie ma w nim haseł.'
+}
+
+# ---------- Sprzątanie (każdy krok po wpisaniu TAK) ----------
+
+sprzataj() {
+  b 'Sprzątanie – każdy krok trzeba potwierdzić. Dane kont i inne aplikacje zostają nietknięte.'
+  if ma_docker; then
+    echo
+    b 'Docker: nieużywane obrazy i pamięć budowania'
+    info 'Usuwa tylko obrazy, z których nie korzysta żaden kontener (także innych aplikacji), i pamięć podręczną budowania.'
+    info 'Działające kontenery i ich dane zostają.'
+    if tak 'Usunąć?'; then
+      docker image prune -f >/dev/null && docker builder prune -f >/dev/null && ok 'Usunięte.'
+    fi
+  fi
+  while IFS= read -r f; do
+    echo
+    b "Paczka z przeprowadzki: $f"
+    if [ ! -f "$DANE/uzytkownicy/konta.db" ]; then
+      uwaga 'Konta z tej paczki nie są jeszcze wczytane – zostawiam.'
+      continue
+    fi
+    info 'Konta są już wczytane do DrukStudio, a paczka zawiera ich kopię (e-maile, skróty haseł).'
+    if tak 'Usunąć paczkę?'; then rm -f -- "$f" && ok 'Usunięta.'; fi
+  done < <(find /root /home -maxdepth 2 -name 'drukstudio-dane*.tar.gz' 2>/dev/null)
+  while IFS= read -r g; do
+    local repo=${g%/.git}
+    [ "$(readlink -f "$repo")" = "$(readlink -f "$DIR")" ] && continue
+    grep -q '@printcalc/api' "$repo/apps/api/package.json" 2>/dev/null || continue
+    echo
+    b "Stara kopia plików DrukStudio: $repo ($(rozmiar "$repo"))"
+    if find "$repo" -name konta.db -print -quit 2>/dev/null | grep -q .; then
+      uwaga 'Zawiera plik konta.db (konta!) – nie usuwam. Napisz, sprawdzimy, czy te konta są już w nowym DrukStudio.'
+      continue
+    fi
+    if (cd "$repo/apps/api" 2>/dev/null && docker compose ps -q 2>/dev/null | grep -q .); then
+      uwaga 'Z tego katalogu działają kontenery – nie usuwam.'
+      continue
+    fi
+    info "DrukStudio działa z $DIR, ten katalog nie jest używany."
+    if tak 'Usunąć cały katalog?'; then rm -rf -- "$repo" && ok 'Usunięty.'; fi
+  done < <(find /root /home /opt /srv /var/www -maxdepth 3 -type d -name .git 2>/dev/null)
+  if command -v journalctl >/dev/null 2>&1; then
+    echo
+    b 'Dziennik systemowy: zostawić najnowsze 200 MB'
+    if tak 'Skrócić?'; then journalctl --vacuum-size=200M >/dev/null 2>&1 && ok 'Skrócony.'; fi
+  fi
+  if command -v apt-get >/dev/null 2>&1; then
+    echo
+    b "Pobrane paczki systemu (apt, $(rozmiar /var/cache/apt/archives)) – zainstalowane programy zostają"
+    if tak 'Usunąć?'; then apt-get clean && ok 'Usunięte.'; fi
+  fi
+  rm -f "$DANE"/geo/*.tmp 2>/dev/null || true
+  echo
+  ok 'Gotowe. Stan: drukstudio stan'
+}
+
+polecenie=${1:-pomoc}
+shift || true
+case "$polecenie" in
+  stan) stan ;;
+  konta) cli users ;;
+  admin) wymagaj_adresu "${1:-}" admin; cli admin "$1" ;;
+  admin-off) wymagaj_adresu "${1:-}" admin-off; cli admin-off "$1" ;;
+  link-hasla | reset-link) wymagaj_adresu "${1:-}" link-hasla; cli reset-link "$1" ;;
+  kopia) cli backup ;;
+  logi) compose logs --tail 100 api ;;
+  poczta) bash "$API/poczta.sh" "$@" ;;
+  aktualizuj) bash "$API/update.sh" --zawsze ;;
+  porzadek | porządek) porzadek ;;
+  sprzataj | sprzątaj) sprzataj ;;
+  przeprowadzka) bash "$API/przeprowadzka.sh" "$@" ;;
+  pomoc | -h | --help | help) pomoc ;;
+  *) echo "Nieznane polecenie: $polecenie" >&2; pomoc; exit 2 ;;
+esac

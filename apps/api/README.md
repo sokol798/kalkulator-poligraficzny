@@ -155,6 +155,51 @@ Po wysłaniu zmiany na `main` strona zbuduje się z kontami: na ekranie główny
 
 ## Codzienna obsługa
 
+### Polecenie `drukstudio` (najprościej)
+
+Po instalatorze na serwerze jest polecenie `drukstudio` – działa z każdego katalogu, samo prosi o hasło administratora (sudo), gdy jest potrzebne:
+
+| Co | Polecenie |
+| --- | --- |
+| Czy wszystko działa (wersja, wysyłka e-maili, kopie, dysk) | `drukstudio stan` |
+| Lista kont | `drukstudio konta` |
+| Uprawnienia administratora / odebranie | `drukstudio admin adres@przyklad.pl` / `drukstudio admin-off adres@przyklad.pl` |
+| Link do ustawienia nowego hasła | `drukstudio link-hasla adres@przyklad.pl` |
+| Kopia zapasowa od ręki | `drukstudio kopia` |
+| Dziennik serwera kont | `drukstudio logi` |
+| Wysyłka e-maili (skrzynka) | `drukstudio poczta` (wyłączenie: `drukstudio poczta wylacz`) |
+| Najnowsza wersja od razu | `drukstudio aktualizuj` |
+| Raport porządku na serwerze – co gdzie leży, ile zajmuje, co można usunąć (niczego nie zmienia) | `drukstudio porzadek` |
+| Bezpieczne sprzątanie (stare obrazy Dockera, dziennik, pobrane paczki systemu, paczka z przeprowadzki) – każdy krok po wpisaniu TAK | `drukstudio sprzataj` |
+| Przeprowadzka na inny serwer | `drukstudio przeprowadzka spakuj` / `wznow` / `usun` |
+
+Polecenie pojawia się samo przy instalacji i przy najbliższej automatycznej aktualizacji (skrót `/usr/local/bin/drukstudio` → `/opt/drukstudio/apps/api/drukstudio.sh`). `sprzataj` nie rusza danych kont ani innych aplikacji na serwerze; usuwa tylko obrazy Dockera, z których nie korzysta żaden kontener. Po każdej przebudowie serwera kont aktualizacja sama usuwa poprzedni obraz DrukStudio.
+
+### Układ na serwerze
+
+Wszystko, co należy do DrukStudio, jest w jednym katalogu – drugą aplikację na tym samym serwerze łatwo od niego odróżnić:
+
+```
+/opt/drukstudio/                     DrukStudio (kopia repozytorium, aktualizowana automatycznie)
+├── apps/api/                        serwer kont + skrypty: drukstudio.sh, update.sh, poczta.sh, przeprowadzka.sh
+│   └── .env                         ustawienia serwera kont (hasło skrzynki – tylko dla administratora)
+├── dane/                            DANE – jedyne, czego nie da się odtworzyć
+│   ├── uzytkownicy/konta.db         konta i sesje
+│   ├── baza/dane.db                 zapisane obliczenia, formaty, ustawienia
+│   ├── kopia/RRRR-MM-DD_GG-MM-SS/   kopie zapasowe (30 dni)
+│   └── geo/                         baza „adres IP → kraj” (pobierana co miesiąc)
+└── strona/www/                      zbudowana strona (podmieniana przy aktualizacji)
+
+/etc/caddy/drukstudio.caddy          adres drukstudio.site w Caddy (dołączony do /etc/caddy/Caddyfile jedną linią „import”)
+/etc/systemd/system/drukstudio-aktualizacja.{service,timer}   aktualizacja co 10 minut
+/usr/local/bin/drukstudio            polecenie drukstudio
+Docker: obraz drukstudio-api, kontener api-api-1 (projekt „api”)
+```
+
+Każda inna aplikacja na serwerze powinna mieć podobnie własny katalog (np. `/opt/nazwa-aplikacji`) i własny plik w `/etc/caddy/`. `drukstudio porzadek` pokazuje, co dziś leży na serwerze i gdzie.
+
+### Polecenia szczegółowe
+
 Polecenia uruchamiaj na serwerze, w katalogu z plikami serwera: po instalatorze jest to `/opt/drukstudio/apps/api` (`cd /opt/drukstudio/apps/api`), po instalacji ręcznej – `kalkulator-poligraficzny/apps/api`.
 
 | Co | Polecenie |
@@ -177,7 +222,7 @@ Polecenia uruchamiaj na serwerze, w katalogu z plikami serwera: po instalatorze 
 Na stronie jest panel `https://drukstudio.site/admin`: przegląd (liczby kont, aktywność, stan serwera, ostatnia kopia), lista kont (wyszukiwanie, link do nowego hasła, wylogowanie, usunięcie), mapa krajów, z których łączą się użytkownicy, i zgłoszenia z formularza „Kontakt i zgłoszenia” (`/zgloszenie`).
 
 1. Załóż konto na stronie (albo zaloguj się na swoje).
-2. Na serwerze nadaj mu uprawnienia: `sudo docker compose exec api node src/cli.ts admin twoj@adres.pl`.
+2. Na serwerze nadaj mu uprawnienia: `drukstudio admin twoj@adres.pl` (albo `sudo docker compose exec api node src/cli.ts admin twoj@adres.pl` w katalogu `apps/api`).
 3. Odśwież stronę – w Profilu i w menu bocznym pojawi się „Panel administratora”.
 
 Panel działa z serwerem kont z tego katalogu (serwer na hosting, `apps/hosting`, go nie ma).
@@ -319,7 +364,7 @@ Kraj ustala lokalna baza w `dane/geo` – adres IP nie jest nigdzie wysyłany an
 
 ## Zabezpieczenia w skrócie
 
-- Hasła: scrypt z solą; hasło ma co najmniej 8 znaków, najczęstsze hasła są odrzucane.
+- Hasła: scrypt z solą. Hasło wybiera użytkownik – bez wymagań co do długości i złożoności (odrzucane jest tylko puste i dłuższe niż 200 znaków); przed zgadywaniem chronią limity prób logowania.
 - Logowanie: najwyżej 10 prób na konto z jednego adresu IP na 15 minut i 50 prób na konto na godzinę łącznie; rejestracja – 10 kodów na godzinę z jednego adresu IP, 3 kody na godzinę na jeden adres e-mail, 5 prób wpisania jednego kodu; zgłoszenia – 5 na godzinę i 20 na dobę z jednego adresu; pytanie „czy konto z tym e-mailem istnieje” (pierwszy krok okna logowania) – 30 na 15 minut z jednego adresu.
 - Zmiana hasła wylogowuje pozostałe urządzenia; ustawienie hasła z linku – wszystkie. Linki działają 60 minut i tylko raz.
 - Z kont mogą korzystać tylko strony z `ALLOWED_ORIGINS`; serwer nie używa cookies.

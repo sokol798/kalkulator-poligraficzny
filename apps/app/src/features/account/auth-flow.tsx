@@ -14,7 +14,7 @@ import { spacing } from '@/theme/tokens';
 
 import { accountExists, getServerInfo, login, register, startVerification, verifyCode, type ServerInfo } from './account-actions';
 import { FORGOT_ROUTE } from './account-routes';
-import { Checkbox, EmailField, Field, FormMessage, isEmail, LockedEmail, MIN_PASSWORD, PasswordField, TextLink } from './account-ui';
+import { Checkbox, EmailField, Field, FormMessage, isEmail, LockedEmail, PASSWORD_HINT, PasswordField, passwordProblem, TextLink } from './account-ui';
 import { ApiError } from './api';
 import { useAuthStore } from './auth-store';
 import { CodeBoxes } from './code-boxes';
@@ -194,7 +194,8 @@ export function AuthFlow({
 
   const create = async () => {
     if (busy || closed) return;
-    if ([...password].length < MIN_PASSWORD) return setError(`Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`);
+    const problem = passwordProblem(password);
+    if (problem) return setError(problem);
     if (!accepted) return setError('Zaznacz, że akceptujesz regulamin i znasz politykę prywatności.');
     setBusy(true);
     setError(null);
@@ -314,7 +315,7 @@ export function AuthFlow({
             <FormMessage kind="info">Zakładanie nowych kont jest teraz wyłączone. Jeśli masz konto pod innym adresem, zmień e-mail powyżej.</FormMessage>
           ) : (
             <>
-              <PasswordField isNew value={password} onChangeText={setPassword} onSubmit={create} autoFocus hint={`Co najmniej ${MIN_PASSWORD} znaków. Najlepiej kilka słów albo hasło z menedżera haseł.`} />
+              <PasswordField isNew value={password} onChangeText={setPassword} onSubmit={create} autoFocus hint={PASSWORD_HINT} />
               <Field label="Imię lub nazwa firmy" optional>
                 <TextField value={name} onChangeText={setName} onSubmitEditing={create} accessibilityLabel="Imię lub nazwa firmy" autoComplete="name" textContentType="name" maxLength={80} />
               </Field>

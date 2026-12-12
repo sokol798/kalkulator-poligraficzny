@@ -13,7 +13,7 @@ import { spacing } from '@/theme/tokens';
 
 import { requestPasswordReset, setNewPassword } from './account-actions';
 import { FORGOT_ROUTE, LOGIN_ROUTE, PROFILE_ROUTE } from './account-routes';
-import { AccountsOff, EmailField, FormCard, FormMessage, isEmail, MIN_PASSWORD, PasswordField, TextLink } from './account-ui';
+import { AccountsOff, EmailField, FormCard, FormMessage, isEmail, PASSWORD_HINT, PasswordField, passwordProblem, TextLink } from './account-ui';
 import { AuthFlow, errorText, useServerInfo } from './auth-flow';
 import { useAuthReady, useAuthStore } from './auth-store';
 
@@ -120,7 +120,8 @@ export function NewPasswordScreen() {
 
   const submit = async () => {
     if (busy || !code) return;
-    if ([...password].length < MIN_PASSWORD) return setError(`Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`);
+    const problem = passwordProblem(password, 'nowe hasło');
+    if (problem) return setError(problem);
     setBusy(true);
     setError(null);
     try {
@@ -147,7 +148,7 @@ export function NewPasswordScreen() {
           </>
         ) : (
           <View style={{ gap: spacing.lg }}>
-            <PasswordField isNew label="Nowe hasło" value={password} onChangeText={setPassword} onSubmit={submit} hint={`Co najmniej ${MIN_PASSWORD} znaków.`} />
+            <PasswordField isNew label="Nowe hasło" value={password} onChangeText={setPassword} onSubmit={submit} hint={PASSWORD_HINT} />
             {error ? <FormMessage>{error}</FormMessage> : null}
             <PillButton title={busy ? 'Zapisuję…' : 'Zapisz hasło'} onPress={submit} disabled={busy || !code} />
             {error ? <TextLink center label="Poproś o nowy link" onPress={() => router.replace(FORGOT_ROUTE)} /> : null}

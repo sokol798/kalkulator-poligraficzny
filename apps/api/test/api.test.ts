@@ -178,11 +178,23 @@ describe('konto', () => {
       assert.equal(res.json.error.code, code);
     };
     await bad({ email: 'to-nie-email', password: 'bardzo-dobre-haslo' }, 'invalid_email');
-    await bad({ email: 'a@b.pl', password: 'krotkie' }, 'weak_password');
-    await bad({ email: 'a@b.pl', password: 'Password123' }, 'weak_password');
-    await bad({ email: 'jan.kowalski@b.pl', password: 'jan.kowalski' }, 'weak_password');
+    await bad({ email: 'a@b.pl', password: '' }, 'weak_password');
+    await bad({ email: 'a@b.pl' }, 'weak_password');
     await bad({ email: 'a@b.pl', password: 'x'.repeat(201) }, 'weak_password');
     await bad({ email: 'a@b.pl', password: 'bardzo-dobre-haslo', name: 'x'.repeat(81) }, 'bad_request');
+  });
+
+  test('hasło wybiera użytkownik: krótkie i popularne też są przyjmowane', async () => {
+    const fresh = await start();
+    try {
+      for (const [email, password] of [['krotkie@b.pl', '1'], ['popularne@b.pl', 'Password123'], ['jan.kowalski@b.pl', 'jan.kowalski'], ['polskie@b.pl', 'ą']]) {
+        const res = await fresh.call('POST', '/v1/auth/register', { body: { email, password } });
+        assert.equal(res.status, 201, password);
+        assert.equal((await fresh.call('POST', '/v1/auth/login', { body: { email, password } })).status, 200, password);
+      }
+    } finally {
+      await fresh.close();
+    }
   });
 
   test('rejestracja: „adresy”, które program pocztowy rozbiłby na kilku odbiorców, są odrzucane', async () => {
@@ -251,7 +263,7 @@ describe('konto', () => {
     const wrong = await ctx.call('POST', '/v1/me/password', { token, body: { currentPassword: 'nie-to-haslo', newPassword: 'nowe-lepsze-haslo' } });
     assert.equal(wrong.status, 403);
     assert.equal(wrong.json.error.code, 'wrong_password');
-    const weak = await ctx.call('POST', '/v1/me/password', { token, body: { currentPassword: USER.password, newPassword: '12345678' } });
+    const weak = await ctx.call('POST', '/v1/me/password', { token, body: { currentPassword: USER.password, newPassword: '' } });
     assert.equal(weak.status, 400);
     const ok = await ctx.call('POST', '/v1/me/password', { token, body: { currentPassword: USER.password, newPassword: 'nowe-lepsze-haslo' } });
     assert.equal(ok.status, 204);
@@ -376,10 +388,10 @@ describe('ustawienie nowego hasła z e-maila', () => {
     assert.ok(mail.html.includes('Ustaw nowe hasło'));
   });
 
-  test('słabe hasło nie zużywa linku; dobry link działa raz i wylogowuje urządzenia', async () => {
+  test('puste hasło nie zużywa linku; dobry link działa raz i wylogowuje urządzenia', async () => {
     const old = (await ctx.call('POST', '/v1/auth/login', { body: { email: USER.email, password: USER.password } })).json.token as string;
     const token = linkToken(ctx.sent[0]!);
-    const weak = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'krotkie' } });
+    const weak = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: '' } });
     assert.equal(weak.status, 400);
     assert.equal(weak.json.error.code, 'weak_password');
     const ok = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'calkiem-nowe-haslo' } });
@@ -413,11 +425,11 @@ describe('ustawienie nowego hasła z e-maila', () => {
     assert.equal(res.json.error.code, 'invalid_token');
   });
 
-  test('hasło takie jak początek adresu e-mail jest odrzucane, ale nie zużywa linku', async () => {
+  test('za długie hasło jest odrzucane, ale nie zużywa linku', async () => {
     ctx.clock.now += 2 * 3600 * 1000;
     await ctx.call('POST', '/v1/auth/forgot', { body: { email: USER.email } });
     const token = linkToken(ctx.sent.at(-1)!);
-    const weak = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'anna.nowak' } });
+    const weak = await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'x'.repeat(201) } });
     assert.equal(weak.status, 400);
     assert.equal(weak.json.error.code, 'weak_password');
     assert.equal((await ctx.call('POST', '/v1/auth/reset', { body: { token, password: 'calkiem-nowe-haslo-5' } })).status, 204);
@@ -792,8 +804,8 @@ describe('potwierdzanie adresu e-mail kodem (e-mail → kod → hasło)', () => 
     // Bilet działa tylko dla swojego adresu.
     const other = await ctx.call('POST', '/v1/auth/register', { body: { email: 'inny@example.com', password: PASS, ticket: ok.json.ticket }, headers: from('2.2.1.1') });
     assert.equal(other.json.error.code, 'verification_required');
-    // Słabe hasło nie zużywa biletu.
-    assert.equal((await ctx.call('POST', '/v1/auth/register', { body: { email, password: 'krotkie', ticket: ok.json.ticket }, headers: from('2.2.1.1') })).json.error.code, 'weak_password');
+    // Puste hasło nie zużywa biletu.
+    assert.equal((await ctx.call('POST', '/v1/auth/register', { body: { email, password: '', ticket: ok.json.ticket }, headers: from('2.2.1.1') })).json.error.code, 'weak_password');
     const created = await ctx.call('POST', '/v1/auth/register', { body: { email, password: PASS, name: 'Nowy', ticket: ok.json.ticket }, headers: from('2.2.1.1') });
     assert.equal(created.status, 201);
     assert.equal(created.json.user.name, 'Nowy');

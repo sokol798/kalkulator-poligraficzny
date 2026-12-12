@@ -125,6 +125,7 @@ EOF
       rm -f "/etc/systemd/system/$TIMER" /etc/systemd/system/drukstudio-aktualizacja.service
       systemctl daemon-reload || true
     fi
+    if [ "$(readlink /usr/local/bin/drukstudio 2>/dev/null)" = "$DIR/apps/api/drukstudio.sh" ]; then rm -f /usr/local/bin/drukstudio; fi
     exec 9>"$DIR/.aktualizacja.lock"
     flock -w 900 9 || fail 'Aktualizacja trwa zbyt długo – spróbuj ponownie za kilka minut.'
 

@@ -40,7 +40,7 @@ import { resetPasswordMessage, verificationCodeMessage, type Mailer } from './ma
 import { DEFAULT_PARAMS, hashPassword, verifyPassword, type ScryptParams } from './passwords.ts';
 import { RateLimiter } from './rate-limit.ts';
 
-export const API_VERSION = '1.3.0';
+export const API_VERSION = '1.3.1';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -109,12 +109,6 @@ class HttpError extends Error {
   }
 }
 
-/** Najczęstsze hasła – odrzucamy je od razu (lista krótka, liczy się przede wszystkim długość hasła). */
-const COMMON_PASSWORDS = new Set([
-  '12345678', '123456789', '1234567890', '12341234', '11111111', '00000000', '87654321', 'password', 'password1', 'password123',
-  'qwertyui', 'qwerty123', 'qwertyuiop', 'qwerty12', '1qaz2wsx', 'zaq12wsx', 'zaq1@wsx', 'iloveyou', 'admin123', 'abc12345',
-  'haslo123', 'haslo1234', 'polska123', 'polska12', 'kochamcie', 'drukstudio', 'drukarnia', 'poligrafia', 'letmein123', 'welcome123',
-]);
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
@@ -152,15 +146,11 @@ export function ipKey(ip: string): string {
     .join(':')}::/64`;
 }
 
-function parsePassword(value: unknown, email: string): string {
+/** Hasło wybiera użytkownik – bez wymagań co do siły. Odrzucamy tylko puste i dłuższe niż 200 znaków (limit techniczny). */
+function parsePassword(value: unknown): string {
   const password = typeof value === 'string' ? value : '';
-  const length = [...password].length;
-  if (length < 8) throw new HttpError(400, 'weak_password', 'Hasło musi mieć co najmniej 8 znaków.');
-  if (length > 200) throw new HttpError(400, 'weak_password', 'Hasło może mieć najwyżej 200 znaków.');
-  const lower = password.toLowerCase();
-  if (COMMON_PASSWORDS.has(lower) || lower === email || lower === email.split('@')[0]) {
-    throw new HttpError(400, 'weak_password', 'To hasło jest zbyt łatwe do odgadnięcia. Wybierz inne.');
-  }
+  if (!password) throw new HttpError(400, 'weak_password', 'Wpisz hasło.');
+  if ([...password].length > 200) throw new HttpError(400, 'weak_password', 'Hasło może mieć najwyżej 200 znaków.');
   return password;
 }
 
@@ -406,7 +396,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
             throw new HttpError(400, 'verification_required', 'Najpierw potwierdź adres e-mail kodem z wiadomości.');
           }
         }
-        const password = parsePassword(body.password, email);
+        const password = parsePassword(body.password);
         const name = parseName(body.name);
         if (store.userByEmail(email)) throw emailTaken();
         const t = now();
@@ -484,7 +474,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         const userId = store.resetTokenUser(tokenHash, now());
         const user = userId ? store.userById(userId) : undefined;
         if (!user) throw invalid();
-        const password = parsePassword(body.password, user.email);
+        const password = parsePassword(body.password);
         const hash = await hashPassword(password, params);
         // Zużycie kodu, nowe hasło i wylogowanie – jednym ciągiem. Gdy dwa żądania przyszły naraz, wygrywa jedno.
         if (store.takeResetToken(tokenHash, now()) !== user.id) throw invalid();
@@ -513,7 +503,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         const { user, tokenHash } = authenticate(req);
         const body = await readJson(req, SMALL_BODY);
         await requirePassword(user, body.currentPassword);
-        const password = parsePassword(body.newPassword, user.email);
+        const password = parsePassword(body.newPassword);
         const hash = await hashPassword(password, params);
         assertStillSignedIn(tokenHash, user);
         store.updateUserPassword(user.id, hash, now());

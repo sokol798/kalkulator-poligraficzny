@@ -22,7 +22,7 @@ import { useTheme } from '@/theme/use-theme';
 
 import { changePassword, deleteAccount, logout, refreshUser, updateName } from './account-actions';
 import { LOGIN_ROUTE } from './account-routes';
-import { AccountsOff, Avatar, Field, FormMessage, MIN_PASSWORD, PasswordField } from './account-ui';
+import { AccountsOff, Avatar, Field, FormMessage, PASSWORD_HINT, PasswordField, passwordProblem } from './account-ui';
 import { ApiError, type AccountUser } from './api';
 import { useAuthReady, useAuthStore } from './auth-store';
 import { MembersGate } from './members-gate';
@@ -301,7 +301,8 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   const submit = async () => {
     if (busy) return;
     if (!current) return setError('Wpisz obecne hasło.');
-    if ([...next].length < MIN_PASSWORD) return setError(`Nowe hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`);
+    const problem = passwordProblem(next, 'nowe hasło');
+    if (problem) return setError(problem);
     setBusy(true);
     setError(null);
     try {
@@ -315,7 +316,7 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   return (
     <Card>
       <PasswordField label="Obecne hasło" value={current} onChangeText={setCurrent} onSubmit={submit} />
-      <PasswordField isNew label="Nowe hasło" value={next} onChangeText={setNext} onSubmit={submit} hint={`Co najmniej ${MIN_PASSWORD} znaków.`} />
+      <PasswordField isNew label="Nowe hasło" value={next} onChangeText={setNext} onSubmit={submit} hint={PASSWORD_HINT} />
       {error ? <FormMessage>{error}</FormMessage> : null}
       <PillButton title={busy ? 'Zapisuję…' : 'Zmień hasło'} onPress={submit} disabled={busy} />
     </Card>

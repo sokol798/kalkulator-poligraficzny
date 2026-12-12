@@ -52,12 +52,6 @@ const DIR_USERS = 'uzytkownicy';
 const DIR_DATA = 'baza';
 const DIR_BACKUP = 'kopia';
 
-/** Najczęstsze hasła – odrzucamy je od razu (lista krótka, liczy się przede wszystkim długość hasła). */
-const COMMON_PASSWORDS = [
-    '12345678', '123456789', '1234567890', '12341234', '11111111', '00000000', '87654321', 'password', 'password1', 'password123',
-    'qwertyui', 'qwerty123', 'qwertyuiop', 'qwerty12', '1qaz2wsx', 'zaq12wsx', 'zaq1@wsx', 'iloveyou', 'admin123', 'abc12345',
-    'haslo123', 'haslo1234', 'polska123', 'polska12', 'kochamcie', 'drukstudio', 'drukarnia', 'poligrafia', 'letmein123', 'welcome123',
-];
 
 /** Zawartość pliku .htaccess w katalogach z danymi – na wypadek, gdyby ktoś wgrał je do środka „www”. */
 const DENY_HTACCESS = "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n";
@@ -639,20 +633,18 @@ function charLength(string $text): int
     return $count === false ? -1 : $count;
 }
 
-/** @param mixed $value */
-function parsePassword($value, string $email): string
+/**
+ * Hasło wybiera użytkownik – bez wymagań co do siły. Odrzucamy tylko puste i dłuższe niż 200 znaków (limit techniczny).
+ * @param mixed $value
+ */
+function parsePassword($value): string
 {
     $password = is_string($value) ? $value : '';
-    $length = charLength($password);
-    if ($length < 8) {
-        throw new HttpError(400, 'weak_password', 'Hasło musi mieć co najmniej 8 znaków.');
+    if ($password === '') {
+        throw new HttpError(400, 'weak_password', 'Wpisz hasło.');
     }
-    if ($length > 200) {
+    if (charLength($password) > 200) {
         throw new HttpError(400, 'weak_password', 'Hasło może mieć najwyżej 200 znaków.');
-    }
-    $lower = function_exists('mb_strtolower') ? mb_strtolower($password, 'UTF-8') : strtolower($password);
-    if (in_array($lower, COMMON_PASSWORDS, true) || $lower === $email || $lower === explode('@', $email)[0]) {
-        throw new HttpError(400, 'weak_password', 'To hasło jest zbyt łatwe do odgadnięcia. Wybierz inne.');
     }
     return $password;
 }
@@ -1010,7 +1002,7 @@ final class App
                 $this->limit("register:{$ip}", 10, HOUR);
                 $body = $this->readJson(SMALL_BODY);
                 $email = parseEmail($body->email ?? null);
-                $password = parsePassword($body->password ?? null, $email);
+                $password = parsePassword($body->password ?? null);
                 $name = parseName($body->name ?? null);
                 $taken = static fn (): HttpError => new HttpError(409, 'email_taken', 'Konto z tym adresem e-mail już istnieje. Zaloguj się albo ustaw nowe hasło.');
                 if ($this->store()->userByEmail($email)) {
@@ -1098,7 +1090,7 @@ final class App
                 if (!$user) {
                     throw $invalid();
                 }
-                $password = parsePassword($body->password ?? null, (string) $user['email']);
+                $password = parsePassword($body->password ?? null);
                 $hash = hashPassword($password, $config['bcryptCost']);
                 // Zużycie kodu, nowe hasło i wylogowanie – jedną transakcją. Gdy dwa żądania przyszły naraz, wygrywa jedno.
                 $store->transaction(static function () use ($store, $tokenHash, $user, $hash, $invalid): void {
@@ -1131,7 +1123,7 @@ final class App
                 $user = $auth['user'];
                 $body = $this->readJson(SMALL_BODY);
                 $this->requirePassword($user, $body->currentPassword ?? null);
-                $password = parsePassword($body->newPassword ?? null, (string) $user['email']);
+                $password = parsePassword($body->newPassword ?? null);
                 $hash = hashPassword($password, $config['bcryptCost']);
                 $store = $this->store();
                 $store->transaction(function () use ($store, $auth, $user, $hash): void {

@@ -1,5 +1,7 @@
 # Serwer kont DrukStudio. Node.js 24 uruchamia pliki TypeScript bez budowania.
 FROM node:24-alpine
+# Etykieta pozwala aktualizacji usuwać tylko stare obrazy DrukStudio (nie rusza obrazów innych aplikacji).
+LABEL pl.drukstudio.app=drukstudio-api
 
 ENV NODE_ENV=production \
     DATA_DIR=/data \
