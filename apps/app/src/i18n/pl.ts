@@ -265,7 +265,7 @@ export const t = {
   },
   menu: { open: 'Pokaż funkcje', close: 'Ukryj funkcje', card: 'Karta zlecenia', newCalc: 'Nowe obliczenie', library: 'Biblioteka', history: 'Historia', settings: 'Ustawienia', help: 'Jak liczymy' },
   footer: {
-    owner: 'Jerzy Owczak',
+    owner: 'Piotr Owczak',
     terms: 'Regulamin',
     privacy: 'Prywatność',
     cookies: 'Cookies',

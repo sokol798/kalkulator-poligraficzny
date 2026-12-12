@@ -52,7 +52,7 @@ const headFor = (pageTitle, pageDescription, pageUrl) => [
   `<meta name="apple-mobile-web-app-capable" content="yes"/>`,
   `<meta name="mobile-web-app-capable" content="yes"/>`,
   `<meta name="apple-mobile-web-app-title" content="DrukStudio"/>`,
-  `<meta name="author" content="Jerzy Owczak"/>`,
+  `<meta name="author" content="Piotr Owczak"/>`,
   `<link rel="manifest" href="${base}/manifest.webmanifest"/>`,
   `<link rel="icon" type="image/svg+xml" href="${base}/favicon.svg?v=${ICON_V}"/>`,
   `<link rel="apple-touch-icon" href="${base}/apple-touch-icon.png?v=${ICON_V}"/>`,
@@ -81,7 +81,7 @@ const headFor = (pageTitle, pageDescription, pageUrl) => [
     operatingSystem: 'Web',
     inLanguage: 'pl',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'PLN' },
-    author: { '@type': 'Person', name: 'Jerzy Owczak' },
+    author: { '@type': 'Person', name: 'Piotr Owczak' },
   })}</script>`,
   `<noscript><style>body{overflow:auto}</style></noscript>`,
 ].join('');

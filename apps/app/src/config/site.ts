@@ -7,7 +7,7 @@ export const SITE = {
   /** Krótki opis (bio) pod nazwą. */
   tagline: 'Poligrafia w jednym miejscu.',
   url: 'https://drukstudio.site/',
-  owner: 'Jerzy Owczak',
+  owner: 'Piotr Owczak',
   /** Adres e-mail do kontaktu i reklamacji. Pusty = w dokumentach pokazuje się formularz zgłoszeń na GitHubie. */
   contactEmail: 'kontakt.drukstudio@gmail.com',
   /** Publiczny kanał zgłoszeń (zawsze dostępny). */
@@ -16,7 +16,7 @@ export const SITE = {
   accountsHost: 'OVHcloud',
   /** Data wejścia w życie dokumentów. Zmień ją także przy włączaniu kont – treść dokumentów jest wtedy inna. */
   legalDate: '12 grudnia 2026 r.',
-  version: '1.31.0',
+  version: '1.31.1',
 } as const;
 
 /**
