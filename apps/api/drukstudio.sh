@@ -68,6 +68,7 @@ Opiekun App (druga aplikacja na tym serwerze)
   drukstudio opiekun kopia         kopia bazy danych i plików od ręki
   drukstudio opiekun kopie-auto    codzienna kopia bazy o 3:40 (drukstudio opiekun kopie-auto wylacz – wyłącz)
   drukstudio opiekun przenies      wszystko Opiekun App do jednego katalogu /opt/opiekunapp (najpierw kopia)
+  drukstudio opiekun spakuj        przeprowadzka na nowy serwer: paczka ~/opiekunapp-paczka.tar.gz (wznow – rezygnacja)
 TXT
 }
 

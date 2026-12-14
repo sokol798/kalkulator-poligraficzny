@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Opiekun App (druga aplikacja na tym samym serwerze: Supabase w Dockerze + strona) – kopie bazy i porządek w katalogach.
-# Wywołanie:  drukstudio opiekun stan | kopia | kopie-auto [wylacz] | przenies
+# Wywołanie:  drukstudio opiekun stan | kopia | kopie-auto [wylacz] | przenies | spakuj | wznow | przygotuj | wczytaj
 #
 #   stan         gdzie leży Opiekun App, czy działa, ostatnia kopia
 #   kopia        kopia bazy danych (pg_dumpall) i plików (ustawienia, funkcje, przesłane pliki) do /opt/opiekunapp/kopie
@@ -10,11 +10,22 @@
 #                W starych miejscach zostają skróty (dowiązania), więc Caddy, wgrywanie plików i przyzwyczajenia działają
 #                jak dotąd. Najpierw kopia; gdy po przeniesieniu strona lub API nie odpowiada – wszystko wraca na miejsce.
 #
+#   Przeprowadzka na inny serwer (razem z DrukStudio – patrz przeprowadzka.sh):
+#   spakuj       STARY serwer: kopia, zatrzymanie Supabase i paczka ~/opiekunapp-paczka.tar.gz (pliki, surowe dane
+#                bazy, wolumeny Dockera, strona, wpisy Caddy). Opiekun App jest od tej chwili niedostępny.
+#   wznow        STARY serwer: rezygnacja – Supabase znów działa, paczka usunięta.
+#   przygotuj    NOWY serwer: instaluje Dockera i Caddy (Caddyfile = same linie „import”, każda aplikacja w osobnym pliku).
+#   wczytaj      NOWY serwer: z ~/opiekunapp-paczka.tar.gz → /opt/opiekunapp/{supabase,www}, Supabase uruchomiony,
+#                /etc/caddy/opiekunapp.caddy. Na nowym serwerze bez DrukStudio:
+#                  curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/opiekunapp.sh | sudo bash -s -- wczytaj
+#
 # Niczego nie wysyła poza serwer. DrukStudio nie jest tu ruszane.
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
-  exec sudo bash "$(readlink -f "$0")" "$@"
+  if [ -f "$0" ]; then exec sudo bash "$(readlink -f "$0")" "$@"; fi
+  echo 'Potrzebne są uprawnienia administratora – uruchom polecenie dokładnie tak, jak jest podane (ze słowem „sudo” przed „bash”).' >&2
+  exit 1
 fi
 
 OPIEKUN=${OPIEKUN_DIR:-/opt/opiekunapp}
@@ -24,6 +35,9 @@ API_URL=${OPIEKUN_API:-https://api.opiekunapp.pl}
 BAZA=${OPIEKUN_BAZA:-supabase-db}
 KOPIE_DNI=14
 ZNACZNIK='# dopisane przez: drukstudio opiekun przenies'
+WLASCICIEL=${SUDO_USER:-root}
+DOM=$(getent passwd "$WLASCICIEL" | cut -d: -f6)
+PACZKA="${DOM:-/root}/opiekunapp-paczka.tar.gz"
 
 b() { printf '\033[1m%s\033[0m\n' "$*"; }
 ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
@@ -331,6 +345,252 @@ przenies() {
   info 'kopie/     – kopie bazy (codzienne: drukstudio opiekun kopie-auto)'
 }
 
+# ---------- Przeprowadzka na inny serwer ----------
+
+# Pliki Docker Compose, z których uruchomiono Supabase – ścieżki względne wobec katalogu Supabase.
+pliki_compose() {
+  local supa=$1 pliki f
+  pliki=$(etykieta "$BAZA" com.docker.compose.project.config_files)
+  IFS=',' read -r -a pliki_arr <<<"$pliki"
+  for f in "${pliki_arr[@]}"; do
+    case "$f" in
+      "$supa"/*) printf '%s\n' "${f#"$supa"/}" ;;
+      '') ;;
+      *) blad "Opiekun App jest uruchamiany z pliku spoza swojego katalogu ($f) – nic nie zmieniam." ;;
+    esac
+  done
+}
+
+# Bloki stron Opiekun App z konfiguracji Caddy (i wszystkie fragmenty „(nazwa) { … }”, z których mogą korzystać).
+# Licznik nawiasów klamrowych – blok kończy się, gdy wracamy na poziom 0.
+bloki_caddy() {
+  awk '
+    {
+      linia = $0; bez = linia; sub(/#.*/, "", bez)
+      if (glebokosc == 0) {
+        if (bez ~ /^[[:space:]]*$/) next
+        bierz = (bez ~ /opiekunapp/ || bez ~ /^[[:space:]]*\(/) && bez ~ /\{[[:space:]]*$/
+      }
+      if (bierz) print linia
+      o = gsub(/\{/, "{", bez); z = gsub(/\}/, "}", bez)
+      glebokosc += o - z
+      if (glebokosc <= 0) { glebokosc = 0; if (bierz) print ""; bierz = 0 }
+    }' "$@"
+}
+
+spakuj() {
+  wymagaj_dockera
+  local supa proj www stg rc img n wlasc_www
+  supa=$(readlink -f "$(supa_dir)")
+  proj=$(projekt)
+  [ -n "$supa" ] && [ -d "$supa" ] || blad "Nie znalazłem katalogu Opiekun App (kontener $BAZA)."
+  [ -n "$proj" ] || blad 'Nie umiem odczytać nazwy projektu Docker Compose Opiekun App.'
+  dziala "$BAZA" || blad "Baza Opiekun App ($BAZA) nie działa – najpierw ją uruchom (drukstudio opiekun wznow)."
+  local -a rel=() dzialajace=() wolumeny=()
+  mapfile -t rel < <(pliki_compose "$supa")
+  [ "${#rel[@]}" -gt 0 ] || rel=(docker-compose.yml)
+  mapfile -t dzialajace < <(docker ps --filter "label=com.docker.compose.project=$proj" --format '{{.Names}}' | sort)
+  mapfile -t wolumeny < <(docker volume ls -q --filter "label=com.docker.compose.project=$proj")
+  www=''
+  if [ -e "$WWW_STARE" ]; then www=$(readlink -f "$WWW_STARE"); elif [ -d "$OPIEKUN/www" ]; then www=$(readlink -f "$OPIEKUN/www"); fi
+  local -a caddy_pliki=()
+  for n in /etc/caddy/Caddyfile /etc/caddy/*.caddy; do
+    [ -f "$n" ] && [ "$(basename "$n")" != drukstudio.caddy ] && caddy_pliki+=("$n")
+  done
+
+  b 'Przeprowadzka Opiekun App – pakowanie na STARYM serwerze'
+  info "baza i serwer: $supa (projekt $proj, kontenerów: ${#dzialajace[@]}, wolumenów Dockera: ${#wolumeny[@]})"
+  [ -n "$www" ] && info "strona:        $www ($(rozmiar "$www"))"
+  info "paczka:        $PACZKA"
+  info 'Od tej chwili Opiekun App będzie niedostępny – aż ruszy na nowym serwerze i zmienisz DNS.'
+  info "Rezygnacja w każdej chwili: drukstudio opiekun wznow"
+  tak 'Pakujemy?' || blad 'Przerwano – nic nie zostało zmienione.'
+
+  echo
+  b '1/4 Kopia bazy (zapas na wszelki wypadek)'
+  kopia
+
+  echo
+  b '2/4 Zatrzymuję Supabase'
+  local -a args=(-p "$proj")
+  for n in "${rel[@]}"; do args+=(-f "$n"); done
+  (cd "$supa" && docker compose "${args[@]}" stop) || blad 'Nie udało się zatrzymać Supabase.' 'Uruchom ponownie: drukstudio opiekun wznow'
+
+  echo
+  b '3/4 Pakuję'
+  stg=$(mktemp -d /var/tmp/opiekunapp-paczka.XXXXXX)
+  mkdir -p "$stg/meta/wolumeny" "$stg/meta/caddy"
+  img=$(docker inspect -f '{{.Config.Image}}' "$BAZA")
+  for n in "${wolumeny[@]}"; do
+    docker run --rm --user 0 --entrypoint tar -v "$n:/v:ro" "$img" -czf - -C /v . >"$stg/meta/wolumeny/$n.tar.gz" ||
+      { rm -rf "$stg"; blad "Nie udało się spakować wolumenu $n." 'Uruchom ponownie Supabase: drukstudio opiekun wznow'; }
+    printf '%s\t%s\n' "$n" "$(docker volume inspect -f '{{index .Labels "com.docker.compose.volume"}}' "$n")" >>"$stg/meta/wolumeny.txt"
+  done
+  if [ "${#caddy_pliki[@]}" -gt 0 ]; then
+    bloki_caddy "${caddy_pliki[@]}" >"$stg/meta/caddy/opiekunapp.caddy"
+    cp "${caddy_pliki[@]}" "$stg/meta/caddy/" 2>/dev/null || true
+  fi
+  {
+    printf 'P_PROJ=%q\n' "$proj"
+    printf 'P_SUPA=%q\n' "$supa"
+    printf 'P_SUPA_NAZWA=%q\n' "$(basename "$supa")"
+    printf 'P_WWW=%q\n' "$www"
+    printf 'P_WWW_STARE=%q\n' "$WWW_STARE"
+    printf 'P_WWW_NAZWA=%q\n' "$([ -n "$www" ] && basename "$www")"
+    printf 'P_PLIKI=%q\n' "${rel[*]}"
+    printf 'P_KONTENERY=%q\n' "${dzialajace[*]}"
+  } >"$stg/meta/info.sh"
+  local -a czesci=(-C "$stg" meta -C "$(dirname "$supa")" "$(basename "$supa")")
+  [ -n "$www" ] && czesci+=(-C "$(dirname "$www")" "$(basename "$www")")
+  rc=0
+  tar --numeric-owner -czf "$PACZKA.tmp" "${czesci[@]}" || rc=$?
+  rm -rf "$stg"
+  [ "$rc" -eq 0 ] || { rm -f "$PACZKA.tmp"; blad 'Nie udało się zapisać paczki (za mało miejsca na dysku?).' 'Uruchom ponownie Supabase: drukstudio opiekun wznow'; }
+  mv -f "$PACZKA.tmp" "$PACZKA"
+  chown "$WLASCICIEL": "$PACZKA" 2>/dev/null || true
+  chmod 600 "$PACZKA"
+
+  echo
+  b '4/4 Sprawdzam paczkę'
+  tar -tzf "$PACZKA" | grep -qx 'meta/info.sh' || blad 'Paczka wyszła niepełna – uruchom to polecenie jeszcze raz.'
+  ok "Gotowe: $PACZKA ($(rozmiar "$PACZKA"))"
+  info 'Paczka zawiera hasła z ustawień Opiekun App – nie wysyłaj jej nikomu, tylko na swój nowy serwer.'
+  info 'Dalej: skopiuj ją na nowy serwer i tam uruchom „wczytaj” (instrukcja w czacie / README).'
+}
+
+wznow() {
+  wymagaj_dockera
+  local supa proj n
+  supa=$(readlink -f "$(supa_dir)")
+  proj=$(projekt)
+  [ -n "$supa" ] && [ -d "$supa" ] || blad "Nie znalazłem katalogu Opiekun App (kontener $BAZA)."
+  local -a rel=() args=()
+  mapfile -t rel < <(pliki_compose "$supa")
+  [ "${#rel[@]}" -gt 0 ] || rel=(docker-compose.yml)
+  args=(-p "$proj")
+  for n in "${rel[@]}"; do args+=(-f "$n"); done
+  b 'Uruchamiam Supabase Opiekun App'
+  (cd "$supa" && docker compose "${args[@]}" start) || blad 'Nie udało się uruchomić Supabase.'
+  rm -f "$PACZKA"
+  ok 'Opiekun App działa na tym serwerze jak przed „spakuj”.'
+}
+
+# Docker i Caddy na NOWYM serwerze. Caddyfile zawiera tylko linie „import” – każda aplikacja ma własny plik w /etc/caddy.
+przygotuj() {
+  command -v apt-get >/dev/null 2>&1 || blad 'To polecenie działa na Ubuntu i Debianie.'
+  export DEBIAN_FRONTEND=noninteractive
+  if ! command -v docker >/dev/null 2>&1; then
+    b 'Instaluję Dockera'
+    apt-get update -qq
+    apt-get install -y -qq curl ca-certificates >/dev/null
+    curl -fsSL https://get.docker.com | sh >/dev/null || blad 'Nie udało się zainstalować Dockera.'
+    systemctl enable --now docker >/dev/null 2>&1 || true
+  fi
+  docker compose version >/dev/null 2>&1 || blad 'Docker jest, ale bez dodatku „compose”.' 'Zainstaluj go: sudo apt-get install -y docker-compose-plugin'
+  ok 'Docker gotowy'
+  if ! command -v caddy >/dev/null 2>&1; then
+    b 'Instaluję Caddy (serwer stron z automatycznym HTTPS)'
+    apt-get update -qq
+    apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https curl gnupg >/dev/null
+    curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+    curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt >/etc/apt/sources.list.d/caddy-stable.list
+    chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+    apt-get update -qq
+    apt-get install -y -qq caddy >/dev/null || blad 'Nie udało się zainstalować Caddy.'
+  fi
+  # Domyślny Caddyfile z pakietu (strona powitalna na porcie 80) zastępujemy samymi importami.
+  if [ ! -f /etc/caddy/Caddyfile ] || grep -q '/usr/share/caddy' /etc/caddy/Caddyfile; then
+    [ -f /etc/caddy/Caddyfile ] && cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.domyslny
+    printf '%s\n' '# Każda aplikacja ma własny plik w /etc/caddy (np. opiekunapp.caddy, drukstudio.caddy) – dołączany niżej.' >/etc/caddy/Caddyfile
+  fi
+  systemctl enable --now caddy >/dev/null 2>&1 || true
+  systemctl reload caddy >/dev/null 2>&1 || systemctl restart caddy >/dev/null 2>&1 || true
+  ok 'Caddy gotowy'
+}
+
+wczytaj() {
+  [ -f "$PACZKA" ] || blad "Nie ma paczki $PACZKA." 'Skopiuj ją ze starego serwera do katalogu domowego (instrukcja w czacie).'
+  [ ! -e "$OPIEKUN/supabase" ] || blad "$OPIEKUN/supabase już istnieje – Opiekun App jest już wczytany. Nic nie zmieniam."
+  przygotuj
+  local tmp n klucz plik wynik
+  echo
+  b '1/4 Rozpakowuję'
+  mkdir -p "$OPIEKUN"
+  tmp="$OPIEKUN/.wczytywanie"
+  rm -rf "$tmp"
+  mkdir -p "$tmp"
+  tar --numeric-owner -xzf "$PACZKA" -C "$tmp" || { rm -rf "$tmp"; blad 'Paczka jest uszkodzona – skopiuj ją jeszcze raz.'; }
+  [ -f "$tmp/meta/info.sh" ] || { rm -rf "$tmp"; blad 'To nie jest paczka Opiekun App.'; }
+  # shellcheck disable=SC1091
+  . "$tmp/meta/info.sh"
+  mv "$tmp/$P_SUPA_NAZWA" "$OPIEKUN/supabase"
+  if [ -n "$P_WWW_NAZWA" ] && [ -d "$tmp/$P_WWW_NAZWA" ]; then
+    mv "$tmp/$P_WWW_NAZWA" "$OPIEKUN/www"
+    chown -R "$WLASCICIEL": "$OPIEKUN/www" 2>/dev/null || true
+  fi
+  chown "$WLASCICIEL": "$OPIEKUN" "$OPIEKUN/supabase" 2>/dev/null || true
+  chmod 755 "$OPIEKUN"
+  local nowy="$OPIEKUN/supabase"
+  # Pełne ścieżki do starego katalogu → nowy katalog (w ustawieniach i plikach Compose).
+  for plik in "$nowy/.env" $P_PLIKI; do
+    [ -f "$plik" ] || plik="$nowy/$plik"
+    [ -f "$plik" ] && sed -i "s#$P_SUPA#$nowy#g" "$plik"
+  done
+  if ! grep -qE '^COMPOSE_PROJECT_NAME=' "$nowy/.env" 2>/dev/null; then
+    printf '\n%s\nCOMPOSE_PROJECT_NAME=%s\n' "$ZNACZNIK" "$P_PROJ" >>"$nowy/.env"
+  fi
+  ok "Pliki w $OPIEKUN"
+
+  echo
+  b '2/4 Wolumeny Dockera'
+  if [ -f "$tmp/meta/wolumeny.txt" ]; then
+    while IFS=$'\t' read -r n klucz; do
+      docker volume create --label "com.docker.compose.project=$P_PROJ" --label "com.docker.compose.volume=$klucz" "$n" >/dev/null
+      docker run --rm -i --user 0 -v "$n:/v" alpine:3 tar -xzf - -C /v <"$tmp/meta/wolumeny/$n.tar.gz" || blad "Nie udało się odtworzyć wolumenu $n."
+      ok "$n"
+    done <"$tmp/meta/wolumeny.txt"
+  else
+    info '(brak)'
+  fi
+
+  echo
+  b '3/4 Uruchamiam Supabase (pierwsze pobranie obrazów trwa kilka minut)'
+  local -a args=(-p "$P_PROJ")
+  for n in $P_PLIKI; do args+=(-f "$n"); done
+  (cd "$nowy" && docker compose "${args[@]}" up -d) || blad 'Supabase nie wystartował (szczegóły powyżej).' 'Wklej mi komunikaty z ekranu.'
+  # shellcheck disable=SC2086
+  czekaj_na_kontenery $P_KONTENERY || blad 'Nie wszystkie usługi Supabase wstały w ciągu 5 minut.' 'Sprawdź: cd /opt/opiekunapp/supabase && sudo docker compose ps – i wklej mi wynik.'
+  ok 'Supabase działa'
+
+  echo
+  b '4/4 Caddy (adresy opiekunapp.pl)'
+  if [ -s "$tmp/meta/caddy/opiekunapp.caddy" ]; then
+    wynik=/etc/caddy/opiekunapp.caddy
+    cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.przed-opiekunapp
+    sed -e "s#$P_SUPA#$nowy#g" -e "s#${P_WWW:-/nic/}#$OPIEKUN/www#g" -e "s#$P_WWW_STARE#$OPIEKUN/www#g" "$tmp/meta/caddy/opiekunapp.caddy" >"$wynik"
+    grep -qxF "import $wynik" /etc/caddy/Caddyfile || printf 'import %s\n' "$wynik" >>/etc/caddy/Caddyfile
+    if caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >"$tmp/caddy.log" 2>&1 && systemctl reload caddy; then
+      ok "Wpisy Caddy: $wynik"
+    else
+      cp /etc/caddy/Caddyfile.przed-opiekunapp /etc/caddy/Caddyfile
+      mv "$wynik" "$wynik.do-sprawdzenia"
+      tail -n 5 "$tmp/caddy.log" >&2
+      uwaga "Konfiguracja Caddy wymaga poprawki – zapisana w $wynik.do-sprawdzenia. Wklej mi komunikat powyżej."
+    fi
+  else
+    uwaga 'W paczce nie ma wpisów Caddy dla opiekunapp.pl – wklej mi to, dodamy je ręcznie.'
+  fi
+  mkdir -p "$OPIEKUN/kopie"
+  cp -a "$tmp/meta/caddy" "$OPIEKUN/kopie/caddy-ze-starego-serwera" 2>/dev/null || true
+  chmod -R go-rwx "$OPIEKUN/kopie"
+  rm -rf "$tmp"
+  echo
+  b "Gotowe. Opiekun App jest w $OPIEKUN i działa na tym serwerze."
+  info 'Teraz zmień w DNS adresy opiekunapp.pl, www.opiekunapp.pl i api.opiekunapp.pl na adres TEGO serwera.'
+  info 'Po zainstalowaniu DrukStudio włącz codzienne kopie: drukstudio opiekun kopie-auto'
+  info "Paczkę $PACZKA usuń po kilku dniach, gdy wszystko działa."
+}
+
 polecenie=${1:-stan}
 shift || true
 case "$polecenie" in
@@ -338,5 +598,9 @@ case "$polecenie" in
   kopia) kopia ;;
   kopie-auto) kopie_auto "${1:-}" ;;
   przenies | przenieś) przenies ;;
-  *) echo "Nieznane polecenie: $polecenie (stan | kopia | kopie-auto [wylacz] | przenies)" >&2; exit 2 ;;
+  spakuj) spakuj ;;
+  wznow | wznów) wznow ;;
+  przygotuj) przygotuj ;;
+  wczytaj) wczytaj ;;
+  *) echo "Nieznane polecenie: $polecenie (stan | kopia | kopie-auto [wylacz] | przenies | spakuj | wznow | przygotuj | wczytaj)" >&2; exit 2 ;;
 esac
