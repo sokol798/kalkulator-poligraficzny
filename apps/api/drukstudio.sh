@@ -14,6 +14,7 @@
 #   drukstudio porzadek                 raport: co jest na serwerze, ile zajmuje, co można usunąć (niczego nie zmienia)
 #   drukstudio sprzataj                 bezpieczne sprzątanie – każdy krok po wpisaniu TAK
 #   drukstudio przeprowadzka spakuj|wznow|usun
+#   drukstudio opiekun stan|kopia|kopie-auto|przenies   druga aplikacja na serwerze (Opiekun App) – opiekunapp.sh
 set -euo pipefail
 
 # Katalog DrukStudio = dwa poziomy nad tym plikiem (…/apps/api/drukstudio.sh), także gdy wywołany przez skrót.
@@ -60,6 +61,13 @@ DrukStudio – polecenia na serwerze
   drukstudio porzadek              raport porządku na serwerze (niczego nie zmienia)
   drukstudio sprzataj              sprzątanie – każdy krok trzeba potwierdzić słowem TAK
   drukstudio przeprowadzka ...     przenosiny na inny serwer: spakuj | wznow | usun
+
+Opiekun App (druga aplikacja na tym serwerze)
+
+  drukstudio opiekun stan          gdzie leży, czy działa, ostatnia kopia bazy
+  drukstudio opiekun kopia         kopia bazy danych i plików od ręki
+  drukstudio opiekun kopie-auto    codzienna kopia bazy o 3:40 (drukstudio opiekun kopie-auto wylacz – wyłącz)
+  drukstudio opiekun przenies      wszystko Opiekun App do jednego katalogu /opt/opiekunapp (najpierw kopia)
 TXT
 }
 
@@ -274,6 +282,7 @@ case "$polecenie" in
   porzadek | porządek) porzadek ;;
   sprzataj | sprzątaj) sprzataj ;;
   przeprowadzka) bash "$API/przeprowadzka.sh" "$@" ;;
+  opiekun | opiekunapp) bash "$API/opiekunapp.sh" "$@" ;;
   pomoc | -h | --help | help) pomoc ;;
   *) echo "Nieznane polecenie: $polecenie" >&2; pomoc; exit 2 ;;
 esac

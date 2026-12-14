@@ -196,6 +196,8 @@ Wszystko, co należy do DrukStudio, jest w jednym katalogu – drugą aplikację
 Docker: obraz drukstudio-api, kontener api-api-1 (projekt „api”)
 ```
 
+Druga aplikacja na tym serwerze, Opiekun App (Supabase w Dockerze + strona), ma własne polecenia: `drukstudio opiekun stan`, `drukstudio opiekun kopia` (zrzut bazy `pg_dumpall` i pliki do `/opt/opiekunapp/kopie`, 14 dni), `drukstudio opiekun kopie-auto` (codziennie o 3:40) i `drukstudio opiekun przenies` – przenosi Supabase i stronę do `/opt/opiekunapp/{supabase,www}`, w starych miejscach zostawia dowiązania (Caddy i wgrywanie plików bez zmian), najpierw robi kopię, a gdy po przeniesieniu strona lub API nie odpowiada – cofa wszystko. Skrypt: `apps/api/opiekunapp.sh`.
+
 Każda inna aplikacja na serwerze powinna mieć podobnie własny katalog (np. `/opt/nazwa-aplikacji`) i własny plik w `/etc/caddy/`. `drukstudio porzadek` pokazuje, co dziś leży na serwerze i gdzie.
 
 ### Polecenia szczegółowe
