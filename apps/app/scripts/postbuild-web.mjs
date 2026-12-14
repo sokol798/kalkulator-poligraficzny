@@ -53,6 +53,8 @@ const headFor = (pageTitle, pageDescription, pageUrl) => [
   `<meta name="mobile-web-app-capable" content="yes"/>`,
   `<meta name="apple-mobile-web-app-title" content="DrukStudio"/>`,
   `<meta name="author" content="Piotr Owczak"/>`,
+  // Potwierdzenie własności strony w Google Search Console (kod jest publiczny – to nie hasło).
+  `<meta name="google-site-verification" content="Vvngx6yZrcOsPfapJzes1nbcv1MaICV9Xa-HIp8rE0s"/>`,
   `<link rel="manifest" href="${base}/manifest.webmanifest"/>`,
   `<link rel="icon" type="image/svg+xml" href="${base}/favicon.svg?v=${ICON_V}"/>`,
   `<link rel="apple-touch-icon" href="${base}/apple-touch-icon.png?v=${ICON_V}"/>`,
