@@ -98,6 +98,8 @@ stan() {
 # ---------- Raport porządku (tylko odczyt) ----------
 
 porzadek() {
+  # Raport tylko czyta: brak jakiejś informacji (np. programu bez otwartego portu) nie może go przerwać.
+  set +e +o pipefail
   b '1. Dysk'
   df -h / | awk 'NR==2 {print "    Cały dysk: " $2 ", zajęte " $3 " (" $5 "), wolne " $4}'
   local d
@@ -114,15 +116,50 @@ porzadek() {
     info 'Docker nie działa albo go nie ma.'
   fi
   if [ -d /etc/caddy ]; then
-    info 'Strony w Caddy (adresy):'
-    cat /etc/caddy/Caddyfile /etc/caddy/*.caddy 2>/dev/null | grep -E '^[^#[:space:]{(][^{]*\{\s*$' | sed 's/{\s*$//' | sort -u |
-      while read -r adr; do info "  $adr"; done
+    # Tylko adresy stron, katalogi (root), przekierowania do aplikacji (reverse_proxy) i dołączone pliki (import) –
+    # bez reszty konfiguracji (mogą w niej być np. skróty haseł).
+    info 'Caddy – strony, katalogi i aplikacje:'
+    local plik
+    for plik in /etc/caddy/Caddyfile /etc/caddy/*.caddy /etc/caddy/*/*; do
+      [ -f "$plik" ] || continue
+      info "  plik $plik"
+      grep -E '^[^#[:space:]{(][^{]*\{[[:space:]]*$|^[[:space:]]*(root|reverse_proxy|import|php_fastcgi)[[:space:]]' "$plik" 2>/dev/null |
+        sed -E 's/[[:space:]]+/ /g; s/^ //; s/ ?\{ ?$//' | while read -r linia; do info "      $linia"; done
+    done
   fi
-  info 'Własne usługi systemd:'
-  find /etc/systemd/system -maxdepth 1 -type f \( -name '*.service' -o -name '*.timer' \) -printf '      %f\n' 2>/dev/null | sort
+  info 'Programy, które czekają na połączenia (port – program – katalog, z którego działa):'
+  if command -v ss >/dev/null 2>&1; then
+    ss -tlnpH 2>/dev/null | awk '{print $4 "|" $6}' | sort -u | while IFS='|' read -r adres proc; do
+      local pid nazwa kat
+      pid=$(printf '%s' "$proc" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+      nazwa=$(printf '%s' "$proc" | grep -o '(("[^"]*"' | head -1 | cut -d'"' -f2)
+      kat=$([ -n "$pid" ] && readlink "/proc/$pid/cwd" 2>/dev/null || true)
+      info "  ${adres##*:} – ${nazwa:-?} – ${kat:-?}"
+    done
+  fi
+  info 'Działające programy aplikacji (node, python, php, java) i ich katalogi:'
+  ps -eo pid=,user=,comm= 2>/dev/null | awk '$3 ~ /^(node|nodejs|python[0-9.]*|php|php-fpm[0-9.]*|java|gunicorn|uvicorn|bun|deno|pm2|PM2)/' |
+    while read -r pid user comm; do info "  $comm (użytkownik $user) – $(readlink "/proc/$pid/cwd" 2>/dev/null || echo '?')"; done | sort -u
+  info 'Własne usługi systemd (katalog roboczy, program):'
+  local u
+  for u in /etc/systemd/system/*.service /etc/systemd/system/*.timer; do
+    [ -f "$u" ] || continue
+    info "  $(basename "$u")"
+    grep -E '^(WorkingDirectory|ExecStart)=' "$u" 2>/dev/null | sed -E 's/^ExecStart=[-@+!]*([^ ]*).*/ExecStart=\1 …/' | while read -r linia; do info "      $linia"; done
+  done
+  if command -v pm2 >/dev/null 2>&1; then info 'PM2 jest zainstalowany (aplikacje node uruchamiane przez PM2).'; fi
+  info 'Zaplanowane zadania (cron) – tylko liczba wpisów:'
+  for u in /var/spool/cron/crontabs/*; do [ -f "$u" ] && info "  użytkownik $(basename "$u"): $(grep -cvE '^[[:space:]]*(#|$)' "$u") wpisów"; done
+  ls /etc/cron.d 2>/dev/null | grep -v '^\.placeholder$' | while read -r c; do info "  /etc/cron.d/$c"; done
   info 'Katalogi aplikacji (/opt, /srv, /var/www):'
   for d in /opt/* /srv/* /var/www/*; do
     [ -d "$d" ] && info "$(printf '  %-7s %s' "$(rozmiar "$d")" "$d")"
+  done
+  info 'Katalogi domowe (pierwszy poziom, bez plików ukrytych):'
+  for d in /root /home/*; do
+    [ -d "$d" ] || continue
+    info "  $d"
+    find "$d" -mindepth 1 -maxdepth 1 -not -name '.*' 2>/dev/null | sort | while read -r e; do info "$(printf '    %-7s %s' "$(rozmiar "$e")" "$(basename "$e")$([ -d "$e" ] && echo /)")"; done
   done
 
   b '3. DrukStudio'
