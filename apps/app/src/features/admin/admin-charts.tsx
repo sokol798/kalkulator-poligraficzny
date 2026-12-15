@@ -1,5 +1,5 @@
 /**
- * Wykresy panelu administratora: kafelki z liczbami, nowe konta dziennie (słupki) i mapa świata
+ * Wykresy panelu administratora: kafelki z liczbami, nowe konta w czasie (słupki), listy z paskami i mapa świata
  * (kartogram – im ciemniejszy kraj, tym więcej kont). Mapa jest rysowana w przeglądarce z gotowych
  * konturów (public/dane/mapa-swiata.json, Natural Earth 1:110m, odwzorowanie Equal Earth).
  * Kolory: jedna barwa (niebieski) od jasnej do ciemnej; w trybie ciemnym kolejność odwrócona,
@@ -13,6 +13,7 @@ import { radius, spacing } from '@/theme/tokens';
 import { useAppColorScheme, useTheme } from '@/theme/use-theme';
 
 import { accounts, countryName, flag } from './admin-api';
+import type { Period } from './admin-stats';
 
 /* ——— Kolory (sekwencyjna skala niebieska; kroki 250–700 / 650–200) ——— */
 
@@ -53,34 +54,29 @@ export function StatTile({ label, value, note }: { label: string; value: string;
   );
 }
 
-/* ——— Nowe konta dziennie (ostatnie 30 dni) ——— */
+/* ——— Nowe konta w czasie (słupki: dni albo tygodnie) ——— */
 
-const DAYS = 30;
-const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10);
-const dayLabel = (key: string) => new Date(`${key}T12:00:00Z`).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+const shortDate = (t: number) => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+const periodLabel = (start: number, unit: 'day' | 'week') => (unit === 'day' ? shortDate(start) : `${shortDate(start)} – ${shortDate(start + 6 * 86_400_000)}`);
 
-export function DailyBars({ perDay, now = Date.now() }: { perDay: Array<{ day: string; users: number }>; now?: number }) {
+export function TimeBars({ periods, unit }: { periods: Period[]; unit: 'day' | 'week' }) {
   const theme = useTheme();
   const scheme = useAppColorScheme();
   const [hover, setHover] = useState<number | null>(null);
-  const days = useMemo(() => {
-    const byDay = new Map(perDay.map((d) => [d.day, d.users]));
-    return Array.from({ length: DAYS }, (_, i) => {
-      const key = dayKey(now - (DAYS - 1 - i) * 86_400_000);
-      return { key, users: byDay.get(key) ?? 0 };
-    });
-  }, [perDay, now]);
-  const max = Math.max(1, ...days.map((d) => d.users));
-  const total = days.reduce((s, d) => s + d.users, 0);
-  const shown = hover != null ? days[hover] : null;
+  const max = Math.max(1, ...periods.map((d) => d.users));
+  const total = periods.reduce((s, d) => s + d.users, 0);
+  const shown = hover != null ? periods[hover] : null;
   const HEIGHT = 120;
+  const what = unit === 'day' ? `ostatnie ${periods.length} dni` : `ostatnie ${periods.length} tygodni`;
 
   return (
-    <Card style={{ gap: spacing.md }}>
+    <View style={{ gap: spacing.md }}>
       <View style={styles.chartHead}>
-        <Text variant="bodySemibold">Nowe konta – ostatnie 30 dni</Text>
-        <Text variant="label" color="muted" aria-live="polite" style={{ fontVariant: ['tabular-nums'] }}>
-          {shown ? `${dayLabel(shown.key)}: ${accounts(shown.users)}` : `razem ${accounts(total)}`}
+        <Text variant="label" color="muted">
+          {what}
+        </Text>
+        <Text variant="label" aria-live="polite" style={{ fontVariant: ['tabular-nums'] }}>
+          {shown ? `${periodLabel(shown.start, unit)}: ${accounts(shown.users)}` : `razem ${accounts(total)}`}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -92,12 +88,10 @@ export function DailyBars({ perDay, now = Date.now() }: { perDay: Array<{ day: s
             0
           </Text>
         </View>
-        <View
-          style={[styles.plot, { height: HEIGHT, borderBottomColor: theme.border }]}
-          role="img"
-          aria-label={`Nowe konta w ostatnich 30 dniach: razem ${accounts(total)}, najwięcej jednego dnia: ${max}.`}>
+        <View style={[styles.plot, { height: HEIGHT, borderBottomColor: theme.border }]} role="img" aria-label={`Nowe konta, ${what}: razem ${accounts(total)}, najwięcej w jednym okresie: ${max}.`}>
           <View style={[styles.gridLine, { top: 0, backgroundColor: theme.border }]} />
-          {days.map((d, i) => (
+          <View style={[styles.gridLine, { top: HEIGHT / 2, backgroundColor: theme.border }]} />
+          {periods.map((d, i) => (
             <Pressable
               key={d.key}
               onHoverIn={() => setHover(i)}
@@ -109,8 +103,8 @@ export function DailyBars({ perDay, now = Date.now() }: { perDay: Array<{ day: s
                 style={{
                   height: d.users ? Math.max(3, (d.users / max) * HEIGHT) : 0,
                   backgroundColor: BAR[scheme],
-                  borderTopLeftRadius: 3,
-                  borderTopRightRadius: 3,
+                  borderTopLeftRadius: 4,
+                  borderTopRightRadius: 4,
                   opacity: hover == null || hover === i ? 1 : 0.45,
                 }}
               />
@@ -120,13 +114,65 @@ export function DailyBars({ perDay, now = Date.now() }: { perDay: Array<{ day: s
       </View>
       <View style={[styles.chartHead, { paddingLeft: 24 }]}>
         <Text variant="small" color="muted">
-          {dayLabel(days[0]!.key)}
+          {periods[0] ? periodLabel(periods[0].start, unit) : ''}
         </Text>
         <Text variant="small" color="muted">
-          dziś
+          {unit === 'day' ? 'dziś' : 'ten tydzień'}
         </Text>
       </View>
-    </Card>
+    </View>
+  );
+}
+
+/* ——— Lista z paskami (część całości: aktywność, kraje) ——— */
+
+export interface MeterRow {
+  key: string;
+  label: string;
+  value: number;
+  /** Druga linia pod nazwą, np. wyjaśnienie. */
+  hint?: string;
+  /** Tekst po prawej (domyślnie: liczba i udział). */
+  right?: string;
+  onPress?: () => void;
+}
+
+export function MeterList({ rows, total, label }: { rows: MeterRow[]; total: number; label: string }) {
+  const theme = useTheme();
+  const scheme = useAppColorScheme();
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <View style={{ gap: spacing.md }} accessibilityLabel={label}>
+      {rows.map((r) => {
+        const body = (
+          <View style={{ gap: 6 }}>
+            <View style={styles.meterHead}>
+              <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
+                {r.label}
+              </Text>
+              <Text variant="bodySemibold" style={{ fontVariant: ['tabular-nums'] }}>
+                {r.right ?? `${r.value.toLocaleString('pl-PL')} · ${total ? Math.round((r.value / total) * 100) : 0}%`}
+              </Text>
+            </View>
+            <View style={[styles.track, { backgroundColor: theme.field }]}>
+              {r.value ? <View style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, height: '100%', borderRadius: 4, backgroundColor: BAR[scheme] }} /> : null}
+            </View>
+            {r.hint ? (
+              <Text variant="small" color="muted">
+                {r.hint}
+              </Text>
+            ) : null}
+          </View>
+        );
+        return r.onPress ? (
+          <Pressable key={r.key} onPress={r.onPress} accessibilityRole="button" accessibilityHint="Pokaż te konta" style={({ pressed }) => pressed && { opacity: 0.7 }}>
+            {body}
+          </Pressable>
+        ) : (
+          <View key={r.key}>{body}</View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -153,7 +199,7 @@ function loadMap(): Promise<MapData> {
   return mapCache;
 }
 
-export function WorldMap({ countries }: { countries: Array<{ country: string; users: number }> }) {
+export function WorldMap({ countries, onSelect }: { countries: Array<{ country: string; users: number }>; onSelect?: (cc: string) => void }) {
   const theme = useTheme();
   const scheme = useAppColorScheme();
   const [map, setMap] = useState<MapData | null>(null);
@@ -187,8 +233,7 @@ export function WorldMap({ countries }: { countries: Array<{ country: string; us
   const hovered = hover ? { name: countryName(hover.cc), n: counts.get(hover.cc) ?? 0 } : null;
 
   return (
-    <Card style={{ gap: spacing.md }}>
-      <Text variant="bodySemibold">Skąd są użytkownicy</Text>
+    <View style={{ gap: spacing.md }}>
       {failed ? (
         <Text variant="label" color="muted">
           Nie udało się wczytać mapy. Liczby krajów są w tabeli poniżej.
@@ -209,8 +254,11 @@ export function WorldMap({ countries }: { countries: Array<{ country: string; us
                 strokeWidth={hover?.cc === c.cc ? 1.4 : 0.6}
                 strokeLinejoin="round"
                 onMouseMove={move(c.cc)}
-                onClick={move(c.cc)}
-                style={{ cursor: 'default' }}
+                onClick={(e) => {
+                  move(c.cc)(e);
+                  if (onSelect && counts.get(c.cc)) onSelect(c.cc);
+                }}
+                style={{ cursor: onSelect && counts.get(c.cc) ? 'pointer' : 'default' }}
               />
             ))}
             {/* Kraj pod kursorem rysujemy jeszcze raz na wierzchu, żeby obramowanie nie chowało się pod sąsiadami. */}
@@ -225,7 +273,7 @@ export function WorldMap({ countries }: { countries: Array<{ country: string; us
               role="status"
               style={{
                 position: 'absolute',
-                left: Math.min(Math.max(hover.x + 12, 0), width - 180),
+                left: Math.min(Math.max(hover.x + 12, 0), width - 240),
                 top: Math.max(hover.y - 52, 0),
                 pointerEvents: 'none',
                 background: theme.surface,
@@ -238,7 +286,7 @@ export function WorldMap({ countries }: { countries: Array<{ country: string; us
                 font: '500 13px/18px Inter, system-ui, sans-serif',
               }}>
               <div style={{ fontWeight: 600 }}>{`${flag(hover.cc)} ${hovered.name}`}</div>
-              <div style={{ color: theme.muted }}>{hovered.n ? accounts(hovered.n) : 'brak kont'}</div>
+              <div style={{ color: theme.muted }}>{hovered.n ? `${accounts(hovered.n)}${onSelect ? ' – kliknij, aby zobaczyć' : ''}` : 'brak kont'}</div>
             </div>
           ) : null}
         </div>
@@ -252,7 +300,7 @@ export function WorldMap({ countries }: { countries: Array<{ country: string; us
           <LegendItem key={label} color={ramp[i]!} label={label} />
         ))}
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -269,6 +317,8 @@ function LegendItem({ color, label, border }: { color: string; label: string; bo
 
 const styles = StyleSheet.create({
   tile: { flexGrow: 1, gap: 2, paddingVertical: spacing.md },
+  meterHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.md },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md, flexWrap: 'wrap' },
   plot: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 2, borderBottomWidth: 1, position: 'relative' },
   gridLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },

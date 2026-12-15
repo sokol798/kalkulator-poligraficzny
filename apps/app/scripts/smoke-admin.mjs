@@ -78,7 +78,10 @@ export async function testAdmin({ browser, url, origin, apiUrl, check, errors })
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByText('Wersja serwera kont').waitFor({ timeout: 10_000 }).catch(() => undefined);
     const overview = await body();
-    check(/Konta\s*5/.test(overview) && /Zgłoszenia\s*1\s*do załatwienia/.test(overview) && /Nowe konta – ostatnie 30 dni/.test(overview), 'panel: przegląd z liczbą kont i zgłoszeń');
+    check(/Konta\s*5/.test(overview) && /1 zgłoszenie czeka na odpowiedź/.test(overview) && /Nowe konta/.test(overview), 'panel: przegląd – liczba kont, zgłoszenie do załatwienia, nowe konta');
+    check(/Aktywne w 7 dni/.test(overview) && /Wracają/.test(overview) && /Kiedy konta były ostatnio używane/.test(overview) && /Najwięcej kont/.test(overview) && /Francja/.test(overview), 'panel: przegląd – aktywność, powroty i kraje');
+    await page.getByRole('radio', { name: '12 tygodni' }).click();
+    check(/ostatnie 12 tygodni/.test(await body()), 'panel: nowe konta tygodniami');
     check(/Zgłoszenia \(1\)/.test(overview), 'panel: zakładka zgłoszeń pokazuje liczbę otwartych');
     await shot(page, 'admin-przeglad');
 
@@ -95,11 +98,9 @@ export async function testAdmin({ browser, url, origin, apiUrl, check, errors })
     await page.locator('svg[role="img"] path').first().hover().catch(() => undefined);
     await shot(page, 'admin-mapa');
 
-    await page.getByRole('radio', { name: 'Użytkownicy' }).click();
+    await page.getByRole('button', { name: /Niemcy/ }).first().click();
     await page.getByText('hans@example.com').waitFor({ timeout: 10_000 }).catch(() => undefined);
-    check(/Wszystkie konta: 5/.test(await body()), 'panel: lista kont');
-    await page.getByRole('textbox', { name: 'Szukaj użytkownika' }).fill('niemcy');
-    check(/Znaleziono: 1 z 5/.test(await body()), 'panel: wyszukiwanie po kraju');
+    check(/Znaleziono: 1 z 5/.test(await body()) && (await page.getByRole('radio', { name: 'Użytkownicy' }).getAttribute('aria-checked')) === 'true', 'panel: kliknięcie kraju pokazuje jego konta');
     await page.getByText('hans@example.com').click();
     await page.getByRole('button', { name: 'Link do nowego hasła' }).click();
     await page.getByRole('textbox', { name: 'Link do nowego hasła' }).waitFor({ timeout: 10_000 }).catch(() => undefined);
@@ -111,9 +112,15 @@ export async function testAdmin({ browser, url, origin, apiUrl, check, errors })
     const disabledBefore = (await del.getAttribute('aria-disabled')) === 'true';
     await page.getByRole('textbox', { name: 'Adres e-mail usuwanego konta' }).fill('hans@example.com');
     await del.click();
-    await page.getByText('Wszystkie konta: 4').waitFor({ timeout: 10_000 }).catch(() => undefined);
-    await page.getByRole('textbox', { name: 'Szukaj użytkownika' }).fill('');
+    await page.getByText(/Znaleziono: 0 z 4/).waitFor({ timeout: 10_000 }).catch(() => undefined);
+    await page.getByRole('button', { name: 'Wyczyść filtry' }).click();
     check(disabledBefore && /Wszystkie konta: 4/.test(await body()) && !(await api.cli('users')).includes('hans@example.com'), 'panel: usunięcie konta po wpisaniu jego adresu');
+    await page.getByRole('textbox', { name: 'Szukaj użytkownika' }).fill('szef');
+    check(/Znaleziono: 1 z 4/.test(await body()), 'panel: wyszukiwanie po adresie');
+    await page.getByRole('button', { name: 'Wyczyść filtry' }).click();
+    await page.getByRole('radio', { name: 'Uśpione' }).click();
+    check(/nieużywane od ponad 30 dni/.test(await body()), 'panel: filtr aktywności kont');
+    await page.getByRole('radio', { name: 'Wszystkie' }).click();
 
     await page.getByRole('radio', { name: /^Zgłoszenia/ }).click();
     await page.getByText(/Drukarnia Testowa z Poznania/).waitFor({ timeout: 10_000 }).catch(() => undefined);
