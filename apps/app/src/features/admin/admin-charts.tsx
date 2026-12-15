@@ -1,5 +1,5 @@
 /**
- * Wykresy panelu administratora: kafelki z liczbami, nowe konta w czasie (słupki), listy z paskami i mapa świata
+ * Wykresy panelu administratora: kafelki z liczbami, nowe konta w czasie (cienka linia z kropkami), listy z paskami i mapa świata
  * (kartogram – im ciemniejszy kraj, tym więcej kont). Mapa jest rysowana w przeglądarce z gotowych
  * konturów (public/dane/mapa-swiata.json, Natural Earth 1:110m, odwzorowanie Equal Earth).
  * Kolory: jedna barwa (niebieski) od jasnej do ciemnej; w trybie ciemnym kolejność odwrócona,
@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Line as SvgLine, Path } from 'react-native-svg';
 
 import { Card, Text } from '@/components/ui';
 import { radius, spacing } from '@/theme/tokens';
@@ -46,7 +47,7 @@ export function StatTile({ label, value, note }: { label: string; value: string;
         {value}
       </Text>
       {note ? (
-        <Text variant="small" color="muted" numberOfLines={1}>
+        <Text variant="small" color="muted" numberOfLines={2}>
           {note}
         </Text>
       ) : null}
@@ -54,20 +55,41 @@ export function StatTile({ label, value, note }: { label: string; value: string;
   );
 }
 
-/* ——— Nowe konta w czasie (słupki: dni albo tygodnie) ——— */
+/* ——— Nowe konta w czasie (cienka linia z kropkami: dni albo tygodnie) ——— */
 
 const shortDate = (t: number) => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
 const periodLabel = (start: number, unit: 'day' | 'week') => (unit === 'day' ? shortDate(start) : `${shortDate(start)} – ${shortDate(start + 6 * 86_400_000)}`);
 
-export function TimeBars({ periods, unit }: { periods: Period[]; unit: 'day' | 'week' }) {
+/** Górna granica osi: „ładna” liczba (1, 2, 4, 5, 10, 20, 50…) nie mniejsza niż największa wartość. */
+export function niceTop(max: number): number {
+  if (max <= 4) return 4;
+  const pow = 10 ** Math.floor(Math.log10(max));
+  for (const m of [1, 2, 4, 5, 10]) if (m * pow >= max) return m * pow;
+  return 10 * pow;
+}
+
+export function TimeLine({ periods, unit }: { periods: Period[]; unit: 'day' | 'week' }) {
   const theme = useTheme();
   const scheme = useAppColorScheme();
+  const color = BAR[scheme];
+  const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...periods.map((d) => d.users));
+  const H = 150;
+  const PAD_T = 10;
+  const PAD_B = 6;
+  const PAD_X = 8;
+  const n = periods.length;
+  const max = Math.max(0, ...periods.map((d) => d.users));
+  const top = niceTop(max);
   const total = periods.reduce((s, d) => s + d.users, 0);
+  const step = n > 1 ? (width - 2 * PAD_X) / (n - 1) : 0;
+  const x = (i: number) => PAD_X + i * step;
+  const y = (v: number) => PAD_T + (1 - v / top) * (H - PAD_T - PAD_B);
+  const line = periods.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.users).toFixed(1)}`).join(' ');
+  const ticks = [top, top / 2, 0];
+  const r = step >= 14 ? 4 : 3;
   const shown = hover != null ? periods[hover] : null;
-  const HEIGHT = 120;
-  const what = unit === 'day' ? `ostatnie ${periods.length} dni` : `ostatnie ${periods.length} tygodni`;
+  const what = unit === 'day' ? `ostatnie ${n} dni` : `ostatnie ${n} tygodni`;
 
   return (
     <View style={{ gap: spacing.md }}>
@@ -80,39 +102,62 @@ export function TimeBars({ periods, unit }: { periods: Period[]; unit: 'day' | '
         </Text>
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <View style={{ height: HEIGHT, justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <Text variant="small" color="muted">
-            {max}
-          </Text>
-          <Text variant="small" color="muted">
-            0
-          </Text>
-        </View>
-        <View style={[styles.plot, { height: HEIGHT, borderBottomColor: theme.border }]} role="img" aria-label={`Nowe konta, ${what}: razem ${accounts(total)}, najwięcej w jednym okresie: ${max}.`}>
-          <View style={[styles.gridLine, { top: 0, backgroundColor: theme.border }]} />
-          <View style={[styles.gridLine, { top: HEIGHT / 2, backgroundColor: theme.border }]} />
-          {periods.map((d, i) => (
-            <Pressable
-              key={d.key}
-              onHoverIn={() => setHover(i)}
-              onHoverOut={() => setHover((h) => (h === i ? null : h))}
-              onPress={() => setHover((h) => (h === i ? null : i))}
-              accessible={false}
-              style={styles.barSlot}>
-              <View
-                style={{
-                  height: d.users ? Math.max(3, (d.users / max) * HEIGHT) : 0,
-                  backgroundColor: BAR[scheme],
-                  borderTopLeftRadius: 4,
-                  borderTopRightRadius: 4,
-                  opacity: hover == null || hover === i ? 1 : 0.45,
-                }}
-              />
-            </Pressable>
+        <View style={{ width: 22, height: H }}>
+          {ticks.map((t) => (
+            <Text key={t} variant="small" color="muted" style={{ position: 'absolute', right: 0, top: y(t) - 8, fontVariant: ['tabular-nums'] }}>
+              {t}
+            </Text>
           ))}
         </View>
+        <View
+          style={{ flex: 1, height: H }}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          role="img"
+          aria-label={`Nowe konta, ${what}: razem ${accounts(total)}, najwięcej w jednym okresie: ${max}.`}>
+          {width > 0 ? (
+            <Svg width={width} height={H}>
+              {ticks.map((t) => (
+                <SvgLine key={t} x1={0} x2={width} y1={y(t)} y2={y(t)} stroke={theme.border} strokeWidth={1} />
+              ))}
+              {hover != null ? <SvgLine x1={x(hover)} x2={x(hover)} y1={PAD_T} y2={H - PAD_B} stroke={theme.muted} strokeWidth={1} strokeDasharray="3 3" /> : null}
+              <Path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+              {periods.map((d, i) => (
+                <Circle key={d.key} cx={x(i)} cy={y(d.users)} r={hover === i ? r + 2 : r} fill={color} stroke={theme.surface} strokeWidth={2} />
+              ))}
+            </Svg>
+          ) : null}
+          {/* Pola najechania szersze niż kropki – cały pas nad danym dniem. */}
+          {width > 0
+            ? periods.map((d, i) => (
+                <Pressable
+                  key={d.key}
+                  onHoverIn={() => setHover(i)}
+                  onHoverOut={() => setHover((h) => (h === i ? null : h))}
+                  onPress={() => setHover((h) => (h === i ? null : i))}
+                  accessible={false}
+                  style={{ position: 'absolute', top: 0, bottom: 0, left: Math.max(0, x(i) - Math.max(step, 2 * r) / 2), width: Math.max(step, 2 * r) }}
+                />
+              ))
+            : null}
+          {shown && hover != null && width > 0 ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.tip,
+                // Obok kropki (po stronie, gdzie jest więcej miejsca), nigdy na niej.
+                { backgroundColor: theme.surface, borderColor: theme.border, left: x(hover) > width / 2 ? Math.max(0, x(hover) - 132) : Math.min(width - 120, x(hover) + 12), top: Math.min(Math.max(0, y(shown.users) - 22), H - 44) },
+              ]}>
+              <Text variant="small" color="muted" numberOfLines={1}>
+                {periodLabel(shown.start, unit)}
+              </Text>
+              <Text variant="label" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
+                {accounts(shown.users)}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </View>
-      <View style={[styles.chartHead, { paddingLeft: 24 }]}>
+      <View style={[styles.chartHead, { paddingLeft: 30 }]}>
         <Text variant="small" color="muted">
           {periods[0] ? periodLabel(periods[0].start, unit) : ''}
         </Text>
@@ -320,9 +365,7 @@ const styles = StyleSheet.create({
   meterHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.md },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.md, flexWrap: 'wrap' },
-  plot: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 2, borderBottomWidth: 1, position: 'relative' },
-  gridLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
-  barSlot: { flex: 1, height: '100%', justifyContent: 'flex-end' },
+  tip: { position: 'absolute', width: 120, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, boxShadow: '0 4px 14px rgba(0,0,0,0.12)' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   swatch: { width: 14, height: 14, borderRadius: radius.sm / 2 },

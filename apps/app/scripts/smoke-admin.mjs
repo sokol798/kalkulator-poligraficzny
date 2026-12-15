@@ -100,7 +100,7 @@ export async function testAdmin({ browser, url, origin, apiUrl, check, errors })
 
     await page.getByRole('button', { name: /Niemcy/ }).first().click();
     await page.getByText('hans@example.com').waitFor({ timeout: 10_000 }).catch(() => undefined);
-    check(/Znaleziono: 1 z 5/.test(await body()) && (await page.getByRole('radio', { name: 'Użytkownicy' }).getAttribute('aria-checked')) === 'true', 'panel: kliknięcie kraju pokazuje jego konta');
+    check(/Znaleziono: 1 z 5/.test(await body()) && (await page.getByRole('radio', { name: 'Konta' }).getAttribute('aria-checked')) === 'true', 'panel: kliknięcie kraju pokazuje jego konta');
     await page.getByText('hans@example.com').click();
     await page.getByRole('button', { name: 'Link do nowego hasła' }).click();
     await page.getByRole('textbox', { name: 'Link do nowego hasła' }).waitFor({ timeout: 10_000 }).catch(() => undefined);

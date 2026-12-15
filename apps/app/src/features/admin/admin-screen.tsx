@@ -44,7 +44,7 @@ import {
   type AdminSummary,
   type AdminUser,
 } from './admin-api';
-import { MeterList, StatTile, TimeBars, WorldMap } from './admin-charts';
+import { MeterList, StatTile, TimeLine, WorldMap } from './admin-charts';
 import { countries as countryStats, delta, filterUsers, newPerDay, newPerWeek, overview, percent, DAY, type UserFilter, type UserSort } from './admin-stats';
 
 type Tab = 'overview' | 'users' | 'map' | 'reports';
@@ -140,7 +140,7 @@ export function AdminScreen() {
         onChange={setTab}
         options={[
           { value: 'overview', label: 'Przegląd' },
-          { value: 'users', label: 'Użytkownicy' },
+          { value: 'users', label: 'Konta' },
           { value: 'map', label: 'Mapa' },
           { value: 'reports', label: open ? `Zgłoszenia (${open})` : 'Zgłoszenia' },
         ]}
@@ -233,7 +233,7 @@ function Overview({ summary, users, onTab, onCountry }: { summary: AdminSummary;
             ]}
           />
         </View>
-        <TimeBars periods={periods} unit={range} />
+        <TimeLine periods={periods} unit={range} />
       </Card>
 
       <View style={styles.tiles}>
@@ -334,7 +334,7 @@ function MapTab({ summary, users, onCountry }: { summary: AdminSummary; users: A
   );
 }
 
-/* ——— Użytkownicy ——— */
+/* ——— Konta (lista użytkowników) ——— */
 
 const PAGE = 50;
 const FILTERS: Array<{ value: UserFilter; label: string }> = [
