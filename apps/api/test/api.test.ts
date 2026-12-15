@@ -967,6 +967,47 @@ describe('panel administratora i zgłoszenia', () => {
     assert.equal((await ctx.call('POST', '/v1/admin/users/delete', { token: admin, body: { id, confirm: 'anna@example.com' } })).status, 404);
   });
 
+  test('blokada konta: koniec sesji, logowanie z komunikatem dopiero po dobrym haśle, odblokowanie', async () => {
+    const login = (password = 'bardzo-dobre-haslo') => ctx.call('POST', '/v1/auth/login', { body: { email: 'pierre@example.com', password }, headers: { 'X-Forwarded-For': '9.9.9.1' } });
+    const token = (await login()).json.token as string;
+    const id = ctx.store.userByEmail('pierre@example.com')!.id;
+    const self = ctx.store.userByEmail('szef@example.com')!.id;
+    assert.equal((await ctx.call('POST', '/v1/admin/users/block', { token, body: { id } })).status, 403);
+    assert.equal((await ctx.call('POST', '/v1/admin/users/block', { token: admin, body: { id: self } })).status, 400);
+    assert.equal((await ctx.call('POST', '/v1/admin/users/block', { token: admin, body: { id, reason: 'x'.repeat(201) } })).status, 400);
+    assert.equal((await ctx.call('POST', '/v1/admin/users/block', { token: admin, body: { id, reason: 'Spam w zgłoszeniach' } })).status, 204);
+    assert.equal((await ctx.call('GET', '/v1/me', { token })).status, 401);
+    assert.equal((await login('zle-haslo')).status, 401);
+    const blocked = await login();
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.json.error.code, 'account_blocked');
+    assert.match(blocked.json.error.message, /zablokowane.*Spam w zgłoszeniach/);
+    const listed = (await ctx.call('GET', '/v1/admin/users', { token: admin })).json.users.find((u: { id: string }) => u.id === id);
+    assert.ok(listed.blockedAt > 0);
+    assert.equal(listed.blockedReason, 'Spam w zgłoszeniach');
+    assert.equal((await ctx.call('POST', '/v1/admin/users/unblock', { token: admin, body: { id } })).status, 204);
+    assert.equal((await login()).status, 200);
+    assert.equal(ctx.store.userById(id)!.blocked_reason, '');
+  });
+
+  test('edycja konta: nazwa, adres e-mail, uprawnienia', async () => {
+    const id = ctx.store.userByEmail('pierre@example.com')!.id;
+    const self = ctx.store.userByEmail('szef@example.com')!.id;
+    const update = (body: Record<string, unknown>) => ctx.call('POST', '/v1/admin/users/update', { token: admin, body: { id, ...body } });
+    const res = await update({ name: '  Pierre   Dupont ', email: 'Pierre.Dupont@Example.com', admin: true });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.json.user, { id, email: 'pierre.dupont@example.com', name: 'Pierre Dupont', admin: true });
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email: 'pierre.dupont@example.com', password: 'bardzo-dobre-haslo' }, headers: { 'X-Forwarded-For': '9.9.9.2' } })).status, 200);
+    assert.equal((await update({ email: 'szef@example.com' })).status, 409);
+    assert.equal((await update({ email: 'zly adres' })).status, 400);
+    assert.equal((await update({ admin: 'tak' })).status, 400);
+    assert.equal((await update({ admin: false })).status, 200);
+    assert.equal(ctx.store.userById(id)!.is_admin, 0);
+    assert.equal((await ctx.call('POST', '/v1/admin/users/update', { token: admin, body: { id: self, admin: false } })).status, 400);
+    const pierre = (await ctx.call('POST', '/v1/auth/login', { body: { email: 'pierre.dupont@example.com', password: 'bardzo-dobre-haslo' }, headers: { 'X-Forwarded-For': '9.9.9.3' } })).json.token as string;
+    assert.equal((await ctx.call('POST', '/v1/admin/users/update', { token: pierre, body: { id, name: 'x' } })).status, 403);
+  });
+
   test('zgłoszenia: formularz (z kontem i bez), lista, zamknięcie, usunięcie', async () => {
     const guest = await ctx.call('POST', '/v1/reports', { body: { kind: 'drukarnia', message: 'Drukarnia X ma nowy numer telefonu.', contact: 'Gosc@Example.com', page: '/drukarnie' }, headers: { 'X-Forwarded-For': '9.1.1.1' } });
     assert.equal(guest.status, 201);

@@ -221,13 +221,15 @@ Polecenia uruchamiaj na serwerze, w katalogu z plikami serwera: po instalatorze 
 
 ### Panel administratora
 
-Na stronie jest panel `https://drukstudio.site/admin`: przegląd (liczby kont, aktywność, stan serwera, ostatnia kopia), lista kont (wyszukiwanie, link do nowego hasła, wylogowanie, usunięcie), mapa krajów, z których łączą się użytkownicy, i zgłoszenia z formularza „Kontakt i zgłoszenia” (`/zgloszenie`).
+Na stronie jest panel `https://drukstudio.site/admin`: przegląd (liczby kont, aktywność, stan serwera, ostatnia kopia), lista kont (wyszukiwanie, filtry; przy koncie: zmiana nazwy, adresu e-mail i uprawnień, link do nowego hasła, wylogowanie, blokada z powodem i odblokowanie, usunięcie), mapa krajów, z których łączą się użytkownicy, i zgłoszenia z formularza „Kontakt i zgłoszenia” (`/zgloszenie`).
 
 1. Załóż konto na stronie (albo zaloguj się na swoje).
 2. Na serwerze nadaj mu uprawnienia: `drukstudio admin twoj@adres.pl` (albo `sudo docker compose exec api node src/cli.ts admin twoj@adres.pl` w katalogu `apps/api`).
 3. Odśwież stronę – w Profilu i w menu bocznym pojawi się „Panel administratora”.
 
 Panel działa z serwerem kont z tego katalogu (serwer na hosting, `apps/hosting`, go nie ma).
+
+Zablokowane konto nie może się zalogować (przy próbie logowania widzi informację o blokadzie i powód), a jego sesje kończą się od razu; dane zostają. W liście `drukstudio konta` ma dopisek ZABLOKOWANE.
 
 ### Ktoś zapomniał hasła
 

@@ -49,6 +49,10 @@ export interface UserRow {
   is_admin?: number;
   /** Kod kraju (np. PL) ustalony z adresu IP przy ostatnim logowaniu lub użyciu konta; '' = nieznany. */
   country?: string;
+  /** Konto zablokowane przez administratora (od kiedy, ms); null = aktywne. Zablokowane konto nie może się zalogować. */
+  blocked_at?: number | null;
+  /** Powód blokady widoczny dla administratora i podawany przy próbie logowania ('' = bez powodu). */
+  blocked_reason?: string;
 }
 
 export interface ReportRow {
@@ -124,6 +128,8 @@ CREATE INDEX IF NOT EXISTS reports_status ON reports(status, created_at);
 const USER_COLUMNS: Array<[string, string]> = [
   ['is_admin', 'INTEGER NOT NULL DEFAULT 0'],
   ['country', "TEXT NOT NULL DEFAULT ''"],
+  ['blocked_at', 'INTEGER'],
+  ['blocked_reason', "TEXT NOT NULL DEFAULT ''"],
 ];
 
 /**
@@ -217,6 +223,26 @@ export class Store {
     return Number(this.sql('UPDATE users SET is_admin = ? WHERE email = ?').run(admin ? 1 : 0, email).changes) === 1;
   }
 
+  setAdminById(id: string, admin: boolean): void {
+    this.sql('UPDATE users SET is_admin = ? WHERE id = ?').run(admin ? 1 : 0, id);
+  }
+
+  /** Blokada konta (at = od kiedy) albo jej zdjęcie (at = null). */
+  setBlocked(id: string, at: number | null, reason: string): void {
+    this.sql('UPDATE users SET blocked_at = ?, blocked_reason = ? WHERE id = ?').run(at, at == null ? '' : reason, id);
+  }
+
+  /** Zmiana adresu e-mail; false, gdy adres ma już inne konto. */
+  updateUserEmail(id: string, email: string, now: number): boolean {
+    try {
+      this.sql('UPDATE users SET email = ?, updated_at = ? WHERE id = ?').run(email, now, id);
+      return true;
+    } catch (err) {
+      if (err instanceof Error && /UNIQUE/i.test(err.message)) return false;
+      throw err;
+    }
+  }
+
   setCountry(id: string, country: string): void {
     this.sql('UPDATE users SET country = ? WHERE id = ? AND country <> ?').run(country, id, country);
   }
@@ -233,9 +259,9 @@ export class Store {
     });
   }
 
-  listUsers(): Array<Pick<UserRow, 'id' | 'email' | 'name' | 'created_at'> & { is_admin: number; country: string; sessions: number; last_used_at: number | null; doc_bytes: number | null }> {
+  listUsers(): Array<Pick<UserRow, 'id' | 'email' | 'name' | 'created_at'> & { is_admin: number; country: string; blocked_at: number | null; blocked_reason: string; sessions: number; last_used_at: number | null; doc_bytes: number | null }> {
     return this.sql(
-      `SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.country,
+      `SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.country, u.blocked_at, u.blocked_reason,
               (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id) AS sessions,
               (SELECT MAX(last_used_at) FROM sessions s WHERE s.user_id = u.id) AS last_used_at,
               (SELECT LENGTH(data) FROM documents d WHERE d.user_id = u.id) AS doc_bytes

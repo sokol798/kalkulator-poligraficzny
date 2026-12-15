@@ -26,6 +26,9 @@
  *   POST   /v1/admin/users/reset-link { id }                          → { link }
  *   POST   /v1/admin/users/logout     { id }                          → 204 (wylogowanie na wszystkich urządzeniach)
  *   POST   /v1/admin/users/delete     { id, confirm: e-mail konta }   → 204
+ *   POST   /v1/admin/users/block      { id, reason? }                 → 204 (blokada: koniec sesji, logowanie niemożliwe)
+ *   POST   /v1/admin/users/unblock    { id }                          → 204
+ *   POST   /v1/admin/users/update     { id, name?, email?, admin? }   → { user }
  *   GET    /v1/admin/reports?status=open|closed                       → { reports }
  *   POST   /v1/admin/reports/status   { id, status }                  → 204
  *   POST   /v1/admin/reports/delete   { id }                          → 204
@@ -40,7 +43,7 @@ import { resetPasswordMessage, verificationCodeMessage, type Mailer } from './ma
 import { DEFAULT_PARAMS, hashPassword, verifyPassword, type ScryptParams } from './passwords.ts';
 import { RateLimiter } from './rate-limit.ts';
 
-export const API_VERSION = '1.3.1';
+export const API_VERSION = '1.4.0';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -266,6 +269,11 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     }
     const user = store.userById(session.user_id);
     if (!user) throw unauthorized();
+    // Zablokowane konto: sesje usuwa już blokada – to tylko zabezpieczenie na wypadek wyścigu.
+    if (user.blocked_at) {
+      store.deleteUserSessions(user.id);
+      throw unauthorized();
+    }
     if (t - session.last_used_at > SESSION_TOUCH) {
       store.touchSession(tokenHash, t, t + SESSION_TTL);
       noteCountry(user.id, req);
@@ -427,6 +435,10 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         if (!user || !ok) throw invalid();
         // Sprawdzanie hasła trwa – jeśli w tym czasie zostało zmienione, stare już nie loguje.
         if (store.userById(user.id)?.password_hash !== user.password_hash) throw invalid();
+        // O blokadzie mówimy dopiero po poprawnym haśle – obca osoba nie dowie się, że konto jest zablokowane.
+        if (user.blocked_at) {
+          throw new HttpError(403, 'account_blocked', `To konto jest zablokowane${user.blocked_reason ? ` (powód: ${user.blocked_reason})` : ''}. Jeśli to pomyłka, napisz do nas przez „Kontakt i zgłoszenia”.`);
+        }
         noteCountry(user.id, req);
         return { status: 200, body: { token: startSession(user.id), user: publicUser(user) } };
       }
@@ -451,7 +463,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         const email = parseEmail(body.email);
         limit(`forgot:${email}`, 3, HOUR);
         const user = store.userByEmail(email);
-        if (user) {
+        if (user && !user.blocked_at) {
           const token = randomBytes(32).toString('base64url');
           const t = now();
           store.createResetToken(sha256(token), user.id, t, t + RESET_TTL_MINUTES * MINUTE);
@@ -612,6 +624,8 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
           dataBytes: u.doc_bytes ?? 0,
           country: u.country,
           admin: u.is_admin === 1,
+          blockedAt: u.blocked_at ?? null,
+          blockedReason: u.blocked_reason ?? '',
         }));
         return { status: 200, body: { users } };
       }
@@ -643,6 +657,46 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         }
         store.deleteUser(user.id);
         return { status: 204 };
+      }
+
+      case 'POST /v1/admin/users/block': {
+        const admin = requireAdmin(req);
+        const body = await readJson(req, SMALL_BODY);
+        const user = userFromBody(body);
+        if (user.id === admin.id) throw new HttpError(400, 'bad_request', 'Nie możesz zablokować własnego konta.');
+        const reason = (typeof body.reason === 'string' ? body.reason : '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+        if ([...reason].length > 200) throw new HttpError(400, 'bad_request', 'Powód może mieć najwyżej 200 znaków.');
+        store.setBlocked(user.id, now(), reason);
+        store.deleteUserSessions(user.id);
+        store.deleteUserResetTokens(user.id);
+        return { status: 204 };
+      }
+
+      case 'POST /v1/admin/users/unblock': {
+        requireAdmin(req);
+        const user = userFromBody(await readJson(req, SMALL_BODY));
+        store.setBlocked(user.id, null, '');
+        return { status: 204 };
+      }
+
+      case 'POST /v1/admin/users/update': {
+        const admin = requireAdmin(req);
+        const body = await readJson(req, SMALL_BODY);
+        const user = userFromBody(body);
+        const t = now();
+        const name = body.name === undefined ? undefined : parseName(body.name);
+        const email = body.email === undefined ? undefined : parseEmail(body.email);
+        if (body.admin !== undefined && typeof body.admin !== 'boolean') throw new HttpError(400, 'bad_request', 'Nieprawidłowa wartość uprawnień.');
+        if (body.admin === false && user.id === admin.id) throw new HttpError(400, 'bad_request', 'Nie możesz odebrać uprawnień administratora sobie.');
+        if (email !== undefined && email !== user.email) {
+          if (!store.updateUserEmail(user.id, email, t)) throw new HttpError(409, 'email_taken', 'Inne konto ma już ten adres e-mail.');
+          // Link do nowego hasła wysłany na stary adres przestaje działać.
+          store.deleteUserResetTokens(user.id);
+        }
+        if (name !== undefined && name !== user.name) store.updateUserName(user.id, name, t);
+        if (typeof body.admin === 'boolean') store.setAdminById(user.id, body.admin);
+        const updated = store.userById(user.id)!;
+        return { status: 200, body: { user: { id: updated.id, email: updated.email, name: updated.name, admin: updated.is_admin === 1 } } };
       }
 
       case 'GET /v1/admin/reports': {

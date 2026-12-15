@@ -161,12 +161,13 @@ export function countries(users: StatUser[], now: number): CountryStat[] {
 
 /* ——— Filtry listy kont ——— */
 
-export type UserFilter = 'all' | 'active7' | 'new7' | 'inactive30';
+export type UserFilter = 'all' | 'active7' | 'new7' | 'inactive30' | 'blocked';
 export type UserSort = 'new' | 'active' | 'email';
 
 export interface FilterableUser extends StatUser {
   email: string;
   name: string;
+  blockedAt?: number | null;
 }
 
 export function filterUsers<T extends FilterableUser>(users: T[], opts: { q?: string; country?: string | null; filter?: UserFilter; sort?: UserSort }, now: number): T[] {
@@ -181,6 +182,8 @@ export function filterUsers<T extends FilterableUser>(users: T[], opts: { q?: st
         return now - u.createdAt < 7 * DAY;
       case 'inactive30':
         return u.lastUsedAt == null || now - u.lastUsedAt >= 30 * DAY;
+      case 'blocked':
+        return !!u.blockedAt;
       default:
         return true;
     }

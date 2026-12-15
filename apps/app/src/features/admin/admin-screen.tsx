@@ -14,7 +14,7 @@ import { SeriesFilter } from '@/components/size-grid';
 import { Card, Chip, Empty, IconButton, KV, Label, ListItem, PillButton, Screen, SectionLabel, Segmented, StackHeader, Text } from '@/components/ui';
 import { ACCOUNTS_ENABLED } from '@/config/site';
 import { refreshUser } from '@/features/account/account-actions';
-import { AccountsOff, FormCard, FormMessage } from '@/features/account/account-ui';
+import { AccountsOff, Checkbox, Field, FormCard, FormMessage } from '@/features/account/account-ui';
 import { ApiError } from '@/features/account/api';
 import { errorText } from '@/features/account/auth-flow';
 import { openAuthDialog } from '@/features/account/auth-dialog';
@@ -27,12 +27,15 @@ import { useTheme } from '@/theme/use-theme';
 import {
   accounts,
   adminDeleteReport,
+  adminBlockUser,
   adminDeleteUser,
   adminLogoutUser,
   adminReports,
   adminReportStatus,
   adminResetLink,
   adminSummary,
+  adminUnblockUser,
+  adminUpdateUser,
   adminUsers,
   ago,
   bytes,
@@ -336,7 +339,7 @@ function MapTab({ summary, users, onCountry }: { summary: AdminSummary; users: A
 
 /* ——— Konta (lista użytkowników) ——— */
 
-const PAGE = 50;
+const PAGE = 200;
 const FILTERS: Array<{ value: UserFilter; label: string }> = [
   { value: 'all', label: 'Wszystkie' },
   { value: 'active7', label: 'Aktywne' },
@@ -348,6 +351,7 @@ const FILTER_HINT: Record<UserFilter, string> = {
   active7: 'używane w ostatnich 7 dniach',
   new7: 'założone w ostatnich 7 dniach',
   inactive30: 'nieużywane od ponad 30 dni',
+  blocked: 'zablokowane',
 };
 const SORTS: Array<{ value: UserSort; label: string }> = [
   { value: 'new', label: 'Najnowsze' },
@@ -374,6 +378,7 @@ function Users({ users, country, onCountry, onReload, onRemoved }: { users: Admi
   );
   const found = useMemo(() => filterUsers(users, { q, country, filter, sort }, now), [users, q, country, filter, sort, now]);
   const filtered = !!q.trim() || country != null || filter !== 'all';
+  const blockedCount = users.filter((u) => u.blockedAt).length;
   const reset = () => setShown(PAGE);
 
   return (
@@ -388,6 +393,7 @@ function Users({ users, country, onCountry, onReload, onRemoved }: { users: Admi
         {SORTS.map((x) => (
           <Chip key={x.value} small label={x.label} on={sort === x.value} onPress={() => setSort(x.value)} />
         ))}
+        {blockedCount ? <Chip small label={`Zablokowane · ${blockedCount}`} on={filter === 'blocked'} onPress={() => (setFilter((f) => (f === 'blocked' ? 'all' : 'blocked')), reset())} /> : null}
       </View>
       <View style={styles.cardHead}>
         <Label>{filtered ? `Znaleziono: ${found.length} z ${users.length}${filter !== 'all' ? ` (${FILTER_HINT[filter]})` : ''}` : `Wszystkie konta: ${users.length}`}</Label>
@@ -415,11 +421,61 @@ function Users({ users, country, onCountry, onReload, onRemoved }: { users: Admi
 function UserItem({ user: u, open, onToggle, onDeleted, onChanged }: { user: AdminUser; open: boolean; onToggle: () => void; onDeleted: () => void; onChanged: () => void }) {
   const me = useAuthStore((s) => s.user?.id === u.id);
   const theme = useTheme();
+  const wide = useWide();
+  const active = !!u.lastUsedAt && Date.now() - u.lastUsedAt < 7 * DAY;
+  const blocked = !!u.blockedAt;
+
+  return (
+    <View style={{ gap: spacing.sm }}>
+    <ListItem onPress={onToggle} style={{ gap: spacing.sm, alignItems: 'stretch', flexDirection: 'column', ...(blocked ? { borderWidth: 1, borderColor: theme.danger } : {}) }}>
+      <View style={[styles.userRow, !wide && { flexDirection: 'column', alignItems: 'stretch', gap: 4 }]}>
+        <View style={[styles.userHead, wide && { flex: 1, minWidth: 0 }]}>
+          {blocked ? <View style={[styles.dot, { backgroundColor: theme.danger }]} /> : active ? <StatusDot status="good" /> : <View style={[styles.dot, { backgroundColor: theme.border }]} />}
+          <View style={{ flexShrink: 1, minWidth: 0 }}>
+            <Text variant="item" numberOfLines={1}>
+              {u.email}
+            </Text>
+            {u.name ? (
+              <Text variant="label" color="muted" numberOfLines={1}>
+                {u.name}
+              </Text>
+            ) : null}
+          </View>
+          {u.admin ? <Chip small label="admin" on /> : null}
+          {blocked ? <Chip small label="zablokowane" /> : null}
+        </View>
+        <Text variant="label" color="muted" numberOfLines={1} style={wide ? { width: 360, textAlign: 'right' } : undefined}>
+          {[`${flag(u.country)} ${countryName(u.country)}`, `od ${date(u.createdAt)}`, `aktywne: ${ago(u.lastUsedAt)}`].join(' · ')}
+        </Text>
+        <Text variant="label" style={wide ? { width: 90, textAlign: 'right' } : { display: 'none' }}>
+          {open ? 'Zwiń ▲' : 'Zarządzaj ▼'}
+        </Text>
+      </View>
+    </ListItem>
+      {open ? (
+        <Card>
+          <UserManage user={u} me={me} onDeleted={onDeleted} onChanged={onChanged} />
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+/** Zarządzanie kontem: dane konta, dostęp, blokada, usunięcie. */
+function UserManage({ user: u, me, onDeleted, onChanged }: { user: AdminUser; me: boolean; onDeleted: () => void; onChanged: () => void }) {
+  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  const [name, setName] = useState(u.name);
+  const [email, setEmail] = useState(u.email);
+  const [admin, setAdmin] = useState(u.admin);
+  const [blocking, setBlocking] = useState(false);
+  const [reason, setReason] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [confirm, setConfirm] = useState('');
+  const changed = name.trim() !== u.name || email.trim().toLowerCase() !== u.email || admin !== u.admin;
+  const danger = { backgroundColor: theme.danger, borderColor: theme.danger };
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -432,6 +488,16 @@ function UserItem({ user: u, open, onToggle, onDeleted, onChanged }: { user: Adm
     }
     setBusy(false);
   };
+  const save = () =>
+    run(async () => {
+      const patch: { name?: string; email?: string; admin?: boolean } = {};
+      if (name.trim() !== u.name) patch.name = name.trim();
+      if (email.trim().toLowerCase() !== u.email) patch.email = email.trim();
+      if (admin !== u.admin) patch.admin = admin;
+      await adminUpdateUser(u.id, patch);
+      setMsg({ kind: 'ok', text: patch.email ? 'Zapisane. Nowy adres służy od teraz do logowania – daj znać tej osobie.' : 'Zapisane.' });
+      onChanged();
+    });
   const makeLink = () =>
     run(async () => {
       const res = await adminResetLink(u.id);
@@ -443,12 +509,27 @@ function UserItem({ user: u, open, onToggle, onDeleted, onChanged }: { user: Adm
       } catch {
         // brak dostępu do schowka – link jest widoczny niżej
       }
-      setMsg({ kind: 'ok', text: `${copied ? 'Link skopiowany do schowka. ' : ''}Działa ${res.expiresInMinutes} minut – wyślij go tej osobie (np. e-mailem z ${u.email}).` });
+      setMsg({ kind: 'ok', text: `${copied ? 'Link skopiowany do schowka. ' : ''}Działa ${res.expiresInMinutes} minut – wyślij go tej osobie (np. e-mailem na ${u.email}).` });
     });
   const logoutAll = () =>
     run(async () => {
       await adminLogoutUser(u.id);
       setMsg({ kind: 'ok', text: 'Konto wylogowane na wszystkich urządzeniach.' });
+      onChanged();
+    });
+  const block = () =>
+    run(async () => {
+      await adminBlockUser(u.id, reason.trim());
+      setBlocking(false);
+      setLink(null);
+      setReason('');
+      setMsg({ kind: 'ok', text: 'Konto zablokowane – wylogowane wszędzie, nie można się na nie zalogować.' });
+      onChanged();
+    });
+  const unblock = () =>
+    run(async () => {
+      await adminUnblockUser(u.id);
+      setMsg({ kind: 'ok', text: 'Konto odblokowane – można się znów zalogować.' });
       onChanged();
     });
   const remove = () =>
@@ -458,50 +539,86 @@ function UserItem({ user: u, open, onToggle, onDeleted, onChanged }: { user: Adm
     });
 
   return (
-    <ListItem onPress={onToggle} style={{ gap: spacing.sm, alignItems: 'stretch', flexDirection: 'column' }}>
-      <View style={styles.userHead}>
-        {u.lastUsedAt && Date.now() - u.lastUsedAt < 7 * DAY ? <StatusDot status="good" /> : <View style={[styles.dot, { backgroundColor: theme.border }]} />}
-        <Text variant="item" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {u.email}
-        </Text>
-        {u.admin ? <Chip small label="admin" on /> : null}
+    <View style={{ gap: spacing.lg }}>
+      <View>
+        <KV label="Zalogowane urządzenia" value={String(u.sessions)} />
+        <KV label="Dane na koncie" value={u.dataBytes ? bytes(u.dataBytes) : 'brak'} />
+        <KV label="Ostatnia aktywność" value={u.lastUsedAt ? dateTime(u.lastUsedAt) : 'brak'} />
+        <KV label="Konto założone" value={dateTime(u.createdAt)} last={!u.blockedAt} />
+        {u.blockedAt ? <KV label="Zablokowane" value={`${dateTime(u.blockedAt)}${u.blockedReason ? ` – ${u.blockedReason}` : ''}`} last /> : null}
       </View>
-      <Text variant="label" color="muted" numberOfLines={2}>
-        {[u.name || null, `${flag(u.country)} ${countryName(u.country)}`, `od ${date(u.createdAt)}`, `aktywne: ${ago(u.lastUsedAt)}`].filter(Boolean).join(' · ')}
-      </Text>
-      {open ? (
-        <View style={{ gap: spacing.md, paddingTop: spacing.sm }}>
-          <View>
-            <KV label="Zalogowane urządzenia" value={String(u.sessions)} />
-            <KV label="Dane na koncie" value={u.dataBytes ? bytes(u.dataBytes) : 'brak'} />
-            <KV label="Ostatnia aktywność" value={u.lastUsedAt ? dateTime(u.lastUsedAt) : 'nigdy'} />
-            <KV label="Konto założone" value={dateTime(u.createdAt)} last />
-          </View>
-          {msg ? <FormMessage kind={msg.kind}>{msg.text}</FormMessage> : null}
-          {link ? (
-            <TextField value={link} readOnly accessibilityLabel="Link do nowego hasła" selectTextOnFocus style={{ fontSize: 12 }} />
-          ) : null}
-          <View style={styles.actions}>
-            <PillButton kind="secondary" title="Link do nowego hasła" onPress={() => void makeLink()} disabled={busy} />
-            <PillButton kind="secondary" title="Wyloguj wszędzie" onPress={() => void logoutAll()} disabled={busy || u.sessions === 0} />
-            {!me ? <PillButton kind="secondary" title="Usuń konto…" onPress={() => setConfirming((v) => !v)} disabled={busy} /> : null}
-          </View>
-          {confirming && !me ? (
+      {msg ? <FormMessage kind={msg.kind}>{msg.text}</FormMessage> : null}
+
+      <View style={{ gap: spacing.sm }}>
+        <Text variant="bodySemibold">Dane konta</Text>
+        <Field label="Nazwa" optional>
+          <TextField value={name} onChangeText={setName} placeholder="np. imię lub nazwa firmy" accessibilityLabel="Nazwa konta" maxLength={80} />
+        </Field>
+        <Field label="Adres e-mail (do logowania)">
+          <TextField value={email} onChangeText={setEmail} accessibilityLabel="Adres e-mail konta" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" />
+        </Field>
+        {me ? (
+          <Label>To Twoje konto – uprawnień administratora nie odbierzesz sam sobie.</Label>
+        ) : (
+          <Checkbox checked={admin} onChange={setAdmin} label="Administrator – dostęp do tego panelu">
+            <Text variant="label">Administrator – dostęp do tego panelu</Text>
+          </Checkbox>
+        )}
+        <PillButton title={busy ? 'Zapisuję…' : 'Zapisz zmiany'} onPress={() => void save()} disabled={busy || !changed || !email.trim()} style={{ alignSelf: 'flex-start' }} />
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <Text variant="bodySemibold">Dostęp</Text>
+        {link ? <TextField value={link} readOnly accessibilityLabel="Link do nowego hasła" selectTextOnFocus style={{ fontSize: 12 }} /> : null}
+        <View style={styles.actions}>
+          <PillButton kind="secondary" title="Link do nowego hasła" onPress={() => void makeLink()} disabled={busy || !!u.blockedAt} />
+          <PillButton kind="secondary" title="Wyloguj wszędzie" onPress={() => void logoutAll()} disabled={busy || u.sessions === 0} />
+        </View>
+      </View>
+
+      {!me ? (
+        <View style={{ gap: spacing.sm }}>
+          <Text variant="bodySemibold">Blokada</Text>
+          {u.blockedAt ? (
+            <>
+              <Label>Konto jest zablokowane: nie można się na nie zalogować. Dane zostają na serwerze.</Label>
+              <PillButton title={busy ? 'Odblokowuję…' : 'Odblokuj konto'} onPress={() => void unblock()} disabled={busy} style={{ alignSelf: 'flex-start' }} />
+            </>
+          ) : blocking ? (
+            <Card style={{ gap: spacing.md, borderWidth: 1, borderColor: theme.danger }}>
+              <Text variant="label">Osoba zostanie wylogowana na wszystkich urządzeniach i nie zaloguje się, dopóki nie odblokujesz konta. Dane zostają. Przy próbie logowania zobaczy, że konto jest zablokowane (i powód, jeśli go wpiszesz).</Text>
+              <TextField value={reason} onChangeText={setReason} placeholder="Powód (opcjonalnie), np. spam" accessibilityLabel="Powód blokady" maxLength={200} />
+              <View style={styles.actions}>
+                <PillButton title={busy ? 'Blokuję…' : 'Zablokuj konto'} onPress={() => void block()} disabled={busy} style={danger} />
+                <PillButton kind="secondary" title="Anuluj" onPress={() => setBlocking(false)} disabled={busy} />
+              </View>
+            </Card>
+          ) : (
+            <PillButton kind="secondary" title="Zablokuj konto…" onPress={() => setBlocking(true)} disabled={busy} style={{ alignSelf: 'flex-start' }} />
+          )}
+        </View>
+      ) : null}
+
+      {!me ? (
+        <View style={{ gap: spacing.sm }}>
+          <Text variant="bodySemibold">Usunięcie</Text>
+          {confirming ? (
             <Card style={{ gap: spacing.md, borderWidth: 1, borderColor: theme.danger }}>
               <Text variant="label">{`Usunięcie konta i jego danych z serwera jest nieodwracalne. Wpisz adres ${u.email}, aby potwierdzić.`}</Text>
               <TextField value={confirm} onChangeText={setConfirm} accessibilityLabel="Adres e-mail usuwanego konta" autoCapitalize="none" autoCorrect={false} placeholder={u.email} />
-              <PillButton
-                title={busy ? 'Usuwam…' : 'Usuń konto na zawsze'}
-                onPress={() => void remove()}
-                disabled={busy || confirm.trim().toLowerCase() !== u.email}
-                style={{ backgroundColor: theme.danger, borderColor: theme.danger }}
-              />
+              <View style={styles.actions}>
+                <PillButton title={busy ? 'Usuwam…' : 'Usuń konto na zawsze'} onPress={() => void remove()} disabled={busy || confirm.trim().toLowerCase() !== u.email} style={danger} />
+                <PillButton kind="secondary" title="Anuluj" onPress={() => setConfirming(false)} disabled={busy} />
+              </View>
             </Card>
-          ) : null}
-          {me ? <Label>To Twoje konto – usuniesz je w Profilu.</Label> : null}
+          ) : (
+            <PillButton kind="secondary" title="Usuń konto…" onPress={() => setConfirming(true)} disabled={busy} style={{ alignSelf: 'flex-start' }} />
+          )}
         </View>
-      ) : null}
-    </ListItem>
+      ) : (
+        <Label>To Twoje konto – usuniesz je w Profilu.</Label>
+      )}
+    </View>
   );
 }
 
@@ -606,5 +723,6 @@ const styles = StyleSheet.create({
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(127,127,127,0.35)' },
   share: { width: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
   userHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  userRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

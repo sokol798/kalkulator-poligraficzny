@@ -35,6 +35,9 @@ export interface AdminUser {
   dataBytes: number;
   country: string;
   admin: boolean;
+  /** Od kiedy konto jest zablokowane (ms); null = aktywne. */
+  blockedAt: number | null;
+  blockedReason: string;
 }
 
 export interface AdminReport {
@@ -56,6 +59,10 @@ export const adminUsers = async () => (await api<{ users: AdminUser[] }>('GET', 
 export const adminResetLink = (id: string) => api<{ link: string; expiresInMinutes: number }>('POST', '/v1/admin/users/reset-link', { token: token(), body: { id } });
 export const adminLogoutUser = (id: string) => api('POST', '/v1/admin/users/logout', { token: token(), body: { id } });
 export const adminDeleteUser = (id: string, confirm: string) => api('POST', '/v1/admin/users/delete', { token: token(), body: { id, confirm } });
+export const adminBlockUser = (id: string, reason: string) => api('POST', '/v1/admin/users/block', { token: token(), body: { id, reason } });
+export const adminUnblockUser = (id: string) => api('POST', '/v1/admin/users/unblock', { token: token(), body: { id } });
+export const adminUpdateUser = (id: string, patch: { name?: string; email?: string; admin?: boolean }) =>
+  api<{ user: { id: string; email: string; name: string; admin: boolean } }>('POST', '/v1/admin/users/update', { token: token(), body: { id, ...patch } });
 export const adminReports = (status: 'open' | 'closed') => api<{ reports: AdminReport[]; open: number; closed: number }>('GET', `/v1/admin/reports?status=${status}`, { token: token() });
 export const adminReportStatus = (id: number, status: 'open' | 'closed') => api('POST', '/v1/admin/reports/status', { token: token(), body: { id, status } });
 export const adminDeleteReport = (id: number) => api('POST', '/v1/admin/reports/delete', { token: token(), body: { id } });

@@ -44,7 +44,7 @@ switch (command) {
     const users = store.listUsers();
     if (!users.length) console.log('Brak kont.');
     for (const u of users) {
-      console.log(`${plain(u.email)}\t${plain(u.name) || '—'}\t${u.country || '—'}${u.is_admin ? '\tADMIN' : ''}\tutworzone ${date(u.created_at)}\tostatnio ${date(u.last_used_at)}\tdane ${u.doc_bytes ? `${Math.ceil(u.doc_bytes / 1024)} kB` : '—'}`);
+      console.log(`${plain(u.email)}\t${plain(u.name) || '—'}\t${u.country || '—'}${u.is_admin ? '\tADMIN' : ''}${u.blocked_at ? '\tZABLOKOWANE' : ''}\tutworzone ${date(u.created_at)}\tostatnio ${date(u.last_used_at)}\tdane ${u.doc_bytes ? `${Math.ceil(u.doc_bytes / 1024)} kB` : '—'}`);
     }
     break;
   }
