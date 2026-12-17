@@ -67,6 +67,8 @@ export interface CustomSheet {
   marginSides: number;
 }
 
+export type LayoutMode = 'simple' | 'mixed';
+
 export interface CalcInputs {
   width: number;
   height: number;
@@ -80,6 +82,11 @@ export interface CalcInputs {
   grammage: number;
   /** Margines górny (chwyt) dla tego obliczenia; null = z arkusza. */
   marginTop: number | null;
+  /**
+   * Ułożenie użytków: „simple” – wszystkie w jednym kierunku (łatwiejsze cięcie), „mixed” – część może być
+   * obrócona o 90°, gdy mieści się wtedy więcej. Brak = mieszane (starsze zapisy i linki).
+   */
+  layout?: LayoutMode;
   /** Naddatek w % dla tego obliczenia (używany, gdy włączony w ustawieniach). */
   wastePercent: number;
   /** Cena papieru za arkusz dla tego obliczenia. */
@@ -149,6 +156,7 @@ function inputsFromSettings(s: Settings): CalcInputs {
     customSheet: null,
     grammage: s.grammage,
     marginTop: null,
+    layout: 'mixed',
     wastePercent: s.wastePercent,
     pricePerSheet: s.pricePerSheet,
     printPerSheet: 0,

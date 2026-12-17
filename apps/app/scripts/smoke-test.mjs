@@ -193,6 +193,22 @@ check(page.url().endsWith('/wynik') && /Potrzebujesz/.test(direct) && /arkusz\S*
 await page.goBack();
 await page.waitForTimeout(500);
 check(page.url().endsWith('/poligraficzny') && !page.url().includes('?') && /Format użytku/.test(await page.innerText('body')), 'link do obliczenia: „wstecz” wraca do danych bez parametrów');
+// Ułożenie proste / mieszane: wizytówki 90 × 50 ze spadem 3 mm na SRA3 – 21 szt. prosto, 23 szt. w układzie mieszanym.
+await page.goto(`${calc}?w=90&h=50&b=3&q=1000&s=sh-sra3&u=p`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(700);
+const simpleResult = await page.innerText('body');
+check(page.url().endsWith('/wynik') && /21 na arkuszu/.test(simpleResult) && /Ułożenie\s*proste/.test(simpleResult), 'ułożenie proste z linku: 21 wizytówek na SRA3');
+await page.goBack();
+await page.waitForTimeout(500);
+check(
+  /Ułożenie na arkuszu/.test(await page.innerText('body')) && (await page.getByRole('radio', { name: 'Proste · 21 szt.' }).getAttribute('aria-checked')) === 'true' && (await page.getByRole('radio', { name: 'Mieszane · 23 szt.' }).count()) === 1,
+  'kalkulator: wybór ułożenia z liczbą użytków dla każdego wariantu',
+);
+await page.getByRole('radio', { name: 'Mieszane · 23 szt.' }).click();
+await page.getByRole('button', { name: 'Oblicz' }).click();
+await page.waitForTimeout(600);
+const mixedResult = await page.innerText('body');
+check(/23 na arkuszu/.test(mixedResult) && /Ułożenie\s*mieszane/.test(mixedResult), 'ułożenie mieszane: 23 wizytówki na SRA3');
 await page.goto(`${url}?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(900);
 const linked = await page.innerText('body');

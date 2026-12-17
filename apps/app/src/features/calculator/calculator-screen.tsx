@@ -5,11 +5,11 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { ChevronDown, ChevronRight, RefreshIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { ValueTile } from '@/components/value-tile';
-import { Card, Chip, Label, PillButton, Screen, Text } from '@/components/ui';
+import { Card, Chip, Label, PillButton, Screen, SectionLabel, Segmented, Text } from '@/components/ui';
 import { hasMemberAccess } from '@/features/account/members';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { summaryOf } from '@/features/calculator/use-auto-save';
-import { useCalculation } from '@/hooks/use-calculation';
+import { layoutUps, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
@@ -17,7 +17,7 @@ import { parseCalcLink } from '@/lib/calc-link';
 import { fmtDec, fmtInt } from '@/lib/format';
 import { BLEED_OPTIONS, BUILTIN_FORMATS, MARGIN_TOP_OPTIONS, QUICK_FORMAT_IDS, QUICK_GRAMMAGES } from '@/lib/library-data';
 import { RESULT_ROUTE } from '@/lib/nav';
-import { findFormat, findSheet, useAppStore } from '@/store/app-store';
+import { findFormat, findSheet, useAppStore, type LayoutMode } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -141,7 +141,64 @@ export function CalculatorScreen() {
     </Card>
   );
 
-  const leftColumn = (
+  // Spady i marginesy: obok siebie na szerokim ekranie, pod sobą na telefonie (chipy w jednym rzędzie).
+  const bleedCard = (
+    <Card style={wide ? styles.col : undefined}>
+      <Label>{t.calc.bleed(unit.unit)}</Label>
+      <View style={styles.chips}>
+        {BLEED_OPTIONS.map((b) => (
+          <Chip key={b} small label={unit.fmt(b)} on={inputs.bleed === b} onPress={() => setInput('bleed', b)} />
+        ))}
+        {otherField({
+          value: unit.toDisplay(inputs.bleed),
+          isCustom: customBleed,
+          onChange: (v) => setInput('bleed', unit.fromDisplay(v)),
+          decimals: unit.digits,
+          max: unit.toDisplay(50),
+          label: t.calc.bleed(unit.unit),
+        })}
+      </View>
+    </Card>
+  );
+  const marginsCard = (
+    <Card style={wide ? styles.col : undefined}>
+      <Label>{t.calc.margins(unit.unit)}</Label>
+      <View style={styles.chips}>
+        {MARGIN_TOP_OPTIONS.map((m) => (
+          <Chip key={m} small label={unit.fmt(m)} on={marginTop === m} onPress={() => setInput('marginTop', m)} />
+        ))}
+        {otherField({
+          value: unit.toDisplay(marginTop),
+          isCustom: customMargin,
+          onChange: (v) => setInput('marginTop', unit.fromDisplay(v)),
+          decimals: unit.digits,
+          max: unit.toDisplay(100),
+          label: t.calc.margins(unit.unit),
+        })}
+      </View>
+      <Label style={styles.hint}>{t.calc.marginsSides(unit.fmtWithUnit(calc.sheet.marginSides))}</Label>
+    </Card>
+  );
+
+  // Ułożenie: proste (jeden kierunek) albo mieszane (część obrócona) – przy każdym liczba użytków na arkuszu.
+  const layout: LayoutMode = inputs.layout === 'simple' ? 'simple' : 'mixed';
+  const fit = layoutUps(inputs, calc.sheet);
+  const layoutCard = (
+    <Card>
+      <Label>{t.calc.arrange}</Label>
+      <Segmented<LayoutMode>
+        value={layout}
+        onChange={(v) => setInput('layout', v)}
+        options={[
+          { value: 'simple', label: t.calc.arrangeCount(t.calc.arrangeSimple, fit.simple) },
+          { value: 'mixed', label: t.calc.arrangeCount(t.calc.arrangeMixed, fit.mixed) },
+        ]}
+      />
+      <Label style={styles.hint}>{fit.simple > 0 && fit.simple === fit.mixed ? t.calc.arrangeSame : layout === 'simple' ? t.calc.arrangeSimpleHint : t.calc.arrangeMixedHint}</Label>
+    </Card>
+  );
+
+  const form = (
     <>
       {formatCard}
 
@@ -151,7 +208,41 @@ export function CalculatorScreen() {
         <ValueTile label={t.calc.sheet} value={calc.sheet.name} sub={unit.fmtSize(calc.sheet.size.width, calc.sheet.size.height)} onPress={() => router.push('/pick-sheet')} accessibilityLabel={t.pickSheet.title} />
       </View>
 
-      {/* Cena za arkusz | Naddatek – kafelki */}
+      {/* Papier */}
+      <Card>
+        <Label>{t.calc.paper}</Label>
+        <View style={styles.chips}>
+          {QUICK_GRAMMAGES.map((g) => (
+            <Chip key={g} label={String(g)} on={inputs.grammage === g} onPress={() => setInput('grammage', g)} />
+          ))}
+          {otherField({
+            value: inputs.grammage,
+            isCustom: customGrammage,
+            onChange: (v) => setInput('grammage', v),
+            decimals: 0,
+            max: 1000,
+            label: t.calc.paper,
+            width: 72,
+          })}
+        </View>
+      </Card>
+
+      {wide ? (
+        <View style={styles.twoCol}>
+          {bleedCard}
+          {marginsCard}
+        </View>
+      ) : (
+        <>
+          {bleedCard}
+          {marginsCard}
+        </>
+      )}
+
+      {layoutCard}
+
+      {/* Opcjonalne: cena za arkusz | naddatek – te same kafelki co nakład i arkusz */}
+      <SectionLabel>{t.calc.optional}</SectionLabel>
       <View style={styles.twoCol}>
         <ValueTile
           label={t.calc.priceCard}
@@ -172,66 +263,6 @@ export function CalculatorScreen() {
           accessibilityLabel={t.calc.editWaste}
         />
       </View>
-    </>
-  );
-
-  const rightColumn = (
-    <>
-      {/* Papier */}
-      <Card>
-        <Label>{t.calc.paper}</Label>
-        <View style={styles.chips}>
-          {QUICK_GRAMMAGES.map((g) => (
-            <Chip key={g} label={String(g)} on={inputs.grammage === g} onPress={() => setInput('grammage', g)} />
-          ))}
-          {otherField({
-            value: inputs.grammage,
-            isCustom: customGrammage,
-            onChange: (v) => setInput('grammage', v),
-            decimals: 0,
-            max: 1000,
-            label: t.calc.paper,
-            width: 72,
-          })}
-        </View>
-      </Card>
-
-      {/* Spady | Marginesy */}
-      <View style={styles.twoCol}>
-        <Card style={styles.col}>
-          <Label>{t.calc.bleed(unit.unit)}</Label>
-          <View style={styles.chips}>
-            {BLEED_OPTIONS.map((b) => (
-              <Chip key={b} small label={unit.fmt(b)} on={inputs.bleed === b} onPress={() => setInput('bleed', b)} />
-            ))}
-            {otherField({
-              value: unit.toDisplay(inputs.bleed),
-              isCustom: customBleed,
-              onChange: (v) => setInput('bleed', unit.fromDisplay(v)),
-              decimals: unit.digits,
-              max: unit.toDisplay(50),
-              label: t.calc.bleed(unit.unit),
-            })}
-          </View>
-        </Card>
-        <Card style={styles.col}>
-          <Label>{t.calc.margins(unit.unit)}</Label>
-          <View style={styles.chips}>
-            {MARGIN_TOP_OPTIONS.map((m) => (
-              <Chip key={m} small label={unit.fmt(m)} on={marginTop === m} onPress={() => setInput('marginTop', m)} />
-            ))}
-            {otherField({
-              value: unit.toDisplay(marginTop),
-              isCustom: customMargin,
-              onChange: (v) => setInput('marginTop', unit.fromDisplay(v)),
-              decimals: unit.digits,
-              max: unit.toDisplay(100),
-              label: t.calc.margins(unit.unit),
-            })}
-          </View>
-          <Label style={{ fontSize: 12 }}>{t.calc.marginsSides(unit.fmtWithUnit(calc.sheet.marginSides))}</Label>
-        </Card>
-      </View>
 
       {showIssue && calc.issue ? (
         <Card accessibilityLiveRegion="polite" aria-live="polite">
@@ -247,9 +278,8 @@ export function CalculatorScreen() {
 
   return (
     <Screen footer="note" wide="medium" header={<ToolHeader active="calc" extra={toolMenu} />}>
-      {/* Jeden ciąg – wszystko pod sobą, także na komputerze. */}
-      {leftColumn}
-      {rightColumn}
+      {/* Jeden ciąg od najważniejszego: format, nakład i arkusz, papier, spady i marginesy, ułożenie, opcje. */}
+      {form}
     </Screen>
   );
 }
@@ -260,4 +290,5 @@ const styles = StyleSheet.create({
   times: { width: 20, textAlign: 'center', marginTop: 13 },
   twoCol: { flexDirection: 'row', gap: spacing.md },
   col: { flex: 1, minWidth: 0 },
+  hint: { fontSize: 12 },
 });

@@ -14,7 +14,7 @@ import { openMembersDialog } from '@/features/account/auth-dialog';
 import { hasMemberAccess } from '@/features/account/members';
 import { summaryOf } from '@/features/calculator/use-auto-save';
 import { useCurrentEntry } from '@/features/history/use-history';
-import { suggestSheet, useCalculation } from '@/hooks/use-calculation';
+import { layoutLabel, suggestSheet, useCalculation } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
@@ -90,6 +90,8 @@ export function ResultScreen() {
         <Fact label="Arkusz" value={`${calc.sheet.name} · ${unit.fmtSize(calc.sheet.size.width, calc.sheet.size.height)}`} />
         <Fact label="Papier" value={`${inputs.grammage} g/m²`} />
         <Fact label="Spad" value={unit.fmtWithUnit(inputs.bleed)} />
+        <Fact label="Marginesy" value={`${unit.fmt(calc.sheet.marginTop)} / ${unit.fmtWithUnit(calc.sheet.marginSides)}`} />
+        <Fact label="Ułożenie" value={layoutLabel(inputs)} />
         <Fact label="Naddatek" value={inputs.wastePercent > 0 ? `${String(inputs.wastePercent).replace('.', ',')} %` : 'bez naddatku'} />
       </View>
     </Card>

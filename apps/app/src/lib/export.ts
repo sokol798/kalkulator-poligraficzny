@@ -4,7 +4,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform, Share } from 'react-native';
 
-import { strategyLabel, type Calculation } from '@/hooks/use-calculation';
+import { layoutLabel, strategyLabel, type Calculation } from '@/hooks/use-calculation';
 import { calcLink } from '@/lib/calc-link';
 import { fmtDate, fmtDec, fmtInt, fmtNum } from '@/lib/format';
 import { useAppStore, type CalcInputs, type HistoryEntry } from '@/store/app-store';
@@ -72,6 +72,7 @@ export function cardSections(inputs: CalcInputs, c: Calculation): CardSection[] 
         { label: 'Arkusz', value: `${c.sheet.name} · ${size(c.sheet.size.width, c.sheet.size.height)}` },
         { label: 'Marginesy (chwyt / boki)', value: `${fmtNum(c.sheet.marginTop)} / ${fmtNum(c.sheet.marginSides)} mm` },
         { label: 'Użytki na arkuszu', value: layoutText(c) },
+        { label: 'Ułożenie', value: layoutLabel(inputs) },
         { label: 'Wykorzystanie arkusza', value: `${c.utilization} %` },
         { label: 'Ostatni arkusz nakładu', value: c.ups ? `${c.lastSheetUps} z ${c.ups} szt.` : '—' },
         { label: 'Cięcia gilotyną (szac.)', value: `${c.cuts} na arkusz` },

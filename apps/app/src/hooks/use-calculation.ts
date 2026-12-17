@@ -75,9 +75,21 @@ export function buildImpositionInput(inputs: CalcInputs, sheet: ResolvedSheet): 
     bleed: inputs.bleed,
     gutter: 0,
     margins: { top: sheet.marginTop, right: sheet.marginSides, bottom: sheet.marginSides, left: sheet.marginSides },
-    allowMixed: true,
+    allowMixed: inputs.layout !== 'simple',
   };
 }
+
+/** Ile użytków mieści się na arkuszu przy ułożeniu prostym i mieszanym – do wyboru ułożenia w kalkulatorze. */
+export function layoutUps(inputs: CalcInputs, sheet: ResolvedSheet): { simple: number; mixed: number } {
+  if (!(inputs.width > 0) || !(inputs.height > 0)) return { simple: 0, mixed: 0 };
+  return {
+    simple: upsOnSheet(buildImpositionInput({ ...inputs, layout: 'simple' }, sheet)),
+    mixed: upsOnSheet(buildImpositionInput({ ...inputs, layout: 'mixed' }, sheet)),
+  };
+}
+
+/** „proste” / „mieszane” – wybrane ułożenie (brak = mieszane). */
+export const layoutLabel = (inputs: Pick<CalcInputs, 'layout'>): string => (inputs.layout === 'simple' ? 'proste' : 'mieszane');
 
 export function roundSheets(n: number, rounding: Settings['rounding']): number {
   return rounding === 'ten' ? Math.ceil(n / 10) * 10 : n;

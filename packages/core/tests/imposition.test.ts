@@ -79,6 +79,27 @@ describe('calculateImposition – układ mieszany', () => {
     expect(r.candidates.every((c) => c.strategy !== 'mixed')).toBe(true);
   });
 
+  it('ułożenie proste i mieszane: wizytówki 90 × 50 na SRA3 – 21 i 23 szt.', () => {
+    const job = { sheet: { width: 320, height: 450 }, item: { width: 90, height: 50 }, bleed: 3, margins: { top: 5, right: 5, bottom: 5, left: 5 } };
+    const simple = calculateImposition(base({ ...job, allowMixed: false }));
+    const mixed = calculateImposition(base({ ...job, allowMixed: true }));
+    expect(simple.best?.ups).toBe(21);
+    expect(simple.best?.strategy).not.toBe('mixed');
+    expect(mixed.best?.ups).toBe(23);
+    expect(mixed.best?.strategy).toBe('mixed');
+  });
+
+  it('układ mieszany nigdy nie daje mniej użytków niż prosty', () => {
+    for (const [w, h] of [[148, 210], [210, 297], [105, 148], [99, 210], [90, 50], [100, 150], [55, 85]] as const) {
+      for (const [sw, sh] of [[707, 1000], [500, 707], [320, 450], [297, 420], [330, 487]] as const) {
+        const job = { sheet: { width: sw, height: sh }, item: { width: w, height: h }, bleed: 3 };
+        const simple = calculateImposition(base({ ...job, allowMixed: false })).best?.ups ?? 0;
+        const mixed = calculateImposition(base({ ...job, allowMixed: true })).best?.ups ?? 0;
+        expect(mixed).toBeGreaterThanOrEqual(simple);
+      }
+    }
+  });
+
   it('użytki nie nachodzą na siebie i mieszczą się w obszarze zadruku', () => {
     const input = base({
       sheet: { width: 700, height: 1000 },
