@@ -60,11 +60,11 @@ export function StatTile({ label, value, note }: { label: string; value: string;
 const shortDate = (t: number) => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
 const periodLabel = (start: number, unit: 'day' | 'week') => (unit === 'day' ? shortDate(start) : `${shortDate(start)} – ${shortDate(start + 6 * 86_400_000)}`);
 
-/** Górna granica osi: „ładna” liczba (1, 2, 4, 5, 10, 20, 50…) nie mniejsza niż największa wartość. */
+/** Górna granica osi: „ładna” parzysta liczba (4, 6, 10, 20, 40, 60, 100…) – środek osi to zawsze całe konta, nie 2,5. */
 export function niceTop(max: number): number {
   if (max <= 4) return 4;
   const pow = 10 ** Math.floor(Math.log10(max));
-  for (const m of [1, 2, 4, 5, 10]) if (m * pow >= max) return m * pow;
+  for (const m of [1, 2, 4, 6, 10]) if (m * pow >= max && (m * pow) % 2 === 0) return m * pow;
   return 10 * pow;
 }
 

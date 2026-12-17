@@ -51,7 +51,7 @@ export const t = {
     sheetsOf: (name: string, n: number) => `${plural(n, 'arkusz', 'arkusze', 'arkuszy')} ${name}`,
     perSheet: (n: number, util: number) => `· ${n} na arkuszu · ${util} %`,
     paperWeight: (kg: string) => `≈ ${kg} kg papieru`,
-    perPiece: (g: string, kg: string) => `· ${g} g / szt. · ${kg} kg nakład`,
+    perPiece: (g: string, kg: string) => `· ${g} g / szt. · nakład: ${kg} kg`,
     noFit: 'Użytek nie mieści się na tym arkuszu.',
     issues: {
       size: 'Podaj szerokość i wysokość użytku większe od zera.',
@@ -262,8 +262,8 @@ export const t = {
     sections: [
       ['Użytek ze spadami', 'Do wymiaru netto dodajemy spad z każdej strony: 148 × 210 ze spadem 3 mm to 154 × 216 mm.'],
       ['Obszar zadruku', 'Od arkusza odejmujemy margines górny (pas chwytu maszyny) oraz marginesy boczne i dolny. Na tym polu układamy użytki.'],
-      ['Najoszczędniejszy układ', 'Sprawdzamy ułożenie w pionie, w poziomie i układ mieszany (część użytków obrócona o 90°). Zawsze wybieramy wariant z największą liczbą użytków, czyli najmniejszą liczbą arkuszy.'],
-      ['Arkusze', 'Nakład dzielimy przez liczbę użytków i zaokrąglamy w górę (lub do pełnych 10, zależnie od ustawień). Ostatni arkusz bywa niepełny; pokazujemy jego zapełnienie w procentach.'],
+      ['Najoszczędniejszy układ', 'Sprawdzamy ułożenie w pionie, w poziomie i układ mieszany (część użytków obrócona o 90°) i wybieramy wariant z największą liczbą użytków. W kalkulatorze możesz wybrać ułożenie „Proste” – wszystkie użytki w jednym kierunku, prostsze cięcie; przy każdym ułożeniu widać, ile użytków się mieści.'],
+      ['Arkusze', 'Nakład dzielimy przez liczbę użytków i zaokrąglamy w górę (lub do pełnych 10, zależnie od ustawień). Ostatni arkusz bywa niepełny – karta zlecenia pokazuje, ile sztuk z niego wychodzi.'],
       ['Naddatek i zaokrąglanie', 'Naddatek liczymy od arkuszy netto (nie mniej niż minimum z ustawień). Przy zaokrąglaniu „do 10” zaokrąglamy sumę arkuszy do zakupu.'],
       ['Koszt papieru', 'Liczba arkuszy do zakupu × cena za arkusz. Koszt na sztukę = koszt papieru ÷ nakład. Nie obejmuje druku, farb ani obróbki.'],
       ['Mniej papieru', 'Po obliczeniu sprawdzamy arkusze tego samego typu (offset, cyfra, wielki format). Jeśli inny zużyje co najmniej 5 % mniej papieru w m², pokazujemy podpowiedź.'],

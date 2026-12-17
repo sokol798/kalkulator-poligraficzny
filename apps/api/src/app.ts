@@ -43,7 +43,7 @@ import { resetPasswordMessage, verificationCodeMessage, type Mailer } from './ma
 import { DEFAULT_PARAMS, hashPassword, verifyPassword, type ScryptParams } from './passwords.ts';
 import { RateLimiter } from './rate-limit.ts';
 
-export const API_VERSION = '1.4.1';
+export const API_VERSION = '1.4.2';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -254,6 +254,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     const token = `ds_${randomBytes(32).toString('base64url')}`;
     const t = now();
     store.createSession({ token_hash: sha256(token), user_id: userId, created_at: t, last_used_at: t, expires_at: t + SESSION_TTL }, MAX_SESSIONS);
+    store.touchUser(userId, t);
     return token;
   }
 
@@ -279,6 +280,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     }
     if (t - session.last_used_at > SESSION_TOUCH) {
       store.touchSession(tokenHash, t, t + SESSION_TTL);
+      store.touchUser(user.id, t);
       noteCountry(user.id, req);
     }
     return { user, tokenHash };

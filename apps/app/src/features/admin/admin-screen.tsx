@@ -444,10 +444,10 @@ function UserItem({ user: u, open, onToggle, onDeleted, onChanged }: { user: Adm
           {u.admin ? <Chip small label="admin" on /> : null}
           {blocked ? <Chip small label="zablokowane" /> : null}
         </View>
-        <Text variant="label" color="muted" numberOfLines={1} style={wide ? { width: 360, textAlign: 'right' } : undefined}>
+        <Text variant="label" color="muted" numberOfLines={wide ? 1 : 2} style={wide ? { width: 360, textAlign: 'right' } : undefined}>
           {[`${flag(u.country)} ${countryName(u.country)}`, `od ${date(u.createdAt)}`, `aktywne: ${ago(u.lastUsedAt)}`].join(' · ')}
         </Text>
-        <Text variant="label" style={wide ? { width: 90, textAlign: 'right' } : { display: 'none' }}>
+        <Text variant="label" style={wide ? { width: 90, textAlign: 'right' } : undefined}>
           {open ? 'Zwiń ▲' : 'Zarządzaj ▼'}
         </Text>
       </View>
@@ -590,7 +590,7 @@ function UserManage({ user: u, me, onDeleted, onChanged }: { user: AdminUser; me
               <TextField value={reason} onChangeText={setReason} placeholder="Powód (opcjonalnie), np. spam" accessibilityLabel="Powód blokady" maxLength={200} />
               <View style={styles.actions}>
                 <PillButton title={busy ? 'Blokuję…' : 'Zablokuj konto'} onPress={() => void block()} disabled={busy} style={danger} />
-                <PillButton kind="secondary" title="Anuluj" onPress={() => setBlocking(false)} disabled={busy} />
+                <PillButton kind="secondary" title="Anuluj" onPress={() => (setBlocking(false), setReason(''))} disabled={busy} />
               </View>
             </Card>
           ) : (
@@ -608,7 +608,7 @@ function UserManage({ user: u, me, onDeleted, onChanged }: { user: AdminUser; me
               <TextField value={confirm} onChangeText={setConfirm} accessibilityLabel="Adres e-mail usuwanego konta" autoCapitalize="none" autoCorrect={false} placeholder={u.email} />
               <View style={styles.actions}>
                 <PillButton title={busy ? 'Usuwam…' : 'Usuń konto na zawsze'} onPress={() => void remove()} disabled={busy || confirm.trim().toLowerCase() !== u.email} style={danger} />
-                <PillButton kind="secondary" title="Anuluj" onPress={() => setConfirming(false)} disabled={busy} />
+                <PillButton kind="secondary" title="Anuluj" onPress={() => (setConfirming(false), setConfirm(''))} disabled={busy} />
               </View>
             </Card>
           ) : (

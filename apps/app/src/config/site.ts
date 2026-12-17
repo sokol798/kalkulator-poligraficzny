@@ -14,9 +14,15 @@ export const SITE = {
   issuesUrl: 'https://github.com/sokol798/kalkulator-poligraficzny/issues',
   /** Firma, w której wynajmowany jest hosting strony i serwera kont (wymieniana w polityce prywatności). */
   accountsHost: 'OVHcloud',
+  /**
+   * Gdzie stoi serwer (zdanie w polityce prywatności: „serwer znajduje się …”). Po przeprowadzce do UE zmień na
+   * np. 'w Unii Europejskiej (Polska)'.
+   */
+  serverLocation:
+    'w Wielkiej Brytanii (Londyn); Wielka Brytania jest objęta decyzją Komisji Europejskiej stwierdzającą odpowiedni stopień ochrony danych osobowych (art. 45 RODO), więc przekazanie danych nie wymaga dodatkowych zabezpieczeń',
   /** Data wejścia w życie dokumentów. Zmień ją także przy włączaniu kont – treść dokumentów jest wtedy inna. */
   legalDate: '17 grudnia 2026 r.',
-  version: '1.37.0',
+  version: '1.38.0',
 } as const;
 
 /**

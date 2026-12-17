@@ -63,7 +63,6 @@ main() {
       grep -qxF "${f#./}" "$tmp/www/build-files.txt" 2>/dev/null || rm -f "$www/$f"
     done
   fi
-  cp "$tmp/ZRODLO" "$DIR/strona/ZRODLO"
   # Caddy zainstalowany na serwerze działa jako osobny użytkownik – pliki strony muszą być dla niego czytelne.
   chmod a+x "$DIR"
   chmod -R a+rX "$DIR/strona"
@@ -84,6 +83,11 @@ main() {
   else
     docker compose up -d --quiet-pull
   fi
+  # Numer wersji zapisujemy dopiero teraz, po udanym uruchomieniu serwera kont. Gdy budowanie się nie uda
+  # (brak miejsca, chwilowy brak sieci), następne uruchomienie za 10 minut spróbuje jeszcze raz.
+  cp "$tmp/ZRODLO" "$DIR/strona/ZRODLO"
+  chmod a+r "$DIR/strona/ZRODLO"
+
   # Po przebudowie poprzedni obraz serwera kont zostaje bez nazwy – usuwamy tylko nasze (etykieta z Dockerfile).
   if [ -n "$rebuild" ]; then
     docker image prune -f --filter label=pl.drukstudio.app=drukstudio-api >/dev/null 2>&1 || true

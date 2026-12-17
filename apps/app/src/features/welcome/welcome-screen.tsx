@@ -20,7 +20,7 @@ import { parseCalcLink } from '@/lib/calc-link';
 import { CALC_ROUTE } from '@/lib/nav';
 import { useWide, useWindowWidth } from '@/hooks/use-wide';
 import { useAppStore } from '@/store/app-store';
-import { layout, spacing } from '@/theme/tokens';
+import { layout, radius, spacing } from '@/theme/tokens';
 import { useAppColorScheme, useTheme } from '@/theme/use-theme';
 
 const HINTS: Record<ToolKey, string> = {
@@ -101,47 +101,37 @@ export function WelcomeScreen() {
               <Text variant="screenTitle" accessibilityRole="header" aria-level={1} style={styles.h1}>
                 Co dziś liczymy?
               </Text>
+              <Text variant="label" color="muted" style={{ textAlign: 'center' }}>
+                DrukStudio – bezpłatne kalkulatory dla drukarni, DTP i grafików.
+              </Text>
             </View>
 
-            {wide ? (
-              <View style={styles.cards}>
-                {rows.map((r) => (
-                  <Pressable
-                    key={r.key}
-                    onPress={r.open}
-                    accessibilityRole="link"
-                    accessibilityLabel={`${r.label}: ${r.hint}`}
-                    style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.card, { backgroundColor: theme.surface, borderColor: hovered ? theme.ink : theme.surface, opacity: pressed ? 0.7 : 1 }]}>
-                    <View style={[styles.cardIcon, { backgroundColor: theme.field }]}>{r.icon(theme.ink)}</View>
-                    {r.locked ? (
-                      <View style={styles.cardLock}>
-                        <LockIcon color={theme.muted} size={18} />
-                      </View>
-                    ) : null}
-                    <Text variant="item" style={styles.rowLabel}>
+            {/* Te same kafelki na każdej szerokości: na telefonie jeden pod drugim (ikona obok nazwy), szerzej – siatka. */}
+            <View style={wide ? styles.cards : styles.list}>
+              {rows.map((r) => (
+                <Pressable
+                  key={r.key}
+                  onPress={r.open}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${r.label}: ${r.hint}`}
+                  style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [wide ? styles.card : styles.row, { backgroundColor: theme.surface, borderColor: hovered ? theme.ink : theme.surface, opacity: pressed ? 0.7 : 1 }]}>
+                  <View style={[styles.cardIcon, { backgroundColor: theme.field }, wide && { marginBottom: 8 }]}>{r.icon(theme.ink)}</View>
+                  <View style={wide ? { gap: 6 } : { flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text variant="item" style={styles.rowLabel} numberOfLines={wide ? undefined : 1}>
                       {r.label}
                     </Text>
-                    <Text variant="label" color="muted">
+                    <Text variant="label" color="muted" numberOfLines={wide ? undefined : 2}>
                       {r.hint}
                     </Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : (
-              <View style={styles.list}>
-                {rows.map((r) => (
-                  <Pressable key={r.key} onPress={r.open} accessibilityRole="link" accessibilityLabel={`${r.label}: ${r.hint}`} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}>
-                    {r.icon(theme.muted)}
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text variant="item" style={styles.rowLabel} numberOfLines={1}>
-                        {r.label}
-                      </Text>
+                  </View>
+                  {r.locked ? (
+                    <View style={wide ? styles.cardLock : undefined}>
+                      <LockIcon color={theme.muted} size={18} />
                     </View>
-                    {r.locked ? <LockIcon color={theme.muted} size={17} /> : null}
-                  </Pressable>
-                ))}
-              </View>
-            )}
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
           </View>
 
           <Footer />
@@ -158,14 +148,14 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   topPill: { minHeight: layout.control, paddingHorizontal: 16 },
   main: { flex: 1, gap: spacing.md },
-  hero: { flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl },
+  hero: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingTop: 40, paddingBottom: spacing.xl },
   h1: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6, textAlign: 'center' },
-  list: { paddingHorizontal: spacing.sm, paddingBottom: spacing.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 52, paddingVertical: 6 },
+  list: { gap: spacing.md, paddingBottom: spacing.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 76, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   rowLabel: { fontSize: 17, lineHeight: 23 },
-  heroWide: { flex: 0, minHeight: 0, paddingTop: 72, paddingBottom: 32 },
+  heroWide: { paddingTop: 72, paddingBottom: 32 },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingBottom: spacing.xl },
-  card: { width: 'calc((100% - 20px) / 3)' as unknown as number, borderWidth: 1, borderRadius: 20, padding: 20, gap: 6, minHeight: 150 },
-  cardIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  card: { width: 'calc((100% - 20px) / 3)' as unknown as number, borderWidth: 1, borderRadius: radius.lg, padding: 20, minHeight: 150 },
+  cardIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   cardLock: { position: 'absolute', top: 20, right: 20 },
 });

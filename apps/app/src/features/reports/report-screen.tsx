@@ -109,7 +109,7 @@ export function ReportScreen() {
           <Text variant="small" color="muted">
             {viaMail
               ? `Otworzy się program pocztowy z gotową wiadomością na adres ${SITE.contactEmail}.`
-              : `Zgłoszenie zapisujemy na serwerze kont razem z e-mailem do odpowiedzi (jeśli go podasz) i nazwą strony, z której piszesz. Usuwamy je 90 dni po załatwieniu. Szczegóły – polityka prywatności. Wolisz e-mail? Napisz na ${SITE.contactEmail}.`}
+              : `Zgłoszenie zapisujemy na serwerze kont razem z e-mailem do odpowiedzi (jeśli go podasz) i nazwą strony, z której piszesz${user ? '; jesteś zalogowany, więc będzie też powiązane z Twoim kontem' : ''}. Usuwamy je 90 dni po załatwieniu. Szczegóły – polityka prywatności. Wolisz e-mail? Napisz na ${SITE.contactEmail}.`}
           </Text>
         </FormCard>
       )}

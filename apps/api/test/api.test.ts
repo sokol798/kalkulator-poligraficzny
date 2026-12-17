@@ -957,6 +957,10 @@ describe('panel administratora i zgłoszenia', () => {
     const again = (await ctx.call('POST', '/v1/auth/login', { body: { email: 'anna@example.com', password: 'nowe-haslo-anny' } })).json.token as string;
     assert.equal((await ctx.call('POST', '/v1/admin/users/logout', { token: admin, body: { id } })).status, 204);
     assert.equal((await ctx.call('GET', '/v1/me', { token: again })).status, 401);
+    // Po wylogowaniu konto nie ma sesji, ale data ostatniej aktywności zostaje (panel nie pokaże „nigdy”).
+    const afterLogout = (await ctx.call('GET', '/v1/admin/users', { token: admin })).json.users.find((u: { id: string }) => u.id === id);
+    assert.equal(afterLogout.sessions, 0);
+    assert.ok(afterLogout.lastUsedAt > 0);
 
     const noConfirm = await ctx.call('POST', '/v1/admin/users/delete', { token: admin, body: { id, confirm: 'inny@example.com' } });
     assert.equal(noConfirm.status, 400);

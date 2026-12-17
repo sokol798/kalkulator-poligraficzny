@@ -134,6 +134,8 @@ const USER_COLUMNS: Array<[string, string]> = [
   ['country', "TEXT NOT NULL DEFAULT ''"],
   ['blocked_at', 'INTEGER'],
   ['blocked_reason', "TEXT NOT NULL DEFAULT ''"],
+  // Ostatnia aktywność konta (logowanie, użycie sesji). Zapisana przy koncie, bo sesje znikają po wylogowaniu.
+  ['last_active_at', 'INTEGER'],
 ];
 
 /**
@@ -247,6 +249,11 @@ export class Store {
     }
   }
 
+  /** Odnotowuje aktywność konta (logowanie albo użycie sesji). */
+  touchUser(id: string, now: number): void {
+    this.sql('UPDATE users SET last_active_at = ? WHERE id = ?').run(now, id);
+  }
+
   setCountry(id: string, country: string): void {
     this.sql('UPDATE users SET country = ? WHERE id = ? AND country <> ?').run(country, id, country);
   }
@@ -267,7 +274,7 @@ export class Store {
     return this.sql(
       `SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.country, u.blocked_at, u.blocked_reason,
               (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id) AS sessions,
-              (SELECT MAX(last_used_at) FROM sessions s WHERE s.user_id = u.id) AS last_used_at,
+              NULLIF(MAX(COALESCE(u.last_active_at, 0), COALESCE((SELECT MAX(last_used_at) FROM sessions s WHERE s.user_id = u.id), 0)), 0) AS last_used_at,
               (SELECT LENGTH(CAST(data AS BLOB)) FROM documents d WHERE d.user_id = u.id) AS doc_bytes
        FROM users u ORDER BY u.created_at`,
     ).all() as never;
@@ -290,7 +297,7 @@ export class Store {
       users: one('SELECT COUNT(*) AS n FROM users'),
       newWeek: one('SELECT COUNT(*) AS n FROM users WHERE created_at > ?', week),
       newMonth: one('SELECT COUNT(*) AS n FROM users WHERE created_at > ?', month),
-      activeWeek: one('SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE last_used_at > ?', week),
+      activeWeek: one('SELECT COUNT(*) AS n FROM users u WHERE COALESCE(u.last_active_at, 0) > ? OR EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id AND s.last_used_at > ?)', week, week),
       sessions: one('SELECT COUNT(*) AS n FROM sessions'),
       documents: one('SELECT COUNT(*) AS n FROM documents'),
       openReports: one("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
