@@ -33,9 +33,17 @@ export interface Config {
 const DEFAULT_ORIGIN = 'https://drukstudio.site';
 const DEFAULT_APP_URL = 'https://drukstudio.site/';
 
-function flag(value: string | undefined, fallback: boolean): boolean {
+/**
+ * Włącznik z pliku ustawień. Nieznana wartość (np. literówka) nie wyłącza funkcji po cichu: zostaje ustawienie
+ * domyślne, a w dzienniku pojawia się ostrzeżenie (serwer startuje dalej – strona nie może przez to stanąć).
+ */
+function flag(value: string | undefined, fallback: boolean, name: string): boolean {
   if (value == null || value.trim() === '') return fallback;
-  return /^(1|true|yes|on|open)$/i.test(value.trim());
+  const v = value.trim().toLowerCase();
+  if (/^(1|true|yes|on|open|tak)$/.test(v)) return true;
+  if (/^(0|false|no|off|closed|nie)$/.test(v)) return false;
+  console.warn(`UWAGA: ${name} ma nieznaną wartość „${value.trim()}” – używam ustawienia domyślnego (${fallback ? 'włączone' : 'wyłączone'}). Wpisz 1 albo 0.`);
+  return fallback;
 }
 
 function int(value: string | undefined, fallback: number, name: string): number {
@@ -64,7 +72,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const user = (env.SMTP_USER ?? '').trim();
     const from = (env.MAIL_FROM ?? '').trim() || (user.includes('@') ? `DrukStudio <${user}>` : '');
     if (!from) throw new Error('Ustaw MAIL_FROM (np. DrukStudio <konta@twojadomena.pl>) – bez nadawcy nie da się wysyłać e-maili.');
-    smtp = { host: smtpHost, port, secure: flag(env.SMTP_SECURE, port === 465), user, pass: env.SMTP_PASS ?? '', from };
+    smtp = { host: smtpHost, port, secure: flag(env.SMTP_SECURE, port === 465, 'SMTP_SECURE'), user, pass: env.SMTP_PASS ?? '', from };
   }
 
   return {
@@ -73,10 +81,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: path.resolve(env.DATA_DIR ?? './data'),
     allowedOrigins: origins,
     appUrl,
-    trustProxy: flag(env.TRUST_PROXY, false),
+    trustProxy: flag(env.TRUST_PROXY, false, 'TRUST_PROXY'),
     smtp,
-    registrationOpen: flag(env.REGISTRATION, true),
-    emailVerification: smtp != null && flag(env.EMAIL_VERIFICATION, true),
+    registrationOpen: flag(env.REGISTRATION, true, 'REGISTRATION'),
+    emailVerification: smtp != null && flag(env.EMAIL_VERIFICATION, true, 'EMAIL_VERIFICATION'),
     maxDocBytes: int(env.MAX_DOC_KB, 1024, 'MAX_DOC_KB') * 1024,
   };
 }

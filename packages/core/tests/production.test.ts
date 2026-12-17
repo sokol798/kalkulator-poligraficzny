@@ -51,3 +51,13 @@ describe('papier', () => {
     expect(paperThicknessUm(130, 0.9)).toBe(117);
   });
 });
+
+describe('wycena – kwoty zgadzają się co do grosza', () => {
+  it('koszt + narzut = netto, netto + VAT = brutto', () => {
+    for (const [paper, print, pct] of [[92.37, 0.385, 17.5], [115.43, 0.07, 33], [10.01, 1.115, 12.3]] as const) {
+      const q = calculateQuote({ sheets: 209, quantity: 1000, paperCost: paper, printPerSheet: print, setupCost: 33.33, finishingCost: 0, marginPercent: pct, vatPercent: 23 });
+      expect(Math.round((q.totalCost + q.margin) * 100)).toBe(Math.round(q.net * 100));
+      expect(Math.round((q.net + q.vat) * 100)).toBe(Math.round(q.gross * 100));
+    }
+  });
+});

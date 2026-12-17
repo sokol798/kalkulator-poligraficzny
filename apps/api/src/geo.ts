@@ -183,8 +183,10 @@ export async function refreshGeo(geo: GeoIp, opts: { dataDir: string; file?: str
         try {
           await test.load(tmp);
         } catch (err) {
+          // Uszkodzony plik: zostajemy przy dotychczasowej bazie z dysku (wczytuje ją kod poniżej) i próbujemy starszy miesiąc.
           rmSync(tmp, { force: true });
-          throw err;
+          opts.log(`Baza krajów (adresy IP): pobrany plik ${path.basename(url)} jest uszkodzony – ${err instanceof Error ? err.message : String(err)}`);
+          continue;
         }
         renameSync(tmp, file);
         saved = true;
@@ -195,6 +197,7 @@ export async function refreshGeo(geo: GeoIp, opts: { dataDir: string; file?: str
         opts.log('Baza krajów (adresy IP): nie udało się pobrać – kraj użytkowników będzie nieznany. Ponowna próba za dobę.');
         return;
       }
+      if (!saved) opts.log(`Baza krajów (adresy IP): nie udało się pobrać nowej – używam dotychczasowej z ${new Date(statSync(file).mtimeMs).toISOString().slice(0, 10)}.`);
     }
     if (!geo.ready || (geo.fileDate ?? 0) < statSync(file).mtimeMs) await geo.load(file);
   } catch (err) {

@@ -268,7 +268,7 @@ const backToFolders = async () => {
   await page.waitForTimeout(400);
 };
 let conv = await openFolder('Piksele i DPI');
-check(conv.includes('2481×3508px') && page.url().includes('k=pixels'), 'przelicznik › Piksele i DPI: A4 w 300 dpi = 2481 × 3508 px');
+check(conv.includes('2480×3508px') && page.url().includes('k=pixels'), 'przelicznik › Piksele i DPI: A4 w 300 dpi = 2480 × 3508 px');
 await backToFolders();
 check(page.url().endsWith('/przelicznik') && (await page.innerText('body')).includes('Waga papieru'), 'przelicznik: powrót do folderów');
 conv = await openFolder('Jednostki');

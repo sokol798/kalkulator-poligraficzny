@@ -7,7 +7,7 @@ import { NumberField } from '@/components/number-field';
 import { Card, IconButton, Label, PillButton, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n/pl';
 import { CALC_ROUTE } from '@/lib/nav';
-import { fmtDec } from '@/lib/format';
+import { fmtDec, fmtRate, roundRate } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { layout, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -18,7 +18,7 @@ export function EditPriceScreen() {
   const theme = useTheme();
   const price = useAppStore((s) => s.inputs.pricePerSheet);
   const setInput = useAppStore((s) => s.setInput);
-  const set = (v: number) => setInput('pricePerSheet', Math.max(0, v));
+  const set = (v: number) => setInput('pricePerSheet', roundRate(Math.max(0, v)));
   const close = () => (router.canGoBack() ? router.back() : router.replace(CALC_ROUTE));
 
   return (
@@ -37,7 +37,7 @@ export function EditPriceScreen() {
         <Label>{t.calc.priceCard}</Label>
         <Label style={{ fontSize: 12 }}>{t.calc.priceHint}</Label>
         <View style={styles.row}>
-          <NumberField value={price} onChange={set} decimals={2} size="lg" placeholder={t.calc.pricePlaceholder} accessibilityLabel={t.calc.price} format={(n) => (n > 0 ? n.toFixed(2).replace('.', ',') : '')} />
+          <NumberField value={price} onChange={set} decimals={2} size="lg" placeholder={t.calc.pricePlaceholder} accessibilityLabel={t.calc.price} format={(n) => (n > 0 ? fmtRate(n).replace(/\s/g, '') : '')} />
           <Text variant="value" color="muted">
             {t.settings.pln}
           </Text>

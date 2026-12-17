@@ -48,7 +48,11 @@ export function evaluateTokens(tokens: (number | BasicOp)[]): number {
       out.push(NaN);
       return;
     }
-    out.push(op === '+' ? a + b : op === '−' ? a - b : op === '×' ? a * b : a / b);
+    // Porządkujemy wynik po każdym działaniu (nie tylko na końcu), żeby 0,1 + 0,2 − 0,3 dało 0, a nie 5,55e−17.
+    // Suma lub różnica znikomo mała względem składników to błąd zaokrągleń, nie wynik.
+    let r = op === '+' ? a + b : op === '−' ? a - b : op === '×' ? a * b : a / b;
+    if ((op === '+' || op === '−') && Math.abs(r) < Math.max(Math.abs(a), Math.abs(b)) * 1e-12) r = 0;
+    out.push(clean(r));
   };
   for (const t of tokens) {
     if (typeof t === 'number') out.push(t);

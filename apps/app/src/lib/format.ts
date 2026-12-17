@@ -21,6 +21,18 @@ export function dayBucket(ts: number, now = Date.now()): 'today' | 'yesterday' |
   return 'earlier';
 }
 
+/**
+ * Stawka „za arkusz”: co najmniej grosze, a gdy wpisano dokładniej – do 4 miejsc (0,385 zostaje 0,385, nie 0,39),
+ * żeby pokazywana cena była tą, z której liczymy.
+ */
+export function fmtRate(n: number): string {
+  if (!Number.isFinite(n)) return '';
+  return n.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+/** Stawkę przechowujemy z dokładnością do 4 miejsc, kwoty jednorazowe – do groszy. */
+export const roundRate = (n: number) => Math.round(n * 1e4) / 1e4;
+export const roundMoney = (n: number) => Math.round(n * 100) / 100;
+
 /** Polska odmiana liczebników: 1 arkusz, 2–4 arkusze, 5+ arkuszy (z wyjątkiem 12–14). */
 export function plural(n: number, one: string, few: string, many: string): string {
   const a = Math.abs(Math.trunc(n));

@@ -290,7 +290,8 @@ function applyMerged(merged: Doc): void {
 /* ——— Synchronizacja ——— */
 
 function expireSession(): void {
-  useAuthStore.setState({ token: null, user: null, rev: 0, status: 'idle', syncError: null, notice: 'Sesja wygasła. Zaloguj się ponownie – dane na tym urządzeniu zostały.' });
+  const s = useAuthStore.getState();
+  useAuthStore.setState({ token: null, user: null, dataOwner: s.dataOwner ?? s.user?.id ?? null, rev: 0, status: 'idle', syncError: null, notice: 'Sesja wygasła. Zaloguj się ponownie – dane na tym urządzeniu zostały.' });
 }
 
 /** Najważniejsze wpisy historii przy przekroczeniu limitu: oznaczone gwiazdką, potem najnowsze. */

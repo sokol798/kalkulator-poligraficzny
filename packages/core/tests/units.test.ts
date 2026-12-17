@@ -19,12 +19,12 @@ describe('przeliczanie długości', () => {
 });
 
 describe('DPI ↔ piksele', () => {
-  it('A4 w 300 dpi to 2481 × 3508 px', () => {
-    expect(mmToPx(210, 300)).toBe(2481);
+  it('A4 w 300 dpi to 2480 × 3508 px', () => {
+    expect(mmToPx(210, 300)).toBe(2480);
     expect(mmToPx(297, 300)).toBe(3508);
   });
   it('A4 ze spadem 3 mm w 300 dpi', () => {
-    expect(mmToPx(216, 300)).toBe(2552);
+    expect(mmToPx(216, 300)).toBe(2551);
     expect(mmToPx(303, 300)).toBe(3579);
   });
   it('1 cal przy 300 dpi to dokładnie 300 px', () => {

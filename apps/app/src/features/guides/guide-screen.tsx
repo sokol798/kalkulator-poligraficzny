@@ -69,8 +69,9 @@ function example(id: string): Example | null {
         title: 'Przykład: 200 stron, papier offsetowy 80 g/m²',
         rows: [
           ['Kartek (200 ÷ 2)', '100'],
-          ['Grubość kartki (80 g × wolumen 1,3)', '104 µm'],
-          ['Grzbiet bloku', `ok. ${fmtDec(spineThickness(200, 80, 1.3), 1)} mm`],
+          // Ten sam wolumen co chip „offset” w przeliczniku grubości (1,25) – przykład daje wynik jak narzędzie.
+          ['Grubość kartki (80 g × wolumen 1,25)', '100 µm'],
+          ['Grzbiet bloku', `ok. ${fmtDec(spineThickness(200, 80, 1.25), 1)} mm`],
         ],
         note: 'Sam blok, bez okładki i kleju – grubość okładki dolicza kalkulator po wyborze oprawy.',
       };

@@ -14,7 +14,7 @@ import { useUnit } from '@/hooks/use-unit';
 import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
 import { parseCalcLink } from '@/lib/calc-link';
-import { fmtDec, fmtInt } from '@/lib/format';
+import { fmtInt, fmtRate } from '@/lib/format';
 import { BLEED_OPTIONS, BUILTIN_FORMATS, MARGIN_TOP_OPTIONS, QUICK_FORMAT_IDS, QUICK_GRAMMAGES } from '@/lib/library-data';
 import { RESULT_ROUTE } from '@/lib/nav';
 import { findFormat, findSheet, useAppStore, type LayoutMode } from '@/store/app-store';
@@ -103,11 +103,12 @@ export function CalculatorScreen() {
   const customMargin = !MARGIN_TOP_OPTIONS.includes(marginTop);
 
   /** Pole „inne” w rzędzie chipów. */
-  const otherField = (opts: { value: number; isCustom: boolean; onChange: (v: number) => void; decimals: number; max?: number; label: string; width?: number }) => (
+  const otherField = (opts: { value: number; isCustom: boolean; onChange: (v: number) => void; decimals: number; min?: number; max?: number; label: string; width?: number }) => (
     <NumberField
       value={opts.isCustom ? opts.value : 0}
       onChange={opts.onChange}
       decimals={opts.decimals}
+      min={opts.min}
       max={opts.max}
       size="sm"
       pill
@@ -194,7 +195,13 @@ export function CalculatorScreen() {
           { value: 'mixed', label: t.calc.arrangeCount(t.calc.arrangeMixed, fit.mixed) },
         ]}
       />
-      <Label style={styles.hint}>{fit.simple > 0 && fit.simple === fit.mixed ? t.calc.arrangeSame : layout === 'simple' ? t.calc.arrangeSimpleHint : t.calc.arrangeMixedHint}</Label>
+      {fit.mixed === 0 && inputs.width > 0 && inputs.height > 0 ? (
+        <Text variant="small" color="danger">
+          {t.calc.noFit}
+        </Text>
+      ) : (
+        <Label style={styles.hint}>{fit.simple === fit.mixed ? t.calc.arrangeSame : layout === 'simple' ? t.calc.arrangeSimpleHint : t.calc.arrangeMixedHint}</Label>
+      )}
     </Card>
   );
 
@@ -220,6 +227,8 @@ export function CalculatorScreen() {
             isCustom: customGrammage,
             onChange: (v) => setInput('grammage', v),
             decimals: 0,
+            // Najlżejsze papiery (bibułka) mają kilkanaście g/m² – zero dawałoby wagę 0 kg bez ostrzeżenia.
+            min: 10,
             max: 1000,
             label: t.calc.paper,
             width: 72,
@@ -246,7 +255,7 @@ export function CalculatorScreen() {
       <View style={styles.twoCol}>
         <ValueTile
           label={t.calc.priceCard}
-          value={inputs.pricePerSheet > 0 ? fmtDec(inputs.pricePerSheet, 2) : '—'}
+          value={inputs.pricePerSheet > 0 ? fmtRate(inputs.pricePerSheet) : '—'}
           unit={inputs.pricePerSheet > 0 ? t.settings.pln : undefined}
           muted={!(inputs.pricePerSheet > 0)}
           sub={inputs.pricePerSheet > 0 ? undefined : t.calc.priceHint}

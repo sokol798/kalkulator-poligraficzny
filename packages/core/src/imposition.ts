@@ -53,6 +53,7 @@ function finalizeLayout(
   itemNet: Size,
   originX: number,
   originY: number,
+  sheet: Size,
 ): Candidate {
   const ups = grids.reduce((sum, g) => sum + g.cols * g.rows, 0);
   let maxX = originX;
@@ -64,7 +65,8 @@ function finalizeLayout(
   }
   const usedArea: Size = { width: round(maxX - originX, 3), height: round(maxY - originY, 3) };
   const netArea = ups * itemNet.width * itemNet.height;
-  const sheetArea = printable.width * printable.height;
+  // Wykorzystanie i odpad liczymy od całego arkusza (z marginesami i chwytem) – za taki papier płaci drukarnia.
+  const sheetArea = sheet.width * sheet.height;
   return {
     strategy,
     ups,
@@ -103,6 +105,7 @@ function gridLayout(
     input.item,
     originX,
     originY,
+    input.sheet,
   );
 }
 
@@ -135,7 +138,7 @@ function mixedLayouts(input: ImpositionInput, printable: Size, originX: number, 
         grid(originX, originY, cols, maxRows, a, g, main),
         grid(originX + usedW + g, originY, sCols, sRows, b, g, other),
       ];
-      results.push(finalizeLayout('mixed', grids, cols + sCols, Math.max(maxRows, sRows), printable, input.item, originX, originY));
+      results.push(finalizeLayout('mixed', grids, cols + sCols, Math.max(maxRows, sRows), printable, input.item, originX, originY, input.sheet));
     }
 
     // Wariant 2: pasek na dole (pełna szerokość), główna siatka ma `rows` wierszy.
@@ -149,7 +152,7 @@ function mixedLayouts(input: ImpositionInput, printable: Size, originX: number, 
         grid(originX, originY, maxCols, rows, a, g, main),
         grid(originX, originY + usedH + g, sCols, sRows, b, g, other),
       ];
-      results.push(finalizeLayout('mixed', grids, Math.max(maxCols, sCols), rows + sRows, printable, input.item, originX, originY));
+      results.push(finalizeLayout('mixed', grids, Math.max(maxCols, sCols), rows + sRows, printable, input.item, originX, originY, input.sheet));
     }
   }
   return results;

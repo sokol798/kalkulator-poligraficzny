@@ -720,10 +720,10 @@ describe('pierwszy krok okna logowania: czy konto z tym adresem istnieje', () =>
     assert.equal((await ctx.call('GET', '/v1/auth/lookup', { headers: from('1.1.1.3') })).status, 404);
   });
 
-  test('limit: 30 pytań na 15 minut z jednego adresu IP; inny adres pyta dalej', async () => {
+  test('limit: 15 pytań na 15 minut z jednego adresu IP; inny adres pyta dalej', async () => {
     const statuses: number[] = [];
-    for (let i = 0; i < 31; i++) statuses.push((await ctx.call('POST', '/v1/auth/lookup', { body: { email: `kto${i}@example.com` }, headers: from('2.2.2.2') })).status);
-    assert.deepEqual(statuses, [...Array<number>(30).fill(200), 429]);
+    for (let i = 0; i < 16; i++) statuses.push((await ctx.call('POST', '/v1/auth/lookup', { body: { email: `kto${i}@example.com` }, headers: from('2.2.2.2') })).status);
+    assert.deepEqual(statuses, [...Array<number>(15).fill(200), 429]);
     assert.equal((await ctx.call('POST', '/v1/auth/lookup', { body: { email: USER.email }, headers: from('2.2.2.3') })).status, 200);
     ctx.clock.now += 15 * 60_000 + 1;
     assert.equal((await ctx.call('POST', '/v1/auth/lookup', { body: { email: USER.email }, headers: from('2.2.2.2') })).status, 200);
@@ -990,6 +990,18 @@ describe('panel administratora i zgłoszenia', () => {
     assert.equal(ctx.store.userById(id)!.blocked_reason, '');
   });
 
+  test('zmiana adresu e-mail przez administratora wylogowuje dotychczasowe urządzenia', async () => {
+    const reg = await ctx.call('POST', '/v1/auth/register', { body: { email: 'zmiana@example.com', password: 'bardzo-dobre-haslo' }, headers: { 'X-Forwarded-For': '9.9.8.1' } });
+    const token = reg.json.token as string;
+    const id = ctx.store.userByEmail('zmiana@example.com')!.id;
+    assert.equal((await ctx.call('GET', '/v1/me', { token })).status, 200);
+    assert.equal((await ctx.call('POST', '/v1/admin/users/update', { token: admin, body: { id, name: 'Tylko nazwa' } })).status, 200);
+    assert.equal((await ctx.call('GET', '/v1/me', { token })).status, 200);
+    assert.equal((await ctx.call('POST', '/v1/admin/users/update', { token: admin, body: { id, email: 'nowy-adres@example.com' } })).status, 200);
+    assert.equal((await ctx.call('GET', '/v1/me', { token })).status, 401);
+    ctx.store.deleteUser(id);
+  });
+
   test('edycja konta: nazwa, adres e-mail, uprawnienia', async () => {
     const id = ctx.store.userByEmail('pierre@example.com')!.id;
     const self = ctx.store.userByEmail('szef@example.com')!.id;
@@ -1192,6 +1204,25 @@ describe('katalogi z danymi: uzytkownicy, baza, kopia', () => {
     store.close();
   });
 
+  test('porządki: pojedyncze dane bez konta znikają, masowych nie ruszamy (zniknięcie pliku kont)', () => {
+    const paths = storePaths(path.join(dir, 'sieroty'));
+    const store = new Store(paths);
+    const docs = () => store.stats().documents;
+    for (let i = 0; i < 20; i++) store.putDocument(`brak-konta-${i}`, 0, '{}', T0);
+    assert.equal(docs(), 20);
+    // 20 zapisów i żadnego konta: wygląda na utratę pliku kont – niczego nie kasujemy, zwracamy liczbę do ostrzeżenia.
+    assert.equal(store.cleanup(T0), 20);
+    assert.equal(docs(), 20);
+    store.close();
+
+    const paths2 = storePaths(path.join(dir, 'sierota'));
+    const store2 = new Store(paths2);
+    store2.putDocument('brak-konta', 0, '{}', T0);
+    assert.equal(store2.cleanup(T0), 0);
+    assert.equal(store2.stats().documents, 0);
+    store2.close();
+  });
+
   test('kopia powstaje raz na dobę, a starsze niż 30 dni znikają', () => {
     const paths = storePaths(path.join(dir, 'b'));
     const store = new Store(paths);
@@ -1202,13 +1233,16 @@ describe('katalogi z danymi: uzytkownicy, baza, kopia', () => {
     assert.ok(dailyBackup(store, paths.backupDir, T0 + DAY));
     assert.deepEqual(names(), ['2026-12-11_03-30-00', '2026-12-12_03-30-00']);
 
-    // Po 30 dniach od pierwszej kopii zostaje tylko druga (i nowa z tego dnia); obce pliki w katalogu są nietknięte.
+    // Trzy najnowsze kopie zostają zawsze, nawet gdy są starsze niż 30 dni; obce pliki w katalogu są nietknięte.
     writeFileSync(path.join(paths.backupDir, 'notatka.txt'), 'x');
     mkdirSync(path.join(paths.backupDir, 'moje'));
     assert.ok(dailyBackup(store, paths.backupDir, T0 + 30 * DAY + 1000));
-    assert.deepEqual(names(), ['2026-12-12_03-30-00', '2027-01-10_03-30-01']);
-    assert.deepEqual(pruneBackups(paths.backupDir, T0 + 100 * DAY), ['2026-12-12_03-30-00', '2027-01-10_03-30-01']);
-    assert.deepEqual(readdirSync(paths.backupDir).sort(), ['moje', 'notatka.txt']);
+    assert.deepEqual(names(), ['2026-12-11_03-30-00', '2026-12-12_03-30-00', '2027-01-10_03-30-01']);
+    // Czwarta kopia: najstarsza (ponad 30 dni) znika dopiero teraz, po udanym zrobieniu nowej.
+    assert.ok(dailyBackup(store, paths.backupDir, T0 + 31 * DAY + 2000));
+    assert.deepEqual(names(), ['2026-12-12_03-30-00', '2027-01-10_03-30-01', '2027-01-11_03-30-02']);
+    assert.deepEqual(pruneBackups(paths.backupDir, T0 + 100 * DAY), []);
+    assert.deepEqual(readdirSync(paths.backupDir).sort(), ['2026-12-12_03-30-00', '2027-01-10_03-30-01', '2027-01-11_03-30-02', 'moje', 'notatka.txt']);
     store.close();
   });
 });

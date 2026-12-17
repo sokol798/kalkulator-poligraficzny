@@ -6,14 +6,23 @@ import { useAuthStore } from './auth-store';
 import { syncNow } from './sync';
 
 function signIn(res: AuthResponse): void {
+  // Na urządzeniu zostały dane INNEGO konta (ktoś się wcześniej wylogował): nie łączymy ich z tym kontem –
+  // usuwamy je z urządzenia (są na koncie poprzedniej osoby). Dane gościa i tego samego konta łączymy jak dotąd.
+  const before = useAuthStore.getState();
+  const owner = before.dataOwner ?? before.user?.id ?? null;
+  if (owner && owner !== res.user.id) {
+    useAppStore.getState().clearLocalData();
+    useAuthStore.setState({ stamps: {}, deleted: {} });
+  }
   // rev 0 = pobierz dane konta w całości i połącz je z tym, co jest na urządzeniu.
-  useAuthStore.setState({ token: res.token, user: res.user, rev: 0, dirty: true, lastSyncedAt: null, status: 'idle', syncError: null, notice: null });
+  useAuthStore.setState({ token: res.token, user: res.user, dataOwner: res.user.id, rev: 0, dirty: true, lastSyncedAt: null, status: 'idle', syncError: null, notice: null });
   void syncNow();
 }
 
 function signOutLocally(): void {
   // Dane (historia, formaty, ustawienia) zostają na urządzeniu; zapomniane usunięcia nie przejdą na inne konto.
-  useAuthStore.setState({ token: null, user: null, rev: 0, dirty: false, deleted: {}, lastSyncedAt: null, status: 'idle', syncError: null, notice: null });
+  const s = useAuthStore.getState();
+  useAuthStore.setState({ token: null, user: null, dataOwner: s.dataOwner ?? s.user?.id ?? null, rev: 0, dirty: false, deleted: {}, lastSyncedAt: null, status: 'idle', syncError: null, notice: null });
 }
 
 /** Pierwszy krok logowania: czy konto z tym adresem e-mail już istnieje (wtedy pytamy o hasło, inaczej – zakładamy konto). */
@@ -65,13 +74,22 @@ export async function logout(everywhere = false): Promise<void> {
 export function clearDeviceData(): void {
   useAppStore.getState().clearLocalData();
   // Po wyczyszczeniu urządzenie jest „jak nowe” – po zalogowaniu przyjmie dane i ustawienia z konta.
-  useAuthStore.setState({ stamps: {}, deleted: {}, dirty: false });
+  useAuthStore.setState({ stamps: {}, deleted: {}, dirty: false, dataOwner: null });
 }
 
-/** To samo przy zalogowanym koncie: najpierw wylogowuje (inaczej usunięcie przeszłoby na konto); dane na koncie zostają. */
-export async function logoutAndClearDevice(): Promise<void> {
+/**
+ * To samo przy zalogowanym koncie: najpierw wylogowuje (inaczej usunięcie przeszłoby na konto); dane na koncie zostają.
+ * Gdy ostatnich zmian nie udało się wysłać na konto (brak internetu), nic nie usuwa i zwraca 'unsynced' –
+ * ekran pyta wtedy, czy usunąć mimo to (force).
+ */
+export async function logoutAndClearDevice(force = false): Promise<'done' | 'unsynced'> {
+  if (!force && useAuthStore.getState().dirty) {
+    await syncNow();
+    if (useAuthStore.getState().token && useAuthStore.getState().dirty) return 'unsynced';
+  }
   await logout();
   clearDeviceData();
+  return 'done';
 }
 
 /** Odświeża dane profilu (np. nazwę zmienioną na innym urządzeniu). Cicho pomija błędy sieci. */
@@ -100,6 +118,8 @@ export async function changePassword(currentPassword: string, newPassword: strin
 export async function deleteAccount(password: string): Promise<void> {
   await api('POST', '/v1/me/delete', { token: useAuthStore.getState().token, body: { password } });
   signOutLocally();
+  // Konta już nie ma – dane na urządzeniu nie należą do żadnego konta i dołączą do następnego, na które ktoś się zaloguje.
+  useAuthStore.setState({ dataOwner: null });
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {

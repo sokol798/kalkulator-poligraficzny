@@ -47,9 +47,12 @@ export function areaM2(size: { width: number; height: number }): number {
 
 /* ——— Rozdzielczość: DPI ↔ piksele ——— */
 
-/** Liczba pikseli potrzebna na długość `mm` przy rozdzielczości `dpi` (zaokrąglona w górę). */
+/**
+ * Liczba pikseli na długość `mm` przy rozdzielczości `dpi`, zaokrąglona do najbliższej całości –
+ * tak jak w programach graficznych i tabelach formatów (A4 w 300 dpi = 2480 × 3508 px).
+ */
 export function mmToPx(mm: number, dpi: number): number {
-  return Math.ceil(round((mm / 25.4) * dpi, 6));
+  return Math.round(round((mm / 25.4) * dpi, 6));
 }
 
 /** Długość w mm, którą zajmie `px` pikseli przy rozdzielczości `dpi`. */

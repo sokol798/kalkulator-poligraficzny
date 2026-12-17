@@ -71,7 +71,7 @@ export interface Layout {
   rows: number;
   /** Rozmieszczenie użytków (z uwzględnieniem spadu). */
   items: PlacedItem[];
-  /** Wykorzystanie powierzchni arkusza (0–1), liczone po użytkach netto. */
+  /** Wykorzystanie powierzchni całego arkusza (z marginesami) przez użytki netto, 0–1. */
   utilization: number;
   /** Powierzchnia odpadu w mm². */
   wasteArea: number;

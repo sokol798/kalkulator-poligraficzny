@@ -249,7 +249,7 @@ function PhotoTool() {
           <KV label={`Efektywne DPI na ${num(f.bw, 1)} × ${num(f.bh, 1)} mm`} value={`${num(best, 0)} dpi`} last />
         </View>
         <Text variant="bodySemibold" color={best >= f.dpi * 0.83 ? 'ink' : 'danger'}>
-          {best >= f.dpi
+          {Math.round(best) >= f.dpi
             ? '✓ Wystarczy do druku w tej rozdzielczości.'
             : best >= f.dpi * 0.83
               ? `≈ Na granicy: ${num(best, 0)} z ${f.dpi} dpi – zwykle akceptowalne, ale ostrość może być nieco słabsza.`

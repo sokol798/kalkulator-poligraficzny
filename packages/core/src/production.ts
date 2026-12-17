@@ -59,18 +59,21 @@ export interface QuoteResult {
 export function calculateQuote(q: QuoteInput): QuoteResult {
   const printCost = q.sheets * (q.sides === 2 ? 2 : 1) * Math.max(0, q.printPerSheet);
   const totalCost = Math.max(0, q.paperCost) + printCost + Math.max(0, q.setupCost) + Math.max(0, q.finishingCost);
-  const margin = (totalCost * Math.max(0, q.marginPercent)) / 100;
-  const net = totalCost + margin;
-  const vat = (net * Math.max(0, q.vatPercent)) / 100;
-  const gross = net + vat;
+  // Jak na fakturze: kwoty zaokrąglamy do groszy po kolei, żeby koszt + narzut = netto, a netto + VAT = brutto
+  // zgadzały się co do grosza z tym, co widać na ekranie i karcie zlecenia.
+  const cost = round(totalCost, 2);
+  const margin = round((cost * Math.max(0, q.marginPercent)) / 100, 2);
+  const net = round(cost + margin, 2);
+  const vat = round((net * Math.max(0, q.vatPercent)) / 100, 2);
+  const gross = round(net + vat, 2);
   const per = (v: number) => (q.quantity > 0 ? round(v / q.quantity, 4) : 0);
   return {
     printCost: round(printCost, 2),
-    totalCost: round(totalCost, 2),
-    margin: round(margin, 2),
-    net: round(net, 2),
-    vat: round(vat, 2),
-    gross: round(gross, 2),
+    totalCost: cost,
+    margin,
+    net,
+    vat,
+    gross,
     netPerPiece: per(net),
     grossPerPiece: per(gross),
   };

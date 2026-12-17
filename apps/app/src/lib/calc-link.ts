@@ -3,8 +3,8 @@
  * wkleić na forum albo wysłać klientowi. Otwarcie linku ustawia te same dane w kalkulatorze.
  */
 import { SITE } from '@/config/site';
-import { QUANTITY_MAX } from '@/lib/library-data';
-import type { CalcInputs } from '@/store/app-store';
+import { BUILTIN_SHEETS, QUANTITY_MAX } from '@/lib/library-data';
+import { useAppStore, type CalcInputs, type CustomSheet } from '@/store/app-store';
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -19,14 +19,26 @@ const str = (v: unknown, re: RegExp): string | undefined => {
   return typeof s === 'string' && re.test(s) ? s : undefined;
 };
 
+/**
+ * Arkusz z WŁASNEJ biblioteki nadawcy: odbiorca takiego arkusza nie ma, więc zapisujemy w linku jego wymiary
+ * i marginesy wprost (jak arkusz wpisany ręcznie), a nie wewnętrzny identyfikator.
+ */
+function ownSheetOf(i: CalcInputs): CustomSheet | null {
+  if (i.customSheet || BUILTIN_SHEETS.some((s) => s.id === i.sheetId)) return null;
+  const own = useAppStore.getState().sheets.find((s) => s.id === i.sheetId);
+  return own ? { width: own.width, height: own.height, marginTop: own.marginTop, marginSides: own.marginSides } : null;
+}
+
 export function calcLink(i: CalcInputs): string {
+  const ownSheet = ownSheetOf(i);
   const p = new URLSearchParams();
   p.set('w', String(i.width));
   p.set('h', String(i.height));
   if (i.formatId) p.set('f', i.formatId);
   p.set('b', String(i.bleed));
   p.set('q', String(i.quantity));
-  if (i.customSheet) p.set('cs', `${i.customSheet.width}x${i.customSheet.height}x${i.customSheet.marginTop}x${i.customSheet.marginSides}`);
+  const cs = i.customSheet ?? ownSheet ?? null;
+  if (cs) p.set('cs', `${cs.width}x${cs.height}x${cs.marginTop}x${cs.marginSides}`);
   else p.set('s', i.sheetId);
   if (i.marginTop != null) p.set('m', String(i.marginTop));
   // Ułożenie proste zapisujemy w linku; brak parametru = mieszane (tak działały starsze linki).
@@ -34,6 +46,14 @@ export function calcLink(i: CalcInputs): string {
   p.set('g', String(i.grammage));
   if (i.wastePercent > 0) p.set('n', String(i.wastePercent));
   if (i.pricePerSheet > 0) p.set('p', String(i.pricePerSheet));
+  // Wycena: druk za arkusz (pp), dwustronny (ps=2), przygotowanie (sc), obróbka (fc), narzut % (mp), VAT % (v).
+  if ((i.printPerSheet ?? 0) > 0) p.set('pp', String(i.printPerSheet));
+  if (i.printSides === 2) p.set('ps', '2');
+  if ((i.setupCost ?? 0) > 0) p.set('sc', String(i.setupCost));
+  if ((i.finishingCost ?? 0) > 0) p.set('fc', String(i.finishingCost));
+  if ((i.marginPercent ?? 0) > 0) p.set('mp', String(i.marginPercent));
+  const quoted = (i.printPerSheet ?? 0) > 0 || (i.setupCost ?? 0) > 0 || (i.finishingCost ?? 0) > 0 || (i.marginPercent ?? 0) > 0;
+  if (quoted) p.set('v', String(i.vatPercent ?? 23));
   return `${SITE.url}poligraficzny?${p.toString()}`;
 }
 
@@ -65,5 +85,13 @@ export function parseCalcLink(params: Params): Partial<CalcInputs> | null {
   if (g != null) out.grammage = g;
   out.wastePercent = num(params.n, 0, 100) ?? 0;
   out.pricePerSheet = num(params.p, 0, 100000) ?? 0;
+  // Wycena zawsze z linku (albo wyzerowana) – nigdy z poprzedniego obliczenia osoby, która link otwiera.
+  out.printPerSheet = num(params.pp, 0, 1_000_000) ?? 0;
+  out.printSides = str(params.ps, /^2$/) ? 2 : 1;
+  out.setupCost = num(params.sc, 0, 1_000_000) ?? 0;
+  out.finishingCost = num(params.fc, 0, 1_000_000) ?? 0;
+  out.marginPercent = num(params.mp, 0, 1000) ?? 0;
+  const vat = num(params.v, 0, 100);
+  if (vat != null) out.vatPercent = vat;
   return out;
 }

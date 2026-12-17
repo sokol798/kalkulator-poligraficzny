@@ -85,6 +85,9 @@ export function BasicCalculatorScreen() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target && /input|textarea/i.test(target.tagName)) return;
+      // Fokus na przycisku lub linku spoza klawiatury kalkulatora (menu, „Wyczyść”, boczne menu): Enter i spacja
+      // mają uruchomić ten przycisk, a nie „=”.
+      if (e.key === 'Enter' && target?.closest?.('button, a, [role="button"], [role="link"], [role="menuitem"]') && !target.closest('#klawiatura-kalkulatora')) return;
       const map: Record<string, string> = { '*': '×', x: '×', X: '×', '/': '÷', ':': '÷', '-': '−', '+': '+', '.': ',', ',': ',', Enter: '=', '=': '=', '%': '%', Backspace: '⌫', Escape: 'AC', Delete: 'AC' };
       const label = /^\d$/.test(e.key) ? e.key : map[e.key];
       if (!label) return;
@@ -151,7 +154,7 @@ export function BasicCalculatorScreen() {
           ) : null}
         </Pressable>
 
-        <View style={styles.pad}>
+        <View style={styles.pad} nativeID="klawiatura-kalkulatora">
           {keys.map((row, ri) => (
             <View key={ri} style={styles.row}>
               {row.map((k) => {

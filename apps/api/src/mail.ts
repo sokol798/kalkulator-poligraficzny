@@ -31,6 +31,10 @@ export function createMailer(smtp: SmtpConfig | null): Mailer {
     // Port 587 (STARTTLS): bez szyfrowania nie wysyłamy ani hasła do skrzynki, ani linków (wyjątek: poczta na tym samym komputerze).
     requireTLS: !smtp.secure && !['localhost', '127.0.0.1', '::1'].includes(smtp.host),
     auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
+    // Krótkie limity: przy awarii poczty osoba zakładająca konto szybko widzi komunikat zamiast czekać minutami.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
   return {
     enabled: true,

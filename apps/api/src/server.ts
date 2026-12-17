@@ -33,7 +33,13 @@ server.keepAliveTimeout = 65_000;
 // Porządki co godzinę i kopia zapasowa raz na dobę. Błąd (np. pełny dysk) nie może zatrzymać serwera.
 function tidy(): void {
   try {
-    store.cleanup(Date.now());
+    const orphans = store.cleanup(Date.now());
+    if (orphans) {
+      console.error(
+        `UWAGA: ${orphans} zapisów danych nie ma swojego konta – wygląda to na brakujący albo podmieniony plik kont (uzytkownicy/konta.db). ` +
+          'Niczego nie usuwam. Sprawdź dane i kopie zapasowe (drukstudio stan).',
+      );
+    }
   } catch (err) {
     console.error(`BŁĄD porządków w bazie: ${err instanceof Error ? err.message : String(err)}`);
   }

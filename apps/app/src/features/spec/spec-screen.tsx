@@ -168,9 +168,20 @@ function SpecTool() {
         ? '2 strony: zewnętrzna i wewnętrzna'
         : '2 strony w jednym PDF: awers, rewers';
   const pagesShort = isBook ? `${pages}${blank ? ` + ${blank} puste` : ''} + okładka` : sides === 1 ? '1 strona' : category === 'folded' ? '2: zewnętrzna i wewnętrzna' : '2: awers i rewers';
-  const colorText = colors === 'bw' ? 'tylko czerń (K) lub skala szarości' : colors === 'pantone' ? `CMYK + ${pantones} Pantone jako kolory dodatkowe` : method === 'large' ? 'CMYK (część drukarni przyjmie RGB)' : 'CMYK, bez RGB i kolorów dodatkowych';
+  // Lakier UV, złocenie, wykrojnik itp. to kolory dodatkowe – wtedy nie piszemy „bez kolorów dodatkowych”.
+  const finishSpots = chosenExtras.some((e) => e.spot);
+  const colorText =
+    colors === 'bw'
+      ? 'tylko czerń (K) lub skala szarości'
+      : colors === 'pantone'
+        ? `CMYK + ${pantones} Pantone jako kolory dodatkowe`
+        : method === 'large'
+          ? 'CMYK (część drukarni przyjmie RGB)'
+          : finishSpots
+            ? 'CMYK, bez RGB; kolory dodatkowe tylko na wykończenia (lista niżej)'
+            : 'CMYK, bez RGB i kolorów dodatkowych';
   const swLabel = SOFTWARE.find((x) => x.value === software)!.label;
-  const howToExport = exportHint(software, bleed, rules.pdf);
+  const howToExport = exportHint(software, bleed, rules.pdf, rules.dpi);
   const withPx = software === 'photoshop' || software === 'canva' || software === 'affinity';
 
   const printText = `${methodLabel}${paperLabel ? ` · ${paperLabel}` : ''}${lam !== 'none' ? ` · folia ${lamLabel}` : ''}`;

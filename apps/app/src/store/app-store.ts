@@ -145,6 +145,17 @@ interface AppState {
   removeEntry: (id: string) => void;
 }
 
+/**
+ * Limit historii: gdy wpisów jest za dużo, znikają najstarsze BEZ gwiazdki. Wpisy z gwiazdką (zapisane) zostają,
+ * dopóki same nie przekroczą limitu – ta sama reguła co przy synchronizacji konta.
+ */
+export function capHistory(list: HistoryEntry[], limit = HISTORY_LIMIT): HistoryEntry[] {
+  if (list.length <= limit) return list;
+  const rank = (h: HistoryEntry) => (h.starred ? 1e15 : 0) + h.createdAt;
+  const keep = new Set([...list].sort((a, b) => rank(b) - rank(a)).slice(0, limit).map((h) => h.id));
+  return list.filter((h) => keep.has(h.id));
+}
+
 function inputsFromSettings(s: Settings): CalcInputs {
   return {
     width: 148,
@@ -193,7 +204,8 @@ export const useAppStore = create<AppState>()(
       loadInputs: (inputs) => set({ inputs: { ...inputs }, currentEntryId: null }),
 
       setSetting: (key, value) => set((s) => ({ settings: { ...s.settings, [key]: value }, ...(key === 'rounding' || key === 'wasteMinSheets' ? { currentEntryId: null } : {}) })),
-      resetSettings: () => set({ settings: DEFAULT_SETTINGS }),
+      // Dane firmy (nazwa i kontakt na wydrukach) to nie „ustawienie obliczeń” – reset ich nie kasuje.
+      resetSettings: () => set((s) => ({ settings: { ...DEFAULT_SETTINGS, companyName: s.settings.companyName, companyContact: s.settings.companyContact } })),
       clearHistory: () => set((s) => ({ history: s.history.filter((h) => h.starred), currentEntryId: null })),
 
       clearLocalData: () => {
@@ -227,7 +239,7 @@ export const useAppStore = create<AppState>()(
           summary,
         };
         const rest = s.history.filter((h) => h.id !== id);
-        set({ history: [entry, ...rest].slice(0, HISTORY_LIMIT), currentEntryId: id });
+        set({ history: capHistory([entry, ...rest]), currentEntryId: id });
         return id;
       },
       toggleStar: (id) => set((s) => ({ history: s.history.map((h) => (h.id === id ? { ...h, starred: !h.starred } : h)) })),

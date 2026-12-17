@@ -17,6 +17,10 @@ const FILE_DATA = 'dane.db';
 
 /** Kopie zapasowe starsze niż tyle dni są usuwane (tyle obiecuje polityka prywatności). */
 export const BACKUP_DAYS = 30;
+/** Tyle najnowszych kopii zostaje zawsze, niezależnie od wieku (np. gdy nowe kopie przestały się udawać). */
+export const BACKUP_KEEP_MIN = 3;
+/** Powyżej tylu danych bez konta (i ponad 10 % wszystkich) porządki niczego nie kasują – patrz Store.cleanup. */
+export const ORPHAN_LIMIT = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Katalog jednej kopii: data i godzina (UTC), np. 2026-12-11_03-30-00. */
 const BACKUP_NAME = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/;
@@ -264,7 +268,7 @@ export class Store {
       `SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.country, u.blocked_at, u.blocked_reason,
               (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id) AS sessions,
               (SELECT MAX(last_used_at) FROM sessions s WHERE s.user_id = u.id) AS last_used_at,
-              (SELECT LENGTH(data) FROM documents d WHERE d.user_id = u.id) AS doc_bytes
+              (SELECT LENGTH(CAST(data AS BLOB)) FROM documents d WHERE d.user_id = u.id) AS doc_bytes
        FROM users u ORDER BY u.created_at`,
     ).all() as never;
   }
@@ -290,7 +294,7 @@ export class Store {
       sessions: one('SELECT COUNT(*) AS n FROM sessions'),
       documents: one('SELECT COUNT(*) AS n FROM documents'),
       openReports: one("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
-      dataBytes: one('SELECT SUM(LENGTH(data)) AS n FROM documents'),
+      dataBytes: one('SELECT SUM(LENGTH(CAST(data AS BLOB))) AS n FROM documents'),
       perDay: perDay.map((r) => ({ day: r.day, users: Number(r.users) })),
     };
   }
@@ -428,12 +432,22 @@ export class Store {
 
   /* ——— Porządki i administracja ——— */
 
-  /** Usuwa wygasłe sesje i kody, dane, po których nie ma już konta, oraz dawno zamknięte zgłoszenia. */
-  cleanup(now: number): void {
+  /**
+   * Usuwa wygasłe sesje i kody, dane, po których nie ma już konta, oraz dawno zamknięte zgłoszenia.
+   * Dane bez konta („sieroty”) to normalnie pojedyncze przypadki. Gdy jest ich dużo, plik kont najpewniej zniknął
+   * albo został podmieniony starszym (pomyłka przy odtwarzaniu, przeprowadzka) – wtedy NIC nie kasujemy
+   * i zwracamy liczbę sierot, żeby serwer zapisał ostrzeżenie. Zwraca 0, gdy wszystko w porządku.
+   */
+  cleanup(now: number): number {
     this.sql('DELETE FROM sessions WHERE expires_at <= ?').run(now);
     this.sql('DELETE FROM reset_tokens WHERE expires_at <= ?').run(now);
-    this.sql('DELETE FROM documents WHERE user_id NOT IN (SELECT id FROM users)').run();
+    const count = (sql: string) => Number((this.sql(sql).get() as { n: number }).n);
+    const orphans = count('SELECT COUNT(*) AS n FROM documents WHERE user_id NOT IN (SELECT id FROM users)');
+    const documents = count('SELECT COUNT(*) AS n FROM documents');
+    const suspicious = orphans > ORPHAN_LIMIT && orphans * 10 > documents;
+    if (orphans > 0 && !suspicious) this.sql('DELETE FROM documents WHERE user_id NOT IN (SELECT id FROM users)').run();
     this.sql("DELETE FROM reports WHERE status = 'closed' AND closed_at <= ?").run(now - REPORT_CLOSED_DAYS * DAY_MS);
+    return suspicious ? orphans : 0;
   }
 
   stats(): { users: number; sessions: number; documents: number } {
@@ -487,10 +501,11 @@ export function listBackups(backupDir: string): Array<{ name: string; time: numb
   return found.sort((a, b) => a.time - b.time);
 }
 
-/** Usuwa kopie starsze niż BACKUP_DAYS dni; zwraca nazwy usuniętych. */
+/** Usuwa kopie starsze niż BACKUP_DAYS dni, ale zawsze zostawia BACKUP_KEEP_MIN najnowszych; zwraca nazwy usuniętych. */
 export function pruneBackups(backupDir: string, now = Date.now()): string[] {
   const removed: string[] = [];
-  for (const { name, time } of listBackups(backupDir)) {
+  const all = listBackups(backupDir);
+  for (const { name, time } of all.slice(0, Math.max(0, all.length - BACKUP_KEEP_MIN))) {
     if (time >= now - BACKUP_DAYS * DAY_MS) continue;
     rmSync(path.join(backupDir, name), { recursive: true, force: true });
     removed.push(name);
@@ -503,8 +518,10 @@ export function pruneBackups(backupDir: string, now = Date.now()): string[] {
  * Zwraca ścieżkę nowej kopii albo null, gdy nie była potrzebna.
  */
 export function dailyBackup(store: Store, backupDir: string, now = Date.now()): string | null {
-  pruneBackups(backupDir, now);
   const last = listBackups(backupDir).at(-1);
   if (last && now - last.time < DAY_MS) return null;
-  return store.backup(backupDir, now);
+  // Stare kopie usuwamy dopiero PO udanej nowej – nieudana kopia (pełny dysk) nie zostawi serwera bez żadnej.
+  const dir = store.backup(backupDir, now);
+  pruneBackups(backupDir, now);
+  return dir;
 }

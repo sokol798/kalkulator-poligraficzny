@@ -29,6 +29,11 @@ interface AuthState {
   syncError: string | null;
   /** Komunikat dla ekranu logowania, np. o wygasłej sesji. */
   notice: string | null;
+  /**
+   * Id konta, do którego należą dane na tym urządzeniu (zostaje po wylogowaniu). Gdy zaloguje się INNE konto,
+   * dane poprzedniego nie mogą trafić na nowe – patrz signIn. null = dane gościa albo po usunięciu konta.
+   */
+  dataOwner?: string | null;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -44,12 +49,13 @@ export const useAuthStore = create<AuthState>()(
       status: 'idle',
       syncError: null,
       notice: null,
+      dataOwner: null,
     }),
     {
       name: 'printcalc-auth',
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ token: s.token, user: s.user, rev: s.rev, lastSyncedAt: s.lastSyncedAt, dirty: s.dirty, stamps: s.stamps, deleted: s.deleted }),
+      partialize: (s) => ({ token: s.token, user: s.user, rev: s.rev, lastSyncedAt: s.lastSyncedAt, dirty: s.dirty, stamps: s.stamps, deleted: s.deleted, dataOwner: s.dataOwner ?? s.user?.id ?? null }),
     },
   ),
 );

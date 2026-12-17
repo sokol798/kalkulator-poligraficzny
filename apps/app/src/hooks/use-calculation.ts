@@ -209,7 +209,8 @@ export function suggestSheet(inputs: CalcInputs, settings: Settings, allSheets: 
   let best: SheetSuggestion | null = null;
   for (const s of allSheets) {
     if (s.id === cur.id || s.group !== cur.group) continue;
-    const c = computeCalculation({ ...inputs, sheetId: s.id, customSheet: null }, settings, allSheets.filter((x) => !x.builtin), '');
+    // Liczymy tak, jak zadziała „Użyj”: z marginesem tego arkusza, bez ręcznie ustawionego chwytu.
+    const c = computeCalculation({ ...inputs, sheetId: s.id, customSheet: null, marginTop: null }, settings, allSheets.filter((x) => !x.builtin), '');
     if (c.issue || c.grossSheets === 0) continue;
     const a = area(s.width, s.height) * c.grossSheets;
     const saving = Math.round((1 - a / curArea) * 100);

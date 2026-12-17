@@ -131,7 +131,11 @@ export function SettingsBody({ embedded }: { embedded?: boolean }) {
   // Przy zalogowanym koncie „usuń z urządzenia” najpierw wylogowuje – inaczej usunięcie przeszłoby na konto.
   const clearDevice = () =>
     account
-      ? confirm('Wylogujemy Cię i usuniemy z tego urządzenia historię, zapisane zlecenia, własne formaty i ustawienia. Dane zapisane na koncie zostaną.', () => void logoutAndClearDevice())
+      ? confirm('Wylogujemy Cię i usuniemy z tego urządzenia historię, zapisane zlecenia, własne formaty i ustawienia. Dane zapisane na koncie zostaną.', () => {
+          void logoutAndClearDevice().then((result) => {
+            if (result === 'unsynced') confirm('Ostatnie zmiany nie trafiły na konto (brak połączenia albo błąd serwera). Jeśli usuniesz dane teraz, te zmiany przepadną. Usunąć mimo to?', () => void logoutAndClearDevice(true));
+          });
+        })
       : confirm('Usunąć historię, zapisane zlecenia, własne formaty i ustawienia kalkulatora?', clearDeviceData);
   const open = (item: string) => () => router.push(`/settings/${item}` as never);
   const contact = () => void Linking.openURL(`mailto:${SITE.contactEmail}`).catch(() => (Platform.OS === 'web' ? globalThis.alert?.(`Napisz na: ${SITE.contactEmail}`) : Alert.alert('Kontakt', SITE.contactEmail)));

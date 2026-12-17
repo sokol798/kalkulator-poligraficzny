@@ -31,6 +31,9 @@ export function SheetPreview({ result, maxWidth, maxHeight, numbered, onPress, a
   const h = sheet.height * scale;
   const gap = 1;
   const fontSize = Math.max(8, Math.min(14, (layout?.items[0]?.width ?? 50) * scale * 0.25));
+  // Kierunek większości użytków ma kolor podstawowy; obrócone o 90° (układ mieszany) – wyraźnie inny.
+  const portraits = layout?.items.filter((it) => it.orientation === 'portrait').length ?? 0;
+  const main = portraits * 2 >= (layout?.items.length ?? 0) ? 'portrait' : 'landscape';
 
   const svg = (
     <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
@@ -44,7 +47,7 @@ export function SheetPreview({ result, maxWidth, maxHeight, numbered, onPress, a
         const iw = Math.max(1, it.width * scale - gap);
         const ih = Math.max(1, it.height * scale - gap);
         return (
-          <Rect key={`r${i}`} x={x} y={y} width={iw} height={ih} rx={1} fill={it.orientation === 'portrait' ? theme.previewItem : theme.previewItemAlt} />
+          <Rect key={`r${i}`} x={x} y={y} width={iw} height={ih} rx={1} fill={it.orientation === main ? theme.previewItem : theme.previewItemAlt} />
         );
       })}
       {numbered && (layout?.ups ?? 0) <= 100

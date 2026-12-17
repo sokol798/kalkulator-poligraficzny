@@ -131,8 +131,13 @@ export function ResultScreen() {
         <View style={[styles.previewBox, { backgroundColor: theme.field }]}>
           <SheetPreview result={calc.imposition} maxWidth={wide ? 320 : 260} maxHeight={wide ? 260 : 200} accessibilityLabel={t.calc.preview} />
           <Text variant="label" color="muted" style={{ textAlign: 'center' }}>
-            {`${calc.sheet.name} · ${layoutText(calc)} · ${calc.utilization} %`}
+            {`${calc.sheet.name} · ${layoutText(calc)}`}
           </Text>
+          {calc.imposition.best?.strategy === 'mixed' ? (
+            <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
+              Użytki w innym odcieniu są obrócone o 90°.
+            </Text>
+          ) : null}
         </View>
         <View style={styles.lines}>
           <ResultLine main={`${calc.ups} na arkuszu`} sub={`wykorzystanie ${calc.utilization} %`} />

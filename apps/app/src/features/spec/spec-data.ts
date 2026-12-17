@@ -74,7 +74,7 @@ export const SOFTWARE: { value: Software; label: string }[] = [
 ];
 
 /** Jak wyeksportować plik w wybranym programie (krótko, z nazwami opcji z polskich wersji/angielskich). */
-export function exportHint(sw: Software, bleed: number, pdf: string): string | null {
+export function exportHint(sw: Software, bleed: number, pdf: string, dpi = 300): string | null {
   const preset = pdf.includes('X-1a') && !pdf.startsWith('PDF/X-4') ? 'PDF/X-1a:2001' : 'PDF/X-4:2008';
   const b = `${String(bleed).replace('.', ',')} mm`;
   switch (sw) {
@@ -83,7 +83,7 @@ export function exportHint(sw: Software, bleed: number, pdf: string): string | n
     case 'illustrator':
       return `Zapisz jako › Adobe PDF, ustawienie [${preset}]; Znaczniki i spady: spad ${b}; fonty osadzone lub zamienione na krzywe.`;
     case 'photoshop':
-      return `Dokument od początku w CMYK i 300 dpi, w wymiarze ze spadem; zapisz jako Photoshop PDF [${preset}] lub TIFF ze spłaszczonymi warstwami. Tekst trzymaj w polu bezpiecznym.`;
+      return `Dokument od początku w CMYK i ${dpi} dpi, w wymiarze ze spadem; zapisz jako Photoshop PDF [${preset}] lub TIFF ze spłaszczonymi warstwami. Tekst trzymaj w polu bezpiecznym.`;
     case 'affinity':
       return `Plik › Eksportuj › PDF, ustawienie „PDF (do druku)” lub ${preset.replace(':2008', '').replace(':2001', '')}; zaznacz „Uwzględnij spad” (${b}).`;
     case 'canva':

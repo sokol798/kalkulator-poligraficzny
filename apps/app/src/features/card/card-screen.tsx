@@ -106,6 +106,11 @@ export function CardScreen() {
       <Text variant="label" color="muted" style={{ textAlign: 'center' }}>
         {`${calc.sheet.name} · ${layoutText(calc)} · ${calc.utilization} %`}
       </Text>
+      {calc.imposition.best?.strategy === 'mixed' ? (
+        <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
+          Użytki w innym odcieniu są obrócone o 90°.
+        </Text>
+      ) : null}
     </View>
   );
 

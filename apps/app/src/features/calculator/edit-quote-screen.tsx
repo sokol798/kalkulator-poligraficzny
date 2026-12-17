@@ -8,7 +8,7 @@ import { Card, Chip, IconButton, KV, Label, PillButton, Row, Screen, Text } from
 import { useCalculation } from '@/hooks/use-calculation';
 import { CALC_ROUTE } from '@/lib/nav';
 import { printLabel } from '@/lib/export';
-import { fmtDec, fmtInt } from '@/lib/format';
+import { fmtDec, fmtInt, fmtRate, roundMoney, roundRate } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -16,6 +16,9 @@ import { useTheme } from '@/theme/use-theme';
 const VATS = [23, 8, 5, 0];
 const zl = (n: number, d = 2) => `${fmtDec(n, d)} zł`;
 const money = (n: number) => (n > 0 ? n.toFixed(2).replace('.', ',') : '');
+/** Stawki „za arkusz” pokazujemy tak dokładnie, jak je wpisano (do 4 miejsc); kwoty jednorazowe – w groszach. */
+const rate = (n: number) => (n > 0 ? fmtRate(n).replace(/\s/g, '') : '');
+const PER_SHEET = new Set(['printPerSheet', 'pricePerSheet']);
 
 export function EditQuoteScreen() {
   const theme = useTheme();
@@ -28,7 +31,7 @@ export function EditQuoteScreen() {
   const field = (label: string, hint: string, key: 'printPerSheet' | 'setupCost' | 'finishingCost' | 'pricePerSheet', unit = 'zł') => (
     <Row title={label} hint={hint}>
       <View style={styles.inline}>
-        <NumberField value={inputs[key] ?? 0} onChange={(v) => setInput(key, v)} decimals={2} max={1_000_000} size="md" width={110} placeholder="0,00" format={money} accessibilityLabel={label} />
+        <NumberField value={inputs[key] ?? 0} onChange={(v) => setInput(key, PER_SHEET.has(key) ? roundRate(v) : roundMoney(v))} decimals={2} max={1_000_000} size="md" width={110} placeholder="0,00" format={PER_SHEET.has(key) ? rate : money} accessibilityLabel={label} />
         <Label>{unit}</Label>
       </View>
     </Row>

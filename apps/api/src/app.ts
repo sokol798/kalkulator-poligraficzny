@@ -43,7 +43,7 @@ import { resetPasswordMessage, verificationCodeMessage, type Mailer } from './ma
 import { DEFAULT_PARAMS, hashPassword, verifyPassword, type ScryptParams } from './passwords.ts';
 import { RateLimiter } from './rate-limit.ts';
 
-export const API_VERSION = '1.4.0';
+export const API_VERSION = '1.4.1';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -114,6 +114,9 @@ class HttpError extends Error {
 
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+/** Do dziennika nie trafiają adresy e-mail – także te cytowane w błędach serwera pocztowego. */
+export const redactEmails = (text: string) => text.replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, '[adres]');
 
 function publicUser(user: UserRow) {
   return { id: user.id, email: user.email, name: user.name, createdAt: user.created_at, ...(user.is_admin ? { admin: true } : {}) };
@@ -331,7 +334,8 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
       // Pierwszy krok rejestracji w oknie „Zaloguj się | Zarejestruj się”: czy adres ma już konto (okno przechodzi do logowania), czy formularz
       // nowego konta. To samo zdradza już rejestracja („konto istnieje”), więc pilnujemy tu tylko tempa pytań.
       case 'POST /v1/auth/lookup': {
-        limit(`lookup:${ip}`, 30, 15 * MINUTE);
+        limit(`lookup:${ip}`, 15, 15 * MINUTE);
+        limit(`lookup-day:${ip}`, 100, 24 * HOUR);
         const body = await readJson(req, SMALL_BODY);
         const email = parseEmail(body.email);
         return { status: 200, body: { exists: store.userByEmail(email) != null } };
@@ -357,7 +361,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
           await mailer.send(verificationCodeMessage(email, code, CODE_TTL_MINUTES));
         } catch (err) {
           if (pending.get(email) === entry) pending.delete(email);
-          log(`BŁĄD wysyłki e-maila: ${err instanceof Error ? err.message : String(err)}`);
+          log(`BŁĄD wysyłki e-maila: ${redactEmails(err instanceof Error ? err.message : String(err))}`);
           throw new HttpError(502, 'mail_failed', 'Nie udało się wysłać kodu na ten adres. Sprawdź adres i spróbuj ponownie za chwilę.');
         }
         return { status: 202, body: { verification: { sent: true, expiresInMinutes: CODE_TTL_MINUTES, digits: 4 } } };
@@ -469,7 +473,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
           store.createResetToken(sha256(token), user.id, t, t + RESET_TTL_MINUTES * MINUTE);
           // Wysyłka w tle – odpowiedź jest taka sama i równie szybka niezależnie od tego, czy konto istnieje.
           void mailer.send(resetPasswordMessage(user.email, resetLink(config.appUrl, token), RESET_TTL_MINUTES)).catch((err: unknown) => {
-            log(`BŁĄD wysyłki e-maila: ${err instanceof Error ? err.message : String(err)}`);
+            log(`BŁĄD wysyłki e-maila: ${redactEmails(err instanceof Error ? err.message : String(err))}`);
           });
         }
         return { status: 202, body: { ok: true } };
@@ -690,8 +694,10 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         if (body.admin === false && user.id === admin.id) throw new HttpError(400, 'bad_request', 'Nie możesz odebrać uprawnień administratora sobie.');
         if (email !== undefined && email !== user.email) {
           if (!store.updateUserEmail(user.id, email, t)) throw new HttpError(409, 'email_taken', 'Inne konto ma już ten adres e-mail.');
-          // Link do nowego hasła wysłany na stary adres przestaje działać.
+          // Link do nowego hasła wysłany na stary adres przestaje działać, a dotychczasowe urządzenia są wylogowane
+          // (adres zmienia się zwykle po utracie skrzynki albo przejęciu konta). Własnej sesji admin nie traci.
           store.deleteUserResetTokens(user.id);
+          if (user.id !== admin.id) store.deleteUserSessions(user.id);
         }
         if (name !== undefined && name !== user.name) store.updateUserName(user.id, name, t);
         if (typeof body.admin === 'boolean') store.setAdminById(user.id, body.admin);

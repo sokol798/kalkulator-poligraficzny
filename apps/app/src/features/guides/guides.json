@@ -33,7 +33,7 @@
       "Odczytaj arkusze netto, naddatek i liczbę arkuszy do zakupu."
     ],
     "faq": [
-      ["Dlaczego liczbę arkuszy zaokrągla się w górę?", "Nie da się wydrukować części arkusza. Ostatni arkusz bywa niepełny – kalkulator pokazuje, w ilu procentach jest wykorzystany."],
+      ["Dlaczego liczbę arkuszy zaokrągla się w górę?", "Nie da się wydrukować części arkusza. Ostatni arkusz bywa niepełny – karta zlecenia pokazuje, ile sztuk z niego wychodzi."],
       ["Jak liczony jest naddatek?", "Jako procent od arkuszy netto, ale nie mniej niż ustawione minimum w arkuszach. Dzięki temu krótkie nakłady też mają zapas na narząd."],
       ["Czy druk dwustronny zmienia liczbę arkuszy?", "Nie – awers i rewers drukuje się na tym samym arkuszu. W wycenie wybierz „2 strony”, a koszt druku zostanie policzony za obie strony."]
     ],

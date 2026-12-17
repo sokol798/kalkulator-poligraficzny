@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backspace, clear, clearLabel, equals, formatEntry, formatNumber, initialBasicState, inputDecimal, inputDigit, inputOp, percent, toggleSign, type BasicCalcState } from '../src';
+import { evaluateTokens, backspace, clear, clearLabel, equals, formatEntry, formatNumber, initialBasicState, inputDecimal, inputDigit, inputOp, percent, toggleSign, type BasicCalcState } from '../src';
 
 /** Wpisuje sekwencję klawiszy, np. '2+3*4='. */
 function press(keys: string, s: BasicCalcState = initialBasicState()): BasicCalcState {
@@ -99,5 +99,16 @@ describe('kalkulator klasyczny – przypadki brzegowe', () => {
     expect(formatNumber(1e21)).toBe('1e+21');
     expect(formatNumber(1.5e-7)).toBe('1,5e−7');
     expect(formatNumber(1e-7)).toBe('1e−7');
+  });
+});
+
+describe('kalkulator klasyczny – łańcuch działań bez błędów zaokrągleń', () => {
+  it('0,1 + 0,2 − 0,3 = 0', () => {
+    expect(evaluateTokens([0.1, '+', 0.2, '−', 0.3])).toBe(0);
+    expect(evaluateTokens([1.1, '+', 2.2, '−', 3.3])).toBe(0);
+  });
+  it('kwoty z groszami', () => {
+    expect(evaluateTokens([8.62, '+', 16.4, '−', 25.01])).toBe(0.01);
+    expect(evaluateTokens([0.1, '×', 3])).toBe(0.3);
   });
 });

@@ -6,7 +6,7 @@ import { Platform, Share } from 'react-native';
 
 import { layoutLabel, strategyLabel, type Calculation } from '@/hooks/use-calculation';
 import { calcLink } from '@/lib/calc-link';
-import { fmtDate, fmtDec, fmtInt, fmtNum } from '@/lib/format';
+import { fmtDate, fmtDec, fmtInt, fmtNum, fmtRate } from '@/lib/format';
 import { useAppStore, type CalcInputs, type HistoryEntry } from '@/store/app-store';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -20,7 +20,7 @@ export function companyHeader(): { name: string; contact: string } {
 /** „Druk (209 ark. × 2 str. × 0,50 zł)” – dwustronny liczy obie strony arkusza. */
 export function printLabel(inputs: CalcInputs, sheets: number): string {
   const sides = inputs.printSides === 2 ? ' × 2 str.' : '';
-  return `Druk (${fmtInt(sheets)} ark.${sides} × ${fmtDec(inputs.printPerSheet ?? 0, 2)} zł)`;
+  return `Druk (${fmtInt(sheets)} ark.${sides} × ${fmtRate(inputs.printPerSheet ?? 0)} zł)`;
 }
 
 export interface CardRow {
@@ -92,7 +92,7 @@ export function cardSections(inputs: CalcInputs, c: Calculation): CardSection[] 
   ];
   const costs: CardRow[] = [];
   if (c.cost != null) {
-    costs.push({ label: `Papier (${fmtInt(c.grossSheets)} × ${fmtDec(inputs.pricePerSheet, 2)} zł)`, value: `${fmtDec(c.cost, 2)} zł` });
+    costs.push({ label: `Papier (${fmtInt(c.grossSheets)} × ${fmtRate(inputs.pricePerSheet)} zł)`, value: `${fmtDec(c.cost, 2)} zł` });
     if (!c.quote) costs.push({ label: 'Papier na 1 szt.', value: `${fmtDec(c.costPerPiece ?? 0, (c.costPerPiece ?? 0) < 0.1 ? 4 : 2)} zł`, strong: true });
   }
   const q = c.quote;
