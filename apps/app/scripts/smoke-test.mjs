@@ -201,10 +201,10 @@ check(page.url().endsWith('/wynik') && /21 na arkuszu/.test(simpleResult) && /U�
 await page.goBack();
 await page.waitForTimeout(500);
 check(
-  /Ułożenie na arkuszu/.test(await page.innerText('body')) && (await page.getByRole('radio', { name: 'Proste · 21 szt.' }).getAttribute('aria-checked')) === 'true' && (await page.getByRole('radio', { name: 'Mieszane · 23 szt.' }).count()) === 1,
-  'kalkulator: wybór ułożenia z liczbą użytków dla każdego wariantu',
+  /Ułożenie na arkuszu/.test(await page.innerText('body')) && (await page.getByRole('radio', { name: 'Proste', exact: true }).getAttribute('aria-checked')) === 'true' && (await page.getByRole('radio', { name: 'Mieszane', exact: true }).count()) === 1,
+  'kalkulator: wybór ułożenia proste / mieszane',
 );
-await page.getByRole('radio', { name: 'Mieszane · 23 szt.' }).click();
+await page.getByRole('radio', { name: 'Mieszane', exact: true }).click();
 await page.getByRole('button', { name: 'Oblicz' }).click();
 await page.waitForTimeout(600);
 const mixedResult = await page.innerText('body');

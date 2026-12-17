@@ -19,7 +19,6 @@ export const t = {
     arrange: 'Ułożenie na arkuszu',
     arrangeSimple: 'Proste',
     arrangeMixed: 'Mieszane',
-    arrangeCount: (name: string, n: number) => (n > 0 ? `${name} · ${n} szt.` : name),
     arrangeSimpleHint: 'Wszystkie użytki w jednym kierunku – najprostsze cięcie.',
     arrangeMixedHint: 'Część użytków obrócona o 90°, gdy dzięki temu mieści się więcej.',
     arrangeSame: 'Na tym arkuszu oba ułożenia dają tyle samo użytków.',

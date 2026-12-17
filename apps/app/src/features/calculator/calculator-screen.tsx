@@ -181,7 +181,7 @@ export function CalculatorScreen() {
     </Card>
   );
 
-  // Ułożenie: proste (jeden kierunek) albo mieszane (część obrócona) – przy każdym liczba użytków na arkuszu.
+  // Ułożenie: proste (jeden kierunek) albo mieszane (część obrócona). Liczbę użytków pokazuje wynik.
   const layout: LayoutMode = inputs.layout === 'simple' ? 'simple' : 'mixed';
   const fit = layoutUps(inputs, calc.sheet);
   const layoutCard = (
@@ -191,8 +191,8 @@ export function CalculatorScreen() {
         value={layout}
         onChange={(v) => setInput('layout', v)}
         options={[
-          { value: 'simple', label: t.calc.arrangeCount(t.calc.arrangeSimple, fit.simple) },
-          { value: 'mixed', label: t.calc.arrangeCount(t.calc.arrangeMixed, fit.mixed) },
+          { value: 'simple', label: t.calc.arrangeSimple },
+          { value: 'mixed', label: t.calc.arrangeMixed },
         ]}
       />
       {fit.mixed === 0 && inputs.width > 0 && inputs.height > 0 ? (
