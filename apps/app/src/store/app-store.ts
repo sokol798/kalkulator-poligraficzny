@@ -82,6 +82,8 @@ export interface CalcInputs {
   grammage: number;
   /** Margines górny (chwyt) dla tego obliczenia; null = z arkusza. */
   marginTop: number | null;
+  /** Marginesy boczne i dolny dla tego obliczenia; null lub brak = z arkusza (starsze zapisy). */
+  marginSides?: number | null;
   /**
    * Ułożenie użytków: „simple” – wszystkie w jednym kierunku (łatwiejsze cięcie), „mixed” – część może być
    * obrócona o 90°, gdy mieści się wtedy więcej. Brak = mieszane (starsze zapisy i linki).
@@ -167,6 +169,7 @@ function inputsFromSettings(s: Settings): CalcInputs {
     customSheet: null,
     grammage: s.grammage,
     marginTop: null,
+    marginSides: null,
     layout: 'mixed',
     wastePercent: s.wastePercent,
     pricePerSheet: s.pricePerSheet,
@@ -198,8 +201,8 @@ export const useAppStore = create<AppState>()(
           inputs: { ...s.inputs, width: f.width, height: f.height, formatId: f.id, bleed: f.bleed ?? s.settings.bleed },
           currentEntryId: null,
         })),
-      applySheet: (sheetId) => set((s) => ({ inputs: { ...s.inputs, sheetId, customSheet: null, marginTop: null }, currentEntryId: null })),
-      applyCustomSheet: (customSheet) => set((s) => ({ inputs: { ...s.inputs, customSheet, marginTop: null }, currentEntryId: null })),
+      applySheet: (sheetId) => set((s) => ({ inputs: { ...s.inputs, sheetId, customSheet: null, marginTop: null, marginSides: null }, currentEntryId: null })),
+      applyCustomSheet: (customSheet) => set((s) => ({ inputs: { ...s.inputs, customSheet, marginTop: null, marginSides: null }, currentEntryId: null })),
       newCalculation: () => set((s) => ({ inputs: inputsFromSettings(s.settings), currentEntryId: null })),
       loadInputs: (inputs) => set({ inputs: { ...inputs }, currentEntryId: null }),
 

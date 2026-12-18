@@ -60,12 +60,13 @@ export function validateInputs(inputs: CalcInputs, ups: number): InputIssue | nu
 
 export function resolveSheet(inputs: CalcInputs, mySheets: LibrarySheet[]): ResolvedSheet {
   const top = (fromSheet: number) => (inputs.marginTop == null ? fromSheet : inputs.marginTop);
+  const sides = (fromSheet: number) => (inputs.marginSides == null ? fromSheet : inputs.marginSides);
   if (inputs.customSheet) {
     const c = inputs.customSheet;
-    return { name: `${trim(c.width)} × ${trim(c.height)}`, size: { width: c.width, height: c.height }, marginTop: top(c.marginTop), marginSides: c.marginSides, isCustom: true };
+    return { name: `${trim(c.width)} × ${trim(c.height)}`, size: { width: c.width, height: c.height }, marginTop: top(c.marginTop), marginSides: sides(c.marginSides), isCustom: true };
   }
   const s = findSheet(inputs.sheetId, mySheets) ?? findSheet('sh-b1', [])!;
-  return { name: s.name, size: { width: s.width, height: s.height }, marginTop: top(s.marginTop), marginSides: s.marginSides, isCustom: false };
+  return { name: s.name, size: { width: s.width, height: s.height }, marginTop: top(s.marginTop), marginSides: sides(s.marginSides), isCustom: false };
 }
 
 export function buildImpositionInput(inputs: CalcInputs, sheet: ResolvedSheet): ImpositionInput {
@@ -217,8 +218,8 @@ export function suggestSheet(inputs: CalcInputs, settings: Settings, allSheets: 
   let best: SheetSuggestion | null = null;
   for (const s of allSheets) {
     if (s.id === cur.id || s.group !== cur.group) continue;
-    // Liczymy tak, jak zadziała „Użyj”: z marginesem tego arkusza, bez ręcznie ustawionego chwytu.
-    const c = computeCalculation({ ...inputs, sheetId: s.id, customSheet: null, marginTop: null }, settings, allSheets.filter((x) => !x.builtin), '');
+    // Liczymy tak, jak zadziała „Użyj”: z marginesami tego arkusza, bez ręcznie ustawionych.
+    const c = computeCalculation({ ...inputs, sheetId: s.id, customSheet: null, marginTop: null, marginSides: null }, settings, allSheets.filter((x) => !x.builtin), '');
     if (c.issue || c.grossSheets === 0) continue;
     const a = area(s.width, s.height) * c.grossSheets;
     const saving = Math.round((1 - a / curArea) * 100);

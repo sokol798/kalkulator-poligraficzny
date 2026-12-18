@@ -41,6 +41,7 @@ export function calcLink(i: CalcInputs): string {
   if (cs) p.set('cs', `${cs.width}x${cs.height}x${cs.marginTop}x${cs.marginSides}`);
   else p.set('s', i.sheetId);
   if (i.marginTop != null) p.set('m', String(i.marginTop));
+  if (i.marginSides != null) p.set('ms', String(i.marginSides));
   // Ułożenie proste zapisujemy w linku; brak parametru = mieszane (tak działały starsze linki).
   if (i.layout === 'simple') p.set('u', 'p');
   p.set('g', String(i.grammage));
@@ -80,6 +81,7 @@ export function parseCalcLink(params: Params): Partial<CalcInputs> | null {
   }
   const m = num(params.m, 0, 100);
   out.marginTop = m ?? null;
+  out.marginSides = num(params.ms, 0, 100) ?? null;
   out.layout = str(params.u, /^p$/) ? 'simple' : 'mixed';
   const g = num(params.g, 1, 2000);
   if (g != null) out.grammage = g;

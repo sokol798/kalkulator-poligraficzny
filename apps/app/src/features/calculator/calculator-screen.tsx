@@ -15,7 +15,7 @@ import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
 import { parseCalcLink } from '@/lib/calc-link';
 import { fmtInt, fmtRate } from '@/lib/format';
-import { BLEED_OPTIONS, BUILTIN_FORMATS, MARGIN_TOP_OPTIONS, QUICK_FORMAT_IDS, QUICK_GRAMMAGES } from '@/lib/library-data';
+import { BLEED_OPTIONS, BUILTIN_FORMATS, MARGIN_SIDES_OPTIONS, MARGIN_TOP_OPTIONS, QUICK_FORMAT_IDS, QUICK_GRAMMAGES } from '@/lib/library-data';
 import { RESULT_ROUTE } from '@/lib/nav';
 import { findFormat, findSheet, useAppStore, type LayoutMode } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
@@ -101,6 +101,8 @@ export function CalculatorScreen() {
   const customBleed = !BLEED_OPTIONS.includes(inputs.bleed);
   const marginTop = calc.sheet.marginTop;
   const customMargin = !MARGIN_TOP_OPTIONS.includes(marginTop);
+  const marginSides = calc.sheet.marginSides;
+  const customSides = !MARGIN_SIDES_OPTIONS.includes(marginSides);
 
   /** Pole „inne” w rzędzie chipów. */
   const otherField = (opts: { value: number; isCustom: boolean; onChange: (v: number) => void; decimals: number; min?: number; max?: number; label: string; width?: number }) => (
@@ -142,42 +144,39 @@ export function CalculatorScreen() {
     </Card>
   );
 
-  // Spady i marginesy: obok siebie na szerokim ekranie, pod sobą na telefonie (chipy w jednym rzędzie).
-  const bleedCard = (
-    <Card style={wide ? styles.col : undefined}>
-      <Label>{t.calc.bleed(unit.unit)}</Label>
+  // Spady i marginesy w jednej karcie: trzy podpisane rzędy (na szerokim ekranie obok siebie, na telefonie pod sobą).
+  // Każda wartość ma własny podpis i własne chipy – nic nie wygląda jak wspólna liczba dla kilku krawędzi.
+  const choiceRow = (opts: { title: string; hint: string; options: number[]; value: number; isCustom: boolean; onChange: (v: number) => void; max: number }) => (
+    <View style={wide ? styles.col : undefined}>
+      <Text variant="small" numberOfLines={1}>
+        {opts.title}
+      </Text>
+      <Text variant="small" color="muted" numberOfLines={1} style={styles.rowHint}>
+        {opts.hint}
+      </Text>
       <View style={styles.chips}>
-        {BLEED_OPTIONS.map((b) => (
-          <Chip key={b} small label={unit.fmt(b)} on={inputs.bleed === b} onPress={() => setInput('bleed', b)} />
+        {opts.options.map((v) => (
+          <Chip key={v} small label={unit.fmt(v)} on={opts.value === v} onPress={() => opts.onChange(v)} accessibilityLabel={`${opts.title}: ${unit.fmtWithUnit(v)}`} />
         ))}
         {otherField({
-          value: unit.toDisplay(inputs.bleed),
-          isCustom: customBleed,
-          onChange: (v) => setInput('bleed', unit.fromDisplay(v)),
+          value: unit.toDisplay(opts.value),
+          isCustom: opts.isCustom,
+          onChange: (v) => opts.onChange(unit.fromDisplay(v)),
           decimals: unit.digits,
-          max: unit.toDisplay(50),
-          label: t.calc.bleed(unit.unit),
+          max: unit.toDisplay(opts.max),
+          label: opts.title,
         })}
       </View>
-    </Card>
+    </View>
   );
   const marginsCard = (
-    <Card style={wide ? styles.col : undefined}>
-      <Label>{t.calc.margins(unit.unit)}</Label>
-      <View style={styles.chips}>
-        {MARGIN_TOP_OPTIONS.map((m) => (
-          <Chip key={m} small label={unit.fmt(m)} on={marginTop === m} onPress={() => setInput('marginTop', m)} />
-        ))}
-        {otherField({
-          value: unit.toDisplay(marginTop),
-          isCustom: customMargin,
-          onChange: (v) => setInput('marginTop', unit.fromDisplay(v)),
-          decimals: unit.digits,
-          max: unit.toDisplay(100),
-          label: t.calc.margins(unit.unit),
-        })}
+    <Card>
+      <Label>{t.calc.bleedMargins(unit.unit)}</Label>
+      <View style={wide ? styles.threeCol : styles.rows}>
+        {choiceRow({ title: t.calc.bleed, hint: t.calc.bleedHint, options: BLEED_OPTIONS, value: inputs.bleed, isCustom: customBleed, onChange: (v) => setInput('bleed', v), max: 50 })}
+        {choiceRow({ title: t.calc.marginTop, hint: t.calc.marginTopHint, options: MARGIN_TOP_OPTIONS, value: marginTop, isCustom: customMargin, onChange: (v) => setInput('marginTop', v), max: 100 })}
+        {choiceRow({ title: t.calc.marginSides, hint: t.calc.marginSidesHint, options: MARGIN_SIDES_OPTIONS, value: marginSides, isCustom: customSides, onChange: (v) => setInput('marginSides', v), max: 100 })}
       </View>
-      <Label style={styles.hint}>{t.calc.marginsSides(unit.fmtWithUnit(calc.sheet.marginSides))}</Label>
     </Card>
   );
 
@@ -236,17 +235,7 @@ export function CalculatorScreen() {
         </View>
       </Card>
 
-      {wide ? (
-        <View style={styles.twoCol}>
-          {bleedCard}
-          {marginsCard}
-        </View>
-      ) : (
-        <>
-          {bleedCard}
-          {marginsCard}
-        </>
-      )}
+      {marginsCard}
 
       {layoutCard}
 
@@ -299,5 +288,8 @@ const styles = StyleSheet.create({
   times: { width: 20, textAlign: 'center', marginTop: 13 },
   twoCol: { flexDirection: 'row', gap: spacing.md },
   col: { flex: 1, minWidth: 0 },
+  threeCol: { flexDirection: 'row', gap: spacing.lg },
+  rows: { gap: spacing.md },
+  rowHint: { fontSize: 12, marginBottom: spacing.sm },
   hint: { fontSize: 12 },
 });
