@@ -64,6 +64,8 @@ function finalizeLayout(
     maxY = Math.max(maxY, g.y + g.rows * (g.cell.height + g.gutter) - g.gutter);
   }
   const usedArea: Size = { width: round(maxX - originX, 3), height: round(maxY - originY, 3) };
+  const filled = grids.filter((g) => g.cols > 0 && g.rows > 0);
+  const portrait = filled.filter((g) => g.orientation === 'portrait').reduce((n, g) => n + g.cols * g.rows, 0);
   const netArea = ups * itemNet.width * itemNet.height;
   // Wykorzystanie i odpad liczymy od całego arkusza (z marginesami i chwytem) – za taki papier płaci drukarnia.
   const sheetArea = sheet.width * sheet.height;
@@ -81,7 +83,33 @@ function finalizeLayout(
       right: round(Math.max(0, printable.width - usedArea.width), 3),
       bottom: round(Math.max(0, printable.height - usedArea.height), 3),
     },
+    blocks: filled.length,
+    rotated: Math.min(portrait, ups - portrait),
+    cuts: countCuts(filled, (filled[0]?.cell.width ?? 0) - (filled[0]?.orientation === 'portrait' ? itemNet.width : itemNet.height)),
   };
+}
+
+/**
+ * Linie cięcia gilotyną: różne położenia krawędzi użytków netto w pionie i w poziomie (liczone z bloków,
+ * więc działa też przy tysiącach użytków, bez rysowania każdego). Spad = (brutto − netto) / 2.
+ */
+function countCuts(grids: Grid[], twoBleeds: number): number {
+  const bleed = Math.max(0, twoBleeds / 2);
+  const xs = new Set<number>();
+  const ys = new Set<number>();
+  for (const g of grids) {
+    for (let c = 0; c < g.cols; c++) {
+      const x = g.x + c * (g.cell.width + g.gutter);
+      xs.add(round(x + bleed, 2));
+      xs.add(round(x + g.cell.width - bleed, 2));
+    }
+    for (let r = 0; r < g.rows; r++) {
+      const y = g.y + r * (g.cell.height + g.gutter);
+      ys.add(round(y + bleed, 2));
+      ys.add(round(y + g.cell.height - bleed, 2));
+    }
+  }
+  return xs.size + ys.size;
 }
 
 /** Prosty układ siatkowy w jednej orientacji. */
@@ -158,11 +186,134 @@ function mixedLayouts(input: ImpositionInput, printable: Size, originX: number, 
   return results;
 }
 
-/** Porównanie układów: więcej użytków > prostszy układ (siatka przed mieszanym) > mniejszy odpad. */
+/**
+ * Optymalny układ gilotynowy (mieszany): największa liczba użytków, jaką da się ułożyć tak, żeby arkusz dało się
+ * pociąć gilotyną – każde cięcie biegnie przez cały kawałek papieru. Kawałek dzielimy pionowo albo poziomo
+ * w miejscu, które jest sumą szerokości użytków w obu orientacjach (punkty rastra), a w każdym kawałku układamy
+ * zwykłą siatkę w jednej z orientacji. Przy remisie wybieramy układ z mniejszą liczbą bloków (prostsze cięcie).
+ * Długości liczymy razem z odstępem po każdym użytku, więc podział nie zostawia podwójnego odstępu.
+ * Zwraca null, gdy przeszukanie byłoby zbyt kosztowne (bardzo małe użytki na dużym arkuszu) – wtedy wystarcza
+ * prostszy układ z jednym paskiem (mixedLayouts).
+ */
+const GUILLOTINE_BUDGET = 3_000_000;
+
+function guillotineLayout(input: ImpositionInput, printable: Size, originX: number, originY: number): Candidate | null {
+  const g = input.gutter;
+  const a = bruttoFor(input.item, input.bleed, 'portrait');
+  const A = { w: a.width + g, h: a.height + g };
+  const L0 = printable.width + g;
+  const M0 = printable.height + g;
+  if (A.w <= 0 || A.h <= 0 || L0 <= 0 || M0 <= 0) return null;
+  const q = (v: number) => Math.round(v * 1000) / 1000;
+  // Punkty rastra: sumy szerokości użytków w obu orientacjach (i·A + j·B), nie dłuższe niż odcinek.
+  const raster = (len: number, s1: number, s2: number): number[] | null => {
+    const set = new Set<number>([0]);
+    for (let i = 0; i * s1 <= len + EPS; i++) {
+      for (let j = 0; i * s1 + j * s2 <= len + EPS; j++) {
+        set.add(q(i * s1 + j * s2));
+        if (set.size > 2500) return null;
+      }
+    }
+    return [...set].sort((x, y) => x - y);
+  };
+  const PW = raster(L0, A.w, A.h);
+  const PH = raster(M0, A.h, A.w);
+  if (!PW || !PH || PW.length < 2 || PH.length < 2) return null;
+  const nW = PW.length;
+  const nH = PH.length;
+  if (nW * nH * (nW + nH) > GUILLOTINE_BUDGET * 2) return null;
+  // Największy punkt rastra nie większy niż `len` (indeks).
+  const down = (P: number[], len: number) => {
+    let lo = 0;
+    let hi = P.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (P[mid]! <= len + EPS) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  const fit = (len: number, step: number) => Math.floor(len / step + EPS);
+  const size = nW * nH;
+  const ups = new Int32Array(size);
+  const blocks = new Int32Array(size);
+  // Wybór: 0 = siatka pionowa, 1 = siatka pozioma, 2 = cięcie pionowe w PW[arg], 3 = cięcie poziome w PH[arg].
+  const kind = new Uint8Array(size);
+  const arg = new Int32Array(size);
+  for (let wi = 0; wi < nW; wi++) {
+    const L = PW[wi]!;
+    for (let hi = 0; hi < nH; hi++) {
+      const M = PH[hi]!;
+      const k = wi * nH + hi;
+      const pu = fit(L, A.w) * fit(M, A.h);
+      const lu = fit(L, A.h) * fit(M, A.w);
+      let best = pu >= lu ? pu : lu;
+      let bestBlocks = best > 0 ? 1 : 0;
+      let bestKind = pu >= lu ? 0 : 1;
+      let bestArg = 0;
+      for (let xi = 1; xi < wi && PW[xi]! <= L / 2 + EPS; xi++) {
+        const r = down(PW, L - PW[xi]!);
+        const k1 = xi * nH + hi;
+        const k2 = r * nH + hi;
+        const u = ups[k1]! + ups[k2]!;
+        const b = blocks[k1]! + blocks[k2]!;
+        if (u > best || (u === best && u > 0 && b < bestBlocks)) {
+          best = u;
+          bestBlocks = b;
+          bestKind = 2;
+          bestArg = xi;
+        }
+      }
+      for (let yi = 1; yi < hi && PH[yi]! <= M / 2 + EPS; yi++) {
+        const r = down(PH, M - PH[yi]!);
+        const k1 = wi * nH + yi;
+        const k2 = wi * nH + r;
+        const u = ups[k1]! + ups[k2]!;
+        const b = blocks[k1]! + blocks[k2]!;
+        if (u > best || (u === best && u > 0 && b < bestBlocks)) {
+          best = u;
+          bestBlocks = b;
+          bestKind = 3;
+          bestArg = yi;
+        }
+      }
+      ups[k] = best;
+      blocks[k] = bestBlocks;
+      kind[k] = bestKind;
+      arg[k] = bestArg;
+    }
+  }
+  const grids: Grid[] = [];
+  const build = (wi: number, hi: number, x: number, y: number): void => {
+    const k = wi * nH + hi;
+    if (!ups[k]) return;
+    const L = PW[wi]!;
+    const M = PH[hi]!;
+    if (kind[k] === 0 || kind[k] === 1) {
+      const o: Orientation = kind[k] === 0 ? 'portrait' : 'landscape';
+      const cell = bruttoFor(input.item, input.bleed, o);
+      grids.push(grid(x, y, fit(L, cell.width + g), fit(M, cell.height + g), cell, g, o));
+    } else if (kind[k] === 2) {
+      const xi = arg[k]!;
+      build(xi, hi, x, y);
+      build(down(PW, L - PW[xi]!), hi, x + PW[xi]!, y);
+    } else {
+      const yi = arg[k]!;
+      build(wi, yi, x, y);
+      build(wi, down(PH, M - PH[yi]!), x, y + PH[yi]!);
+    }
+  };
+  build(nW - 1, nH - 1, originX, originY);
+  if (new Set(grids.map((x) => x.orientation)).size < 2) return null;
+  return finalizeLayout('mixed', grids, 0, 0, printable, input.item, originX, originY, input.sheet);
+}
+
+/** Porównanie układów: więcej użytków > prostszy układ (siatka przed mieszanym, mniej bloków) > mniejszy odpad. */
 export function compareLayouts(x: Layout, y: Layout): number {
   if (y.ups !== x.ups) return y.ups - x.ups;
   const simple = (l: Layout) => (l.strategy === 'mixed' ? 1 : 0);
   if (simple(x) !== simple(y)) return simple(x) - simple(y);
+  if ((x.blocks ?? 1) !== (y.blocks ?? 1)) return (x.blocks ?? 1) - (y.blocks ?? 1);
   return y.utilization - x.utilization;
 }
 
@@ -195,6 +346,8 @@ export function calculateImposition(input: ImpositionInput, previewLimit?: numbe
     for (const l of mixedLayouts(input, printable, originX, originY)) {
       if (l.ups > 0) candidates.push(l);
     }
+    const optimal = guillotineLayout(input, printable, originX, originY);
+    if (optimal && optimal.ups > 0) candidates.push(optimal);
   }
 
   // Usuwamy duplikaty (ten sam ups + strategia + utilization) i sortujemy.

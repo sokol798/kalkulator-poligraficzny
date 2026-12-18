@@ -88,8 +88,16 @@ export function layoutUps(inputs: CalcInputs, sheet: ResolvedSheet): { simple: n
   };
 }
 
-/** „proste” / „mieszane” – wybrane ułożenie (brak = mieszane). */
-export const layoutLabel = (inputs: Pick<CalcInputs, 'layout'>): string => (inputs.layout === 'simple' ? 'proste' : 'mieszane');
+/**
+ * Wybrane ułożenie (brak = mieszane). Gdy wybrano mieszane, a obracanie nic nie daje, mówimy to wprost –
+ * żeby nikt nie szukał obróconych użytków na podglądzie.
+ */
+export function layoutLabel(inputs: Pick<CalcInputs, 'layout'>, c?: Calculation): string {
+  if (inputs.layout === 'simple') return 'proste';
+  const b = c?.imposition.best;
+  if (b && b.strategy !== 'mixed') return 'mieszane (tu wszystkie w jednym kierunku)';
+  return 'mieszane';
+}
 
 export function roundSheets(n: number, rounding: Settings['rounding']): number {
   return rounding === 'ten' ? Math.ceil(n / 10) * 10 : n;

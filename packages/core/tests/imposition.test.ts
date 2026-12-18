@@ -79,14 +79,79 @@ describe('calculateImposition – układ mieszany', () => {
     expect(r.candidates.every((c) => c.strategy !== 'mixed')).toBe(true);
   });
 
-  it('ułożenie proste i mieszane: wizytówki 90 × 50 na SRA3 – 21 i 23 szt.', () => {
+  it('ułożenie proste i mieszane: wizytówki 90 × 50 na SRA3 – 21 i 24 szt.', () => {
     const job = { sheet: { width: 320, height: 450 }, item: { width: 90, height: 50 }, bleed: 3, margins: { top: 5, right: 5, bottom: 5, left: 5 } };
     const simple = calculateImposition(base({ ...job, allowMixed: false }));
     const mixed = calculateImposition(base({ ...job, allowMixed: true }));
     expect(simple.best?.ups).toBe(21);
     expect(simple.best?.strategy).not.toBe('mixed');
-    expect(mixed.best?.ups).toBe(23);
+    expect(mixed.best?.ups).toBe(24);
     expect(mixed.best?.strategy).toBe('mixed');
+    expect(mixed.best?.rotated).toBeGreaterThan(0);
+  });
+
+  it('układ mieszany jest najlepszym układem gilotynowym (porównanie z pełnym przeszukaniem)', () => {
+    // Niezależne, wolne przeszukanie wszystkich cięć gilotyną (rekurencja z pamięcią) – wzorzec do porównania.
+    const reference = (W: number, H: number, a: number, b: number): number => {
+      const memo = new Map<string, number>();
+      const fit = (s: number, x: number) => Math.floor(s / x + 1e-9);
+      const cuts = (len: number) => {
+        const set = new Set<number>();
+        for (let i = 0; i * a <= len; i++) for (let j = 0; i * a + j * b <= len; j++) if (i * a + j * b > 0 && i * a + j * b < len) set.add(i * a + j * b);
+        return [...set];
+      };
+      const f = (w: number, h: number): number => {
+        const key = `${w}x${h}`;
+        const known = memo.get(key);
+        if (known !== undefined) return known;
+        let r = Math.max(fit(w, a) * fit(h, b), fit(w, b) * fit(h, a));
+        for (const x of cuts(w)) r = Math.max(r, f(x, h) + f(w - x, h));
+        for (const y of cuts(h)) r = Math.max(r, f(w, y) + f(w, h - y));
+        memo.set(key, r);
+        return r;
+      };
+      return f(W, H);
+    };
+    const sheets = [[690, 983], [440, 685], [310, 440], [287, 410], [697, 983]] as const;
+    const items = [[96, 56], [90, 50], [111, 154], [80, 111], [106, 156], [126, 206], [62, 90]] as const;
+    for (const [w, h] of sheets) {
+      for (const [iw, ih] of items) {
+        const r = calculateImposition(base({ sheet: { width: w, height: h }, item: { width: iw, height: ih }, bleed: 0, allowMixed: true }), 0);
+        expect(r.best?.ups, `${iw}×${ih} na ${w}×${h}`).toBe(reference(w, h, iw, ih));
+      }
+    }
+  });
+
+  it('użytki w układzie mieszanym nie nachodzą na siebie i mieszczą się w polu zadruku', () => {
+    const margins = { top: 12, right: 5, bottom: 5, left: 5 };
+    for (const [w, h] of [[148, 210], [105, 148], [90, 50], [85, 55], [100, 150], [74, 105], [120, 200], [114, 162]] as const) {
+      for (const [sw, sh] of [[707, 1000], [700, 1000], [500, 707], [320, 450], [450, 640]] as const) {
+        const r = calculateImposition(base({ sheet: { width: sw, height: sh }, item: { width: w, height: h }, bleed: 3, gutter: 2, margins, allowMixed: true }));
+        const items = r.best?.items ?? [];
+        expect(items.length).toBe(r.best?.ups ?? 0);
+        for (const it of items) {
+          expect(it.x).toBeGreaterThanOrEqual(margins.left - 1e-6);
+          expect(it.y).toBeGreaterThanOrEqual(margins.top - 1e-6);
+          expect(it.x + it.width).toBeLessThanOrEqual(sw - margins.right + 1e-6);
+          expect(it.y + it.height).toBeLessThanOrEqual(sh - margins.bottom + 1e-6);
+        }
+        for (let i = 0; i < items.length; i++) {
+          for (let j = i + 1; j < items.length; j++) {
+            const p = items[i]!;
+            const q = items[j]!;
+            const overlap = p.x < q.x + q.width - 1e-6 && q.x < p.x + p.width - 1e-6 && p.y < q.y + q.height - 1e-6 && q.y < p.y + p.height - 1e-6;
+            expect(overlap).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it('bardzo małe użytki na dużym arkuszu liczą się szybko', () => {
+    const t = performance.now();
+    const r = calculateImposition(base({ sheet: { width: 1000, height: 1400 }, item: { width: 20, height: 10 }, bleed: 1, allowMixed: true }), 0);
+    expect(r.best?.ups).toBeGreaterThan(5000);
+    expect(performance.now() - t).toBeLessThan(1500);
   });
 
   it('układ mieszany nigdy nie daje mniej użytków niż prosty', () => {

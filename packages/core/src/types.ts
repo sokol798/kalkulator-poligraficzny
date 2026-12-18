@@ -79,6 +79,12 @@ export interface Layout {
   usedArea: Size;
   /** Pozostałe wolne paski po prawej i na dole, mm. */
   leftover: { right: number; bottom: number };
+  /** Z ilu jednolitych bloków (siatek w jednej orientacji) składa się układ: 1 = prosty. */
+  blocks: number;
+  /** Ile użytków jest obróconych o 90° względem większości (0 w układzie prostym). */
+  rotated: number;
+  /** Szacunkowa liczba cięć gilotyną (różne linie cięcia pionowe + poziome po krawędziach użytków netto). */
+  cuts: number;
 }
 
 /** Pełny wynik impozycji – wszystkie rozpatrzone warianty i najlepszy. */

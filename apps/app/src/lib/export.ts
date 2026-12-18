@@ -6,7 +6,7 @@ import { Platform, Share } from 'react-native';
 
 import { layoutLabel, strategyLabel, type Calculation } from '@/hooks/use-calculation';
 import { calcLink } from '@/lib/calc-link';
-import { fmtDate, fmtDec, fmtInt, fmtNum, fmtRate } from '@/lib/format';
+import { fmtDate, fmtDec, fmtInt, fmtNum, fmtRate, plural } from '@/lib/format';
 import { useAppStore, type CalcInputs, type HistoryEntry } from '@/store/app-store';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -34,11 +34,12 @@ export interface CardSection {
   rows: CardRow[];
 }
 
-/** Opis układu: „9 szt. · 3 × 3 · pion”. */
+/** Opis układu: „9 szt. · 3 × 3 · pion” albo „19 szt. · 15 + 4 obrócone”. */
 export function layoutText(c: Calculation): string {
   const b = c.imposition.best;
   if (!b || !c.ups) return '—';
-  return b.strategy === 'mixed' ? `${c.ups} szt. · ${strategyLabel(c)}` : `${c.ups} szt. · ${b.columns} × ${b.rows} · ${strategyLabel(c)}`;
+  if (b.strategy === 'mixed' && b.rotated > 0) return `${c.ups} szt. · ${c.ups - b.rotated} + ${b.rotated} ${plural(b.rotated, 'obrócony', 'obrócone', 'obróconych')}`;
+  return `${c.ups} szt. · ${b.columns} × ${b.rows} · ${strategyLabel(c)}`;
 }
 
 /** Najważniejsze liczby na górze karty zlecenia. */
@@ -72,7 +73,7 @@ export function cardSections(inputs: CalcInputs, c: Calculation): CardSection[] 
         { label: 'Arkusz', value: `${c.sheet.name} · ${size(c.sheet.size.width, c.sheet.size.height)}` },
         { label: 'Marginesy (chwyt / boki)', value: `${fmtNum(c.sheet.marginTop)} / ${fmtNum(c.sheet.marginSides)} mm` },
         { label: 'Użytki na arkuszu', value: layoutText(c) },
-        { label: 'Ułożenie', value: layoutLabel(inputs) },
+        { label: 'Ułożenie', value: layoutLabel(inputs, c) },
         { label: 'Wykorzystanie arkusza', value: `${c.utilization} %` },
         { label: 'Ostatni arkusz nakładu', value: c.ups ? `${c.lastSheetUps} z ${c.ups} szt.` : '—' },
         { label: 'Cięcia gilotyną (szac.)', value: `${c.cuts} na arkusz` },
@@ -129,13 +130,16 @@ function previewSvg(c: Calculation): string {
   const scale = 220 / Math.max(sheet.width, sheet.height);
   const w = sheet.width * scale;
   const h = sheet.height * scale;
-  const items = (c.imposition.best?.items ?? [])
+  const all = c.imposition.best?.items ?? [];
+  // Obrócone o 90° (mniejszość w układzie mieszanym) – ciemniejsze, jak na ekranie.
+  const main = all.filter((it) => it.orientation === 'portrait').length * 2 >= all.length ? 'portrait' : 'landscape';
+  const items = all
     .map((it, i) => {
       const x = it.x * scale;
       const y = it.y * scale;
       const iw = Math.max(0.2, it.width * scale - 1);
       const ih = Math.max(0.2, it.height * scale - 1);
-      return `<rect x="${x}" y="${y}" width="${iw}" height="${ih}" fill="#fff" stroke="#dbe0e5"/>${c.ups <= 100 ? `<text x="${x + iw / 2}" y="${y + ih / 2 + 4}" font-size="10" text-anchor="middle" fill="#5c6670">${i + 1}</text>` : ''}`;
+      return `<rect x="${x}" y="${y}" width="${iw}" height="${ih}" fill="${it.orientation === main ? '#fff' : '#cfd6e0'}" stroke="#dbe0e5"/>${c.ups <= 100 ? `<text x="${x + iw / 2}" y="${y + ih / 2 + 4}" font-size="10" text-anchor="middle" fill="#5c6670">${i + 1}</text>` : ''}`;
     })
     .join('');
   const grip = margins.top ? `<line x1="0" y1="${margins.top * scale}" x2="${w}" y2="${margins.top * scale}" stroke="#5c6670" stroke-dasharray="3 2"/>` : '';

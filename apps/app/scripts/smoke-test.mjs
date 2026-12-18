@@ -123,7 +123,7 @@ check(!/Potrzebujesz/.test(await page.innerText('body')), 'wynik ukryty przed �
 await page.getByRole('button', { name: 'Oblicz' }).click();
 await page.waitForTimeout(500);
 const body = await page.innerText('body');
-check(page.url().endsWith('/wynik') && /Potrzebujesz/.test(body) && /arkuszy B1/.test(body) && /Dane obliczenia/.test(body) && !/Format użytku/.test(body), 'wynik po „Oblicz” na osobnej stronie');
+check(page.url().endsWith('/wynik') && /Potrzebujesz/.test(body) && /arkusz\S* B1/.test(body) && /Dane obliczenia/.test(body) && !/Format użytku/.test(body), 'wynik po „Oblicz” na osobnej stronie');
 check(!/Porównaj nakłady/.test(body), 'wynik bez tabeli porównania nakładów');
 await page.getByRole('button', { name: '+ Dodaj wycenę: druk, narzut, VAT' }).click();
 await page.waitForTimeout(500);
@@ -193,7 +193,7 @@ check(page.url().endsWith('/wynik') && /Potrzebujesz/.test(direct) && /arkusz\S*
 await page.goBack();
 await page.waitForTimeout(500);
 check(page.url().endsWith('/poligraficzny') && !page.url().includes('?') && /Format użytku/.test(await page.innerText('body')), 'link do obliczenia: „wstecz” wraca do danych bez parametrów');
-// Ułożenie proste / mieszane: wizytówki 90 × 50 ze spadem 3 mm na SRA3 – 21 szt. prosto, 23 szt. w układzie mieszanym.
+// Ułożenie proste / mieszane: wizytówki 90 × 50 ze spadem 3 mm na SRA3 – 21 szt. prosto, 24 szt. w układzie mieszanym.
 await page.goto(`${calc}?w=90&h=50&b=3&q=1000&s=sh-sra3&u=p`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(700);
 const simpleResult = await page.innerText('body');
@@ -208,7 +208,7 @@ await page.getByRole('radio', { name: 'Mieszane', exact: true }).click();
 await page.getByRole('button', { name: 'Oblicz' }).click();
 await page.waitForTimeout(600);
 const mixedResult = await page.innerText('body');
-check(/23 na arkuszu/.test(mixedResult) && /Ułożenie\s*mieszane/.test(mixedResult), 'ułożenie mieszane: 23 wizytówki na SRA3');
+check(/24 na arkuszu/.test(mixedResult) && /Ułożenie\s*mieszane/.test(mixedResult) && /obrócon/.test(mixedResult), 'ułożenie mieszane: 24 wizytówki na SRA3, widać ile obróconych');
 await page.goto(`${url}?w=90&h=50&b=2&q=5000&s=sh-sra3&g=350&p=0.9`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(900);
 const linked = await page.innerText('body');

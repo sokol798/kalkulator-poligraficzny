@@ -200,7 +200,7 @@ export function CalculatorScreen() {
           {t.calc.noFit}
         </Text>
       ) : (
-        <Label style={styles.hint}>{fit.simple === fit.mixed ? t.calc.arrangeSame : layout === 'simple' ? t.calc.arrangeSimpleHint : t.calc.arrangeMixedHint}</Label>
+        <Label style={styles.hint}>{fit.simple === fit.mixed ? t.calc.arrangeSame : layout === 'simple' ? (fit.mixed > fit.simple ? t.calc.arrangeSimpleMore : t.calc.arrangeSimpleHint) : t.calc.arrangeMixedHint}</Label>
       )}
     </Card>
   );

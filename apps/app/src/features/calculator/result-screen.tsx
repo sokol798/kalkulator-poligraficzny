@@ -91,7 +91,7 @@ export function ResultScreen() {
         <Fact label="Papier" value={`${inputs.grammage} g/m²`} />
         <Fact label="Spad" value={unit.fmtWithUnit(inputs.bleed)} />
         <Fact label="Marginesy" value={`${unit.fmt(calc.sheet.marginTop)} / ${unit.fmtWithUnit(calc.sheet.marginSides)}`} />
-        <Fact label="Ułożenie" value={layoutLabel(inputs)} />
+        <Fact label="Ułożenie" value={layoutLabel(inputs, calc)} />
         <Fact label="Naddatek" value={inputs.wastePercent > 0 ? `${String(inputs.wastePercent).replace('.', ',')} %` : 'bez naddatku'} />
       </View>
     </Card>

@@ -87,7 +87,7 @@ print-calc/
 
 1. Oblicz obszar zadruku i wymiar użytku brutto.
 2. **Siatka** w pionie i w poziomie: `floor((obszar + odstęp) / (brutto + odstęp))` w obu osiach.
-3. **Układ mieszany (gilotynowy)**, jeśli dozwolony: główna siatka w orientacji A z `k` kolumnami (lub wierszami) dla każdego `k`, a w pozostałym pasku (prawym lub dolnym) użytki w orientacji B. Sprawdzane są wszystkie `k`, bo czasem opłaca się oddać kolumnę, by zmieścić więcej w pasku.
+3. **Układ mieszany (gilotynowy)**, jeśli dozwolony (w kalkulatorze: ułożenie „Mieszane”): (a) główna siatka w orientacji A z `k` kolumnami (lub wierszami) i pasek (prawy lub dolny) w orientacji B; (b) optymalny układ gilotynowy – programowanie dynamiczne po punktach rastra (sumy szerokości użytków w obu orientacjach): każdy kawałek arkusza albo jest siatką w jednej orientacji, albo dzieli się cięciem przez całą szerokość/wysokość. Daje maksymalną liczbę użytków możliwą do pocięcia gilotyną; przy remisie mniej bloków. Gdy przeszukanie byłoby zbyt duże (bardzo małe użytki), zostaje wariant (a). Test porównuje wynik z niezależnym pełnym przeszukaniem. Układ podaje też `blocks`, `rotated` (ile użytków obróconych) i `cuts` (linie cięcia liczone z bloków).
 4. Kandydaci są deduplikowani i sortowani: **więcej użytków → prostszy układ (siatka przed mieszanym) → większe wykorzystanie**.
 5. Zwracany jest `best` oraz lista `candidates` (w UI jako „Inne warianty ułożenia”).
 
@@ -107,7 +107,7 @@ UI (ekrany) ──set()──▶ zustand store (inputs) ──persist──▶ A
 
 Wyniki nie są przechowywane – zawsze wyliczane z wejścia, więc nie ma stanu niespójnego.
 
-## 6. Ekrany i narzędzia (wersja 1.38)
+## 6. Ekrany i narzędzia (wersja 1.39)
 
 Stopka: linki do dokumentów na każdym ekranie; uwaga „Wyniki są orientacyjne…” tylko w kalkulatorze poligraficznym (`<Screen footer="note">`).
 
