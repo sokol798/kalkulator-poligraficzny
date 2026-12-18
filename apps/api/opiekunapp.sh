@@ -4,7 +4,12 @@
 #
 #   stan         gdzie leży Opiekun App, czy działa, ostatnia kopia
 #   kopia        kopia bazy danych (pg_dumpall) i plików (ustawienia, funkcje, przesłane pliki) do /opt/opiekunapp/kopie
+#                Do tego dane.sql.gz – same dane (schematy public, auth, storage), z którego korzysta „przywroc”.
 #   kopie-auto   codzienna kopia o 3:40 (systemd); „kopie-auto wylacz” – wyłączenie. Kopie trzymane 14 dni.
+#   przywroc     bez nazwy: lista kopii. „przywroc NAZWA” (albo „przywroc --zdalna [RRRR-MM-DD]” – z kopii poza serwerem):
+#                dane (użytkownicy, tabele aplikacji, opisy plików) wracają do stanu z kopii, przesłane pliki też.
+#                Najpierw kopia obecnego stanu; całość w jednej transakcji – gdy cokolwiek się nie zgadza
+#                (np. liczba wierszy), baza zostaje bez zmian. Dla instalacji, która działa (struktura tabel jak w kopii).
 #   przenies     wszystko Opiekun App do jednego katalogu /opt/opiekunapp:
 #                  /home/…/opiekun-supabase → /opt/opiekunapp/supabase,  /var/www/opiekunapp → /opt/opiekunapp/www
 #                W starych miejscach zostają skróty (dowiązania), więc Caddy, wgrywanie plików i przyzwyczajenia działają
@@ -19,7 +24,7 @@
 #                /etc/caddy/opiekunapp.caddy. Na nowym serwerze bez DrukStudio:
 #                  curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/opiekunapp.sh | sudo bash -s -- wczytaj
 #
-# Niczego nie wysyła poza serwer. DrukStudio nie jest tu ruszane.
+# Niczego nie wysyła poza serwer (to robi „drukstudio kopia-zdalna”). DrukStudio nie jest tu ruszane.
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -98,11 +103,8 @@ stan() {
 # Hasło (POSTGRES_PASSWORD z .env Supabase) trafia do pliku tymczasowego dostępnego tylko dla administratora,
 # nie do wiersza poleceń.
 zrzut_bazy() {
-  local supa=$1 plik=$2 tmp haslo u
-  tmp=$(mktemp)
-  chmod 600 "$tmp"
-  haslo=$(grep -E '^POSTGRES_PASSWORD=' "$supa/.env" 2>/dev/null | tail -1 | cut -d= -f2- | sed -E "s/^['\"]//; s/['\"]\$//" || true)
-  if [ -n "$haslo" ]; then printf 'PGPASSWORD=%s\n' "$haslo" >"$tmp"; fi
+  local supa=$1 plik=$2 tmp u
+  tmp=$(plik_hasla "$supa")
   for u in supabase_admin postgres; do
     if docker exec --env-file "$tmp" "$BAZA" pg_dumpall -h 127.0.0.1 -U "$u" 2>"$tmp.err" | gzip >"$plik"; then
       if gzip -dc "$plik" | tail -n 20 | grep -q 'dump complete'; then
@@ -111,6 +113,39 @@ zrzut_bazy() {
       fi
     fi
   done
+  printf '    %s\n' "$(tail -n 3 "$tmp.err" 2>/dev/null)" >&2
+  rm -f "$tmp" "$tmp.err" "$plik"
+  return 1
+}
+
+# Plik tymczasowy (tylko dla administratora) z PGPASSWORD z .env Supabase – dla „docker exec --env-file”. Wypisuje ścieżkę.
+plik_hasla() {
+  local tmp haslo
+  tmp=$(mktemp)
+  chmod 600 "$tmp"
+  haslo=$(grep -E '^POSTGRES_PASSWORD=' "$1/.env" 2>/dev/null | tail -1 | cut -d= -f2- | sed -E "s/^['\"]//; s/['\"]\$//" || true)
+  if [ -n "$haslo" ]; then printf 'PGPASSWORD=%s\n' "$haslo" >"$tmp"; fi
+  printf '%s' "$tmp"
+}
+nazwa_bazy() {
+  local db
+  db=$(grep -E '^POSTGRES_DB=' "$1/.env" 2>/dev/null | tail -1 | cut -d= -f2- | sed -E "s/^['\"]//; s/['\"]\$//" || true)
+  printf '%s' "${db:-postgres}"
+}
+
+# Same dane aplikacji (bez struktury): użytkownicy (auth), tabele aplikacji (public) i opisy plików (storage).
+# Tabele z numerami wersji Supabase pomijamy – należą do instalacji, nie do danych. Z tego pliku korzysta „przywroc”.
+zrzut_danych() {
+  local supa=$1 plik=$2 tmp db
+  tmp=$(plik_hasla "$supa")
+  db=$(nazwa_bazy "$supa")
+  if docker exec --env-file "$tmp" "$BAZA" pg_dump -h 127.0.0.1 -U supabase_admin -d "$db" --data-only \
+    --schema=public --schema=auth --schema=storage \
+    --exclude-table-data=auth.schema_migrations --exclude-table-data=storage.migrations 2>"$tmp.err" | gzip >"$plik" &&
+    gzip -dc "$plik" | tail -n 20 | grep -q 'dump complete'; then
+    rm -f "$tmp" "$tmp.err"
+    return 0
+  fi
   printf '    %s\n' "$(tail -n 3 "$tmp.err" 2>/dev/null)" >&2
   rm -f "$tmp" "$tmp.err" "$plik"
   return 1
@@ -129,6 +164,11 @@ kopia() {
   b "Kopia Opiekun App → $cel"
   zrzut_bazy "$supa" "$cel/baza.sql.gz" || { rm -rf "$cel"; blad 'Nie udało się zrobić kopii bazy danych (szczegóły powyżej).'; }
   ok "Baza danych: baza.sql.gz ($(rozmiar "$cel/baza.sql.gz"))"
+  if zrzut_danych "$supa" "$cel/dane.sql.gz"; then
+    ok "Dane do przywracania: dane.sql.gz ($(rozmiar "$cel/dane.sql.gz"))"
+  else
+    uwaga 'Nie udało się zapisać dane.sql.gz (szczegóły powyżej) – pełna kopia bazy (baza.sql.gz) jest, ale „przywroc” jej nie użyje.'
+  fi
   # Ustawienia (.env), funkcje i przesłane pliki. Surowe pliki bazy pomijamy – bazę zapisuje zrzut powyżej.
   rc=0
   tar --exclude=./volumes/db/data -czf "$cel/pliki.tar.gz" -C "$supa" . 2>"$cel/tar.log" || rc=$?
@@ -139,7 +179,8 @@ kopia() {
   chmod 600 "$cel"/*
   find "$OPIEKUN/kopie" -mindepth 1 -maxdepth 1 -type d -mtime +"$KOPIE_DNI" -exec rm -rf {} + 2>/dev/null || true
   info "Kopie starsze niż $KOPIE_DNI dni są usuwane. Kopia zawiera hasła z ustawień – katalog widzi tylko administrator."
-  info 'Kopia leży na tym samym serwerze – co jakiś czas pobierz ją także na swój komputer.'
+  info 'Kopia leży na tym samym serwerze – kopie poza serwerem: drukstudio kopia-zdalna ustaw'
+  OSTATNIA_KOPIA=$(basename "$cel")
 }
 
 kopie_auto() {
@@ -591,16 +632,159 @@ wczytaj() {
   info "Paczkę $PACZKA usuń po kilku dniach, gdy wszystko działa."
 }
 
+# ---------- Przywracanie danych z kopii ----------
+
+NAZWA_KOPII='^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$'
+
+# Z pliku dane.sql (pg_dump --data-only) lista tabel i liczba wierszy każdej: „tabela<TAB>liczba”.
+tabele_w_zrzucie() {
+  awk '
+    /^COPY .* FROM stdin;$/ { t = $0; sub(/^COPY /, "", t); sub(/ (\(.*\) )?FROM stdin;$/, "", t); n = 0; w = 1; next }
+    w && $0 == "\\." { print t "\t" n; w = 0; next }
+    w { n++ }
+  ' "$1"
+}
+
+przywroc() {
+  local arg=${1:-} zrodlo nazwa
+  # Katalog tymczasowy trzyma globalny PRZ_TMP – sprzątanie przy wyjściu (trap) widzi go także po powrocie z funkcji.
+  if [ -z "$arg" ]; then
+    b 'Kopie Opiekun App na tym serwerze (od najnowszej):'
+    local k n
+    k=$(ls -1 "$OPIEKUN/kopie" 2>/dev/null | grep -E "$NAZWA_KOPII" | sort -r || true)
+    if [ -z "$k" ]; then uwaga 'Brak kopii na serwerze.'; fi
+    for n in $k; do
+      if [ -f "$OPIEKUN/kopie/$n/dane.sql.gz" ]; then info "$n  ($(rozmiar "$OPIEKUN/kopie/$n"))"; else info "$n  (starsza kopia – bez dane.sql.gz, nie do przywracania tym poleceniem)"; fi
+    done
+    echo
+    info 'Przywrócenie wybranej kopii (godziny w UTC):  drukstudio opiekun przywroc NAZWA'
+    info 'Z kopii poza serwerem:                         drukstudio opiekun przywroc --zdalna [RRRR-MM-DD]'
+    return 0
+  fi
+  wymagaj_dockera
+  local supa db u plik_h
+  supa=$(supa_dir)
+  [ -n "$supa" ] && [ -d "$supa" ] || blad "Nie znalazłem katalogu Opiekun App (kontener $BAZA)."
+  dziala "$BAZA" || blad "Baza Opiekun App ($BAZA) nie działa – najpierw ją uruchom."
+  PRZ_TMP=$(mktemp -d "${TMPDIR:-/var/tmp}/opiekunapp-przywracanie.XXXXXX")
+  chmod 700 "$PRZ_TMP"
+  trap 'rm -rf "$PRZ_TMP"' EXIT
+  local tmp=$PRZ_TMP
+  if [ "$arg" = --zdalna ]; then
+    b 'Pobieram kopię z magazynu poza serwerem'
+    zrodlo=$(bash "$(dirname "$(readlink -f "$0")")/kopia-zdalna.sh" pobierz opiekunapp "${2:-}" "$tmp/pobrana") || exit 1
+    nazwa="$(basename "$zrodlo") (spoza serwera)"
+  else
+    printf '%s' "$arg" | grep -Eq "$NAZWA_KOPII" || blad "„$arg” to nie jest nazwa kopii." 'Lista kopii: drukstudio opiekun przywroc'
+    zrodlo="$OPIEKUN/kopie/$arg"
+    nazwa=$arg
+    [ -d "$zrodlo" ] || blad "Nie ma kopii $arg." 'Lista kopii: drukstudio opiekun przywroc'
+  fi
+  [ -f "$zrodlo/dane.sql.gz" ] || blad "Kopia $nazwa nie ma pliku dane.sql.gz (powstała, zanim dodaliśmy przywracanie)." \
+    'Wybierz nowszą kopię. Z pełnego zrzutu (baza.sql.gz) dane da się odtworzyć tylko ręcznie.'
+  gzip -dc "$zrodlo/dane.sql.gz" >"$tmp/dane.sql" 2>/dev/null && tail -n 20 "$tmp/dane.sql" | grep -q 'dump complete' ||
+    blad "Kopia $nazwa jest uszkodzona albo niepełna – nic nie zmieniłem."
+  tabele_w_zrzucie "$tmp/dane.sql" >"$tmp/tabele.txt"
+  [ -s "$tmp/tabele.txt" ] || blad "W kopii $nazwa nie ma żadnych tabel – nic nie zmieniłem."
+  local ile_tabel uzytkownicy wiersze pliki=''
+  ile_tabel=$(wc -l <"$tmp/tabele.txt")
+  wiersze=$(awk -F'\t' '{s += $2} END {print s + 0}' "$tmp/tabele.txt")
+  uzytkownicy=$(awk -F'\t' '$1 == "auth.users" {print $2}' "$tmp/tabele.txt")
+  if [ -f "$zrodlo/pliki.tar.gz" ] && tar -tzf "$zrodlo/pliki.tar.gz" ./volumes/storage/ >/dev/null 2>&1; then pliki=1; fi
+
+  echo
+  b "Przywracanie danych Opiekun App: $nazwa"
+  info "W kopii: użytkowników ${uzytkownicy:-0}, tabel $ile_tabel, wierszy razem $wiersze$([ -n "$pliki" ] && echo ', przesłane pliki')."
+  info 'Dane wrócą do stanu z tej kopii. To, co zmieniono później (nowi użytkownicy, nowe wpisy), zniknie.'
+  info 'Najpierw zrobię kopię obecnego stanu – przywracanie da się cofnąć.'
+  info 'Struktura bazy (tabele, kolumny) musi być taka jak w chwili kopii – jeśli coś się nie zgodzi, baza zostanie bez zmian.'
+  tak 'Przywrócić?' || { echo '  Nic nie zmieniłem.'; return 0; }
+
+  echo
+  b '1/3 Kopia obecnego stanu'
+  OSTATNIA_KOPIA=''
+  kopia
+  local zapas=$OSTATNIA_KOPIA
+
+  # Przesłane pliki przygotowujemy przed bazą (rozpakowanie może się nie udać – wtedy baza jeszcze nietknięta).
+  if [ -n "$pliki" ]; then
+    mkdir -p "$tmp/pliki"
+    tar -xzpf "$zrodlo/pliki.tar.gz" -C "$tmp/pliki" ./volumes/storage ||
+      blad 'Nie udało się rozpakować przesłanych plików z kopii (pełny dysk?) – nic nie zmieniłem.'
+  fi
+
+  echo
+  b '2/3 Przywracam dane (jedna transakcja)'
+  plik_h=$(plik_hasla "$supa")
+  db=$(nazwa_bazy "$supa")
+  {
+    echo 'BEGIN;'
+    # Bez wyzwalaczy i sprawdzania kluczy obcych w trakcie wczytywania (jak przy pg_restore) – wyzwalacze aplikacji
+    # (np. „po dodaniu użytkownika utwórz profil”) nie mogą dopisać drugi raz tego, co już jest w kopii.
+    echo 'SET session_replication_role = replica;'
+    printf 'TRUNCATE TABLE %s;\n' "$(cut -f1 "$tmp/tabele.txt" | paste -sd, - | sed 's/,/, /g')"
+    cat "$tmp/dane.sql"
+    echo
+    echo 'SET session_replication_role = DEFAULT;'
+    echo 'DO $kontrola$'
+    echo 'DECLARE n bigint; bledy text := '"''"';'
+    echo 'BEGIN'
+    awk -F'\t' '{ printf "  SELECT count(*) INTO n FROM %s; IF n <> %d THEN bledy := bledy || format($t$ %%s: %%s zamiast %%s;$t$, $t$%s$t$, n, %d); END IF;\n", $1, $2, $1, $2 }' "$tmp/tabele.txt"
+    echo "  IF bledy <> '' THEN RAISE EXCEPTION 'Liczba wierszy po wczytaniu nie zgadza się z kopią:%', bledy; END IF;"
+    echo 'END $kontrola$;'
+    echo 'COMMIT;'
+  } >"$tmp/przywroc.sql"
+  if ! docker exec -i --env-file "$plik_h" "$BAZA" psql -h 127.0.0.1 -U supabase_admin -d "$db" -X -q -v ON_ERROR_STOP=1 \
+    <"$tmp/przywroc.sql" >"$tmp/psql.log" 2>&1; then
+    rm -f "$plik_h"
+    grep -E 'ERROR|BŁĄD|FATAL' "$tmp/psql.log" | head -n 5 | sed 's/^/    /' >&2 || tail -n 5 "$tmp/psql.log" >&2
+    blad 'Przywracanie nie powiodło się – baza została bez zmian (transakcja wycofana).' \
+      'Najczęstsza przyczyna: od czasu kopii zmieniła się struktura tabel (np. nowa kolumna). Napisz – pomogę.'
+  fi
+  rm -f "$plik_h"
+  ok "Dane przywrócone i sprawdzone: $ile_tabel tabel, $wiersze wierszy, liczby zgodne z kopią."
+
+  echo
+  b '3/3 Przesłane pliki'
+  if [ -n "$pliki" ]; then
+    local cel="$supa/volumes/storage" zapas_pl
+    zapas_pl="$supa/volumes/storage.przed-przywroceniem-$(date -u +%Y-%m-%d_%H-%M-%S)"
+    # Zawartość podmieniamy w tym samym katalogu – kontener Supabase ma go zamontowanego i widzi zmianę od razu.
+    if [ -d "$cel" ] && ! cp -a "$cel" "$zapas_pl"; then
+      rm -rf "$zapas_pl"
+      uwaga 'Za mało miejsca na zapas obecnych plików – pliki zostały bez zmian (dane w bazie są już przywrócone).'
+    else
+      mkdir -p "$cel"
+      find "$cel" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+      if cp -a "$tmp/pliki/volumes/storage/." "$cel/"; then
+        ok "Pliki przywrócone. Poprzednie: $zapas_pl (można usunąć, gdy wszystko działa)."
+      else
+        find "$cel" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        cp -a "$zapas_pl/." "$cel/" || true
+        uwaga 'Nie udało się skopiować plików z kopii – zostały poprzednie (dane w bazie są już przywrócone).'
+      fi
+    fi
+  else
+    info 'Kopia nie zawiera przesłanych plików – zostają obecne.'
+  fi
+
+  echo
+  if strona_dziala; then ok 'Strona i API Opiekun App odpowiadają.'; else uwaga 'Strona albo API nie odpowiada – sprawdź: drukstudio opiekun stan'; fi
+  info "Cofnięcie przywracania: drukstudio opiekun przywroc $zapas"
+  info 'Zalogowani użytkownicy mogą musieć zalogować się ponownie.'
+}
+
 polecenie=${1:-stan}
 shift || true
 case "$polecenie" in
   stan) stan ;;
   kopia) kopia ;;
+  przywroc | przywróć) przywroc "$@" ;;
   kopie-auto) kopie_auto "${1:-}" ;;
   przenies | przenieś) przenies ;;
   spakuj) spakuj ;;
   wznow | wznów) wznow ;;
   przygotuj) przygotuj ;;
   wczytaj) wczytaj ;;
-  *) echo "Nieznane polecenie: $polecenie (stan | kopia | kopie-auto [wylacz] | przenies | spakuj | wznow | przygotuj | wczytaj)" >&2; exit 2 ;;
+  *) echo "Nieznane polecenie: $polecenie (stan | kopia | przywroc | kopie-auto [wylacz] | przenies | spakuj | wznow | przygotuj | wczytaj)" >&2; exit 2 ;;
 esac

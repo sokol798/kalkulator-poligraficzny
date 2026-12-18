@@ -166,6 +166,9 @@ Po instalatorze na serwerze jest polecenie `drukstudio` – działa z każdego k
 | Uprawnienia administratora / odebranie | `drukstudio admin adres@przyklad.pl` / `drukstudio admin-off adres@przyklad.pl` |
 | Link do ustawienia nowego hasła | `drukstudio link-hasla adres@przyklad.pl` |
 | Kopia zapasowa od ręki | `drukstudio kopia` |
+| Przywrócenie kopii (bez nazwy – lista kopii) | `drukstudio przywroc` / `drukstudio przywroc NAZWA` / `drukstudio przywroc --zdalna` |
+| Kopie poza serwerem – ustawienie, lista, wysyłka od ręki | `drukstudio kopia-zdalna ustaw` / `lista` / `wyslij` / `stan` / `wylacz` |
+| Najnowsze kopie obu aplikacji w jednym pliku do pobrania na komputer | `drukstudio kopia-pobierz` |
 | Dziennik serwera kont | `drukstudio logi` |
 | Wysyłka e-maili (skrzynka) | `drukstudio poczta` (wyłączenie: `drukstudio poczta wylacz`) |
 | Najnowsza wersja od razu | `drukstudio aktualizuj` |
@@ -181,22 +184,25 @@ Wszystko, co należy do DrukStudio, jest w jednym katalogu – drugą aplikację
 
 ```
 /opt/drukstudio/                     DrukStudio (kopia repozytorium, aktualizowana automatycznie)
-├── apps/api/                        serwer kont + skrypty: drukstudio.sh, update.sh, poczta.sh, przeprowadzka.sh
+├── apps/api/                        serwer kont + skrypty: drukstudio.sh, update.sh, poczta.sh, przeprowadzka.sh, kopia-zdalna.sh
 │   └── .env                         ustawienia serwera kont (hasło skrzynki – tylko dla administratora)
 ├── dane/                            DANE – jedyne, czego nie da się odtworzyć
 │   ├── uzytkownicy/konta.db         konta i sesje
 │   ├── baza/dane.db                 zapisane obliczenia, formaty, ustawienia
 │   ├── kopia/RRRR-MM-DD_GG-MM-SS/   kopie zapasowe (30 dni)
+│   ├── przed-przywroceniem-…/       pliki sprzed „drukstudio przywroc” (do usunięcia, gdy wszystko działa)
 │   └── geo/                         baza „adres IP → kraj” (pobierana co miesiąc)
 └── strona/www/                      zbudowana strona (podmieniana przy aktualizacji)
 
 /etc/caddy/drukstudio.caddy          adres drukstudio.site w Caddy (dołączony do /etc/caddy/Caddyfile jedną linią „import”)
 /etc/systemd/system/drukstudio-aktualizacja.{service,timer}   aktualizacja co 10 minut
+/etc/systemd/system/drukstudio-kopia-zdalna.{service,timer}   kopie poza serwer (codziennie ok. 4:20)
+/etc/drukstudio/kopia-zdalna.conf    klucze do magazynu kopii i hasło szyfrowania (tylko dla administratora)
 /usr/local/bin/drukstudio            polecenie drukstudio
 Docker: obraz drukstudio-api, kontener api-api-1 (projekt „api”)
 ```
 
-Druga aplikacja na tym serwerze, Opiekun App (Supabase w Dockerze + strona), ma własne polecenia: `drukstudio opiekun stan`, `drukstudio opiekun kopia` (zrzut bazy `pg_dumpall` i pliki do `/opt/opiekunapp/kopie`, 14 dni), `drukstudio opiekun kopie-auto` (codziennie o 3:40) i `drukstudio opiekun przenies` – przenosi Supabase i stronę do `/opt/opiekunapp/{supabase,www}`, w starych miejscach zostawia dowiązania (Caddy i wgrywanie plików bez zmian), najpierw robi kopię, a gdy po przeniesieniu strona lub API nie odpowiada – cofa wszystko. Skrypt: `apps/api/opiekunapp.sh`. Przeprowadzka Opiekun App na nowy serwer (razem z DrukStudio): na starym `drukstudio opiekun spakuj` (kopia, zatrzymanie Supabase, paczka `~/opiekunapp-paczka.tar.gz` z plikami, surowymi danymi bazy, wolumenami Dockera, stroną i wpisami Caddy; rezygnacja: `drukstudio opiekun wznow`), na nowym `curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/opiekunapp.sh | sudo bash -s -- wczytaj` (instaluje Dockera i Caddy, rozpakowuje do `/opt/opiekunapp`, uruchamia Supabase, zapisuje `/etc/caddy/opiekunapp.caddy`).
+Druga aplikacja na tym serwerze, Opiekun App (Supabase w Dockerze + strona), ma własne polecenia: `drukstudio opiekun stan`, `drukstudio opiekun kopia` (zrzut bazy `pg_dumpall`, same dane `dane.sql.gz` i pliki do `/opt/opiekunapp/kopie`, 14 dni), `drukstudio opiekun kopie-auto` (codziennie o 3:40), `drukstudio opiekun przywroc` ([Przywracanie](#przywracanie)) i `drukstudio opiekun przenies` – przenosi Supabase i stronę do `/opt/opiekunapp/{supabase,www}`, w starych miejscach zostawia dowiązania (Caddy i wgrywanie plików bez zmian), najpierw robi kopię, a gdy po przeniesieniu strona lub API nie odpowiada – cofa wszystko. Skrypt: `apps/api/opiekunapp.sh`. Przeprowadzka Opiekun App na nowy serwer (razem z DrukStudio): na starym `drukstudio opiekun spakuj` (kopia, zatrzymanie Supabase, paczka `~/opiekunapp-paczka.tar.gz` z plikami, surowymi danymi bazy, wolumenami Dockera, stroną i wpisami Caddy; rezygnacja: `drukstudio opiekun wznow`), na nowym `curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/opiekunapp.sh | sudo bash -s -- wczytaj` (instaluje Dockera i Caddy, rozpakowuje do `/opt/opiekunapp`, uruchamia Supabase, zapisuje `/etc/caddy/opiekunapp.caddy`).
 
 Każda inna aplikacja na serwerze powinna mieć podobnie własny katalog (np. `/opt/nazwa-aplikacji`) i własny plik w `/etc/caddy/`. `drukstudio porzadek` pokazuje, co dziś leży na serwerze i gdzie.
 
@@ -259,23 +265,72 @@ Plików `konta.db` i `dane.db` (oraz plików `-wal` i `-shm` obok nich) nie zmie
 
 ### Kopie zapasowe
 
-Serwer sam robi kopię raz na dobę (pierwszą zaraz po starcie) i usuwa kopie starsze niż 30 dni – tyle obiecuje polityka prywatności. Niczego nie trzeba ustawiać. Polecenie `backup` robi dodatkową kopię od ręki, np. przed aktualizacją.
+Serwer sam robi kopię raz na dobę (pierwszą zaraz po starcie) i usuwa kopie starsze niż 30 dni – tyle obiecuje polityka prywatności. Niczego nie trzeba ustawiać. `drukstudio kopia` robi dodatkową kopię od ręki, np. przed większą zmianą.
 
-Kopie leżą na tym samym dysku co dane, więc nie ochronią przed awarią całego serwera. Jeśli przenosisz je też poza serwer, usuwaj je tam po 30 dniach.
+Kopie leżą na tym samym dysku co dane, więc nie ochronią przed awarią całego serwera – do tego służą [kopie poza serwerem](#kopie-poza-serwerem).
 
-Przywrócenie kopii (w miejsce `DATA` wpisz nazwę katalogu kopii):
+### Kopie poza serwerem
+
+Co noc (ok. 4:20) serwer wysyła najnowszą kopię DrukStudio (konta i dane) i Opiekun App (baza i pliki) do magazynu w chmurze zgodnego z S3. Kopie są szyfrowane **na serwerze**, zanim wyjdą – dostawca magazynu widzi tylko zaszyfrowane pliki. Kopie starsze niż 30 dni skrypt usuwa z magazynu sam. Skrypt: `apps/api/kopia-zdalna.sh`.
+
+**Jednorazowe ustawienie (ok. 15 minut):**
+
+1. Panel OVHcloud → **Public Cloud** (jeśli nie masz projektu – utwórz go; płatność za zużycie, przy kilku MB kopii to grosze miesięcznie).
+2. **Object Storage** → **Użytkownicy S3** (*S3 users*) → **Utwórz użytkownika**. Zapisz **klucz dostępu** (*Access key*) i **klucz tajny** (*Secret key*) – klucz tajny pokazuje się tylko raz.
+3. **Object Storage** → **Utwórz kontener** (*Create Object Storage container*): typ **Standard (S3 API)**, region **Warszawa (WAW)**, nazwa np. `drukstudio-kopie-2026` (małe litery, cyfry, myślniki – nazwa musi być unikalna w całym OVH). Jako właściciela/użytkownika z dostępem wybierz użytkownika z punktu 2 (uprawnienia odczyt i zapis).
+4. Na serwerze:
 
 ```bash
-sudo docker compose stop api
+drukstudio kopia-zdalna ustaw
+```
+
+Skrypt pyta o adres magazynu (Enter = OVH Warszawa), region (Enter = `waw`), nazwę kontenera, oba klucze i **hasło szyfrowania** (co najmniej 12 znaków, dwa razy). Hasło szyfrowania **zapisz poza serwerem** (menedżer haseł, kartka w sejfie): bez niego kopii nie da się otworzyć – a kopie poza serwerem są potrzebne właśnie wtedy, gdy serwera już nie ma. Skrypt sprawdza zapis, włącza codzienną wysyłkę i od razu wysyła pierwszą kopię.
+
+Inny dostawca (Backblaze B2, Cloudflare R2, Scaleway…) też zadziała: podaj jego adres S3 (*endpoint*) i region. Wybierz region w UE – polityka prywatności mówi o magazynie w UE (zdanie bierze się z `SITE.offsiteBackup` w `apps/app/src/config/site.ts`; przy zmianie dostawcy popraw je i `legalDate`).
+
+| Co | Polecenie |
+| --- | --- |
+| Kopie w magazynie | `drukstudio kopia-zdalna lista` |
+| Wysyłka od ręki | `drukstudio kopia-zdalna wyslij` |
+| Ostatnia udana wysyłka, ostatni błąd (pokazuje to też `drukstudio stan`; ponad 36 godzin bez wysyłki = ostrzeżenie) | `drukstudio kopia-zdalna stan` |
+| Wyłączenie codziennej wysyłki | `drukstudio kopia-zdalna wylacz` |
+| Najnowsze kopie obu aplikacji w jednym pliku – do pobrania na własny komputer (polecenie `scp` wypisuje się na końcu) | `drukstudio kopia-pobierz` |
+
+Po przeprowadzce na nowy serwer uruchom tam `drukstudio kopia-zdalna ustaw` z **tym samym** kontenerem, kluczami i hasłem szyfrowania – wtedy stare kopie w magazynie dalej da się odczytać. `drukstudio przeprowadzka usun` wyłącza wysyłkę na starym serwerze i usuwa z niego klucze.
+
+### Przywracanie
+
+**DrukStudio** (konta i zapisane dane):
+
+```bash
+drukstudio przywroc
+```
+
+pokazuje kopie na serwerze (godziny w UTC). Potem:
+
+```bash
+drukstudio przywroc 2026-12-18_03-30-00
+```
+
+albo – gdy kopii na serwerze nie ma (np. nowy serwer po awarii) – najnowsza kopia z magazynu (lub z podanego dnia):
+
+```bash
+drukstudio przywroc --zdalna
+```
+
+Skrypt sprawdza, czy pliki kopii są całe, pyta o potwierdzenie (TAK), zatrzymuje serwer kont, odkłada obecne pliki do `dane/przed-przywroceniem-…`, wstawia kopię i uruchamia serwer. Gdy serwer nie ruszy – sam wraca do stanu sprzed przywracania. Osoby zalogowane po zrobieniu kopii muszą zalogować się ponownie.
+
+**Opiekun App** (użytkownicy, tabele aplikacji w schemacie `public`, opisy plików i same przesłane pliki):
+
+```bash
+drukstudio opiekun przywroc
 ```
 
 ```bash
-cd /opt/drukstudio/dane && sudo rm -f uzytkownicy/konta.db* baza/dane.db* && sudo cp -p kopia/DATA/konta.db uzytkownicy/ && sudo cp -p kopia/DATA/dane.db baza/
+drukstudio opiekun przywroc NAZWA
 ```
 
-```bash
-cd /opt/drukstudio/apps/api && sudo docker compose start api
-```
+(albo `drukstudio opiekun przywroc --zdalna [RRRR-MM-DD]`). Najpierw powstaje kopia obecnego stanu (jej nazwa wypisuje się na końcu – tym samym poleceniem można przywracanie cofnąć). Dane wczytują się w jednej transakcji z wyłączonymi wyzwalaczami, a na końcu liczba wierszy w każdej tabeli jest porównywana z kopią – gdy cokolwiek się nie zgadza (np. od czasu kopii zmieniła się struktura tabel), baza zostaje bez zmian. Przywracanie działa na **działającej** instalacji Supabase; kopie sprzed wersji z `dane.sql.gz` (18 grudnia 2026) tym poleceniem się nie przywrócą. Pełny zrzut `baza.sql.gz` (`pg_dumpall`) i pliki `pliki.tar.gz` są w każdej kopii – odtworzenie całej instalacji Supabase na nowym serwerze z samych kopii wymaga ręcznej pracy; na przeprowadzkę służy `drukstudio opiekun spakuj` / `wczytaj`.
 
 ### Aktualizacja serwera
 

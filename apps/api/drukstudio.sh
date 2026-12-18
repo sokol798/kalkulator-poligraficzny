@@ -8,6 +8,9 @@
 #   drukstudio admin-off ADRES          odebranie uprawnień
 #   drukstudio link-hasla ADRES         jednorazowy link do ustawienia nowego hasła
 #   drukstudio kopia                    kopia zapasowa od ręki
+#   drukstudio przywroc [NAZWA|--zdalna [DZIEŃ]]   przywrócenie kont i danych z kopii (lokalnej albo spoza serwera)
+#   drukstudio kopia-zdalna ustaw|wyslij|lista|stan|wylacz   kopie poza serwerem – kopia-zdalna.sh
+#   drukstudio kopia-pobierz            najnowsze kopie obu aplikacji w jednym pliku do pobrania na komputer
 #   drukstudio logi                     ostatnie wpisy dziennika serwera kont
 #   drukstudio poczta [wylacz]          wysyłka e-maili (skrzynka) – poczta.sh
 #   drukstudio aktualizuj               pobranie i wgranie najnowszej wersji od razu
@@ -55,6 +58,11 @@ DrukStudio – polecenia na serwerze
   drukstudio admin-off ADRES       odbierz uprawnienia administratora
   drukstudio link-hasla ADRES      link do ustawienia nowego hasła (działa 60 minut)
   drukstudio kopia                 kopia zapasowa od ręki
+  drukstudio przywroc              lista kopii; drukstudio przywroc NAZWA – przywrócenie kont i danych z kopii
+  drukstudio przywroc --zdalna     przywrócenie z kopii poza serwerem (najnowszej; albo podaj dzień RRRR-MM-DD)
+  drukstudio kopia-zdalna ustaw    kopie poza serwerem: magazyn w chmurze, hasło szyfrowania, wysyłka co noc
+  drukstudio kopia-zdalna lista    kopie w magazynie (także: wyslij – od ręki, stan, wylacz)
+  drukstudio kopia-pobierz         najnowsze kopie obu aplikacji w jednym pliku – do pobrania na swój komputer
   drukstudio logi                  dziennik serwera kont
   drukstudio poczta                ustaw skrzynkę do wysyłki e-maili (drukstudio poczta wylacz – wyłącz)
   drukstudio aktualizuj            wgraj najnowszą wersję od razu (normalnie dzieje się to samo co 10 minut)
@@ -67,6 +75,7 @@ Opiekun App (druga aplikacja na tym serwerze)
   drukstudio opiekun stan          gdzie leży, czy działa, ostatnia kopia bazy
   drukstudio opiekun kopia         kopia bazy danych i plików od ręki
   drukstudio opiekun kopie-auto    codzienna kopia bazy o 3:40 (drukstudio opiekun kopie-auto wylacz – wyłącz)
+  drukstudio opiekun przywroc      lista kopii; drukstudio opiekun przywroc NAZWA (albo --zdalna) – przywrócenie danych
   drukstudio opiekun przenies      wszystko Opiekun App do jednego katalogu /opt/opiekunapp (najpierw kopia)
   drukstudio opiekun spakuj        przeprowadzka na nowy serwer: paczka ~/opiekunapp-paczka.tar.gz (wznow – rezygnacja)
 TXT
@@ -96,12 +105,168 @@ stan() {
     uwaga 'Automatyczne aktualizacje: wyłączone'
   fi
   local ostatnia
-  ostatnia=$(ls -1 "$DANE/kopia" 2>/dev/null | sort | tail -1)
-  [ -n "$ostatnia" ] && ok "Ostatnia kopia zapasowa: $ostatnia (UTC), wszystkie: $(ls -1 "$DANE/kopia" | wc -l), razem $(rozmiar "$DANE/kopia")" || uwaga 'Brak kopii zapasowych'
+  ostatnia=$(najnowsza_kopia)
+  if [ -z "$ostatnia" ]; then
+    uwaga 'Brak kopii zapasowych'
+  elif [ "$(wiek_h "$DANE/kopia/$ostatnia")" -gt 36 ]; then
+    uwaga "Ostatnia kopia zapasowa: $ostatnia (UTC) – ponad 36 godzin temu! Zrób ją od ręki: drukstudio kopia"
+  else
+    ok "Ostatnia kopia zapasowa: $ostatnia (UTC), wszystkie: $(ls -1 "$DANE/kopia" | wc -l), razem $(rozmiar "$DANE/kopia")"
+  fi
+  bash "$API/kopia-zdalna.sh" stan || true
   ok "Dane DrukStudio: $(rozmiar "$DANE") · strona: $(rozmiar "$DIR/strona")"
-  local wolne
+  local wolne proc
   wolne=$(df -h / | awk 'NR==2 {print $4 " wolne z " $2 " (zajęte " $5 ")"}')
-  ok "Dysk serwera: $wolne"
+  proc=$(df -P / | awk 'NR==2 {gsub("%","",$5); print 100-$5}')
+  if [ "${proc:-100}" -lt 15 ]; then
+    uwaga "Dysk serwera: $wolne – mało miejsca! Raport: drukstudio porzadek"
+  else
+    ok "Dysk serwera: $wolne"
+  fi
+}
+
+# ---------- Kopie: przywracanie i pobieranie ----------
+
+najnowsza_kopia() { ls -1 "$DANE/kopia" 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$' | sort | tail -1 || true; }
+wiek_h() { echo $((($(date +%s) - $(stat -c %Y "$1")) / 3600)); }
+blad() {
+  printf '\n  \033[31m✗ BŁĄD:\033[0m %s\n' "$1" >&2
+  shift
+  local l
+  for l in "$@"; do printf '    %s\n' "$l" >&2; done
+  exit 1
+}
+# Czy serwer kont odpowiada (do 60 sekund).
+api_odpowiada() {
+  local n
+  for n in $(seq 1 30); do
+    if compose exec -T api node -e "fetch('http://127.0.0.1:8787/v1/health').then(r=>r.json()).then(j=>process.exit(j.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+# Plik bazy SQLite? (nagłówek „SQLite format 3” i – jeśli jest sqlite3 – test spójności).
+dobra_baza() {
+  [ -s "$1" ] && [ "$(head -c 15 "$1")" = 'SQLite format 3' ] || return 1
+  if command -v sqlite3 >/dev/null 2>&1; then [ "$(sqlite3 -readonly "$1" 'PRAGMA quick_check;' 2>/dev/null)" = ok ] || return 1; fi
+  return 0
+}
+
+przywroc() {
+  local arg=${1:-} zrodlo nazwa tmp=''
+  if [ -z "$arg" ]; then
+    b 'Kopie zapasowe DrukStudio na tym serwerze (od najnowszej):'
+    local k
+    k=$(ls -1 "$DANE/kopia" 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$' | sort -r || true)
+    if [ -z "$k" ]; then uwaga 'Brak kopii na serwerze.'; else printf '%s\n' "$k" | head -n 40 | while read -r n; do info "$n  ($(rozmiar "$DANE/kopia/$n"))"; done; fi
+    echo
+    info 'Przywrócenie wybranej kopii (godziny w UTC – w Polsce zimą +1, latem +2):'
+    info "  drukstudio przywroc ${k%%$'\n'*}"
+    info 'Przywrócenie z kopii poza serwerem (najnowszej albo z podanego dnia):'
+    info '  drukstudio przywroc --zdalna      drukstudio przywroc --zdalna RRRR-MM-DD'
+    return 0
+  fi
+  if [ "$arg" = --zdalna ]; then
+    tmp=$(mktemp -d)
+    chmod 700 "$tmp"
+    b 'Pobieram kopię z magazynu poza serwerem'
+    zrodlo=$(bash "$API/kopia-zdalna.sh" pobierz drukstudio "${2:-}" "$tmp") || { rm -rf "$tmp"; exit 1; }
+    nazwa="$(basename "$zrodlo") (spoza serwera)"
+  else
+    printf '%s' "$arg" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$' ||
+      blad "„$arg” to nie jest nazwa kopii." 'Lista kopii: drukstudio przywroc'
+    zrodlo="$DANE/kopia/$arg"
+    nazwa=$arg
+    [ -d "$zrodlo" ] || blad "Nie ma kopii $arg." 'Lista kopii: drukstudio przywroc'
+  fi
+  sprzatnij() { [ -z "$tmp" ] || rm -rf "$tmp"; }
+  if ! dobra_baza "$zrodlo/konta.db" || ! dobra_baza "$zrodlo/dane.db"; then
+    sprzatnij
+    blad "Kopia $nazwa jest niepełna albo uszkodzona – nic nie zmieniłem." 'Wybierz inną: drukstudio przywroc'
+  fi
+  ma_docker || { sprzatnij; blad 'Docker nie działa.' 'Uruchom go: sudo systemctl start docker'; }
+
+  echo
+  b "Przywracanie kopii DrukStudio: $nazwa"
+  if command -v sqlite3 >/dev/null 2>&1; then
+    info "W kopii: kont $(sqlite3 -readonly "$zrodlo/konta.db" 'SELECT COUNT(*) FROM users;' 2>/dev/null || echo '?')."
+  fi
+  info 'Konta i zapisane dane wrócą do stanu z tej kopii. To, co zmieniono później (nowe konta, nowe zapisy), zniknie.'
+  info 'Obecne pliki odkładam do katalogu dane/przed-przywroceniem-… – w razie potrzeby da się do nich wrócić.'
+  info 'Serwer kont będzie niedostępny przez kilkanaście sekund.'
+  tak 'Przywrócić?' || { sprzatnij; echo '  Nic nie zmieniłem.'; return 0; }
+
+  # Automatyczna aktualizacja (co 10 minut) nie może uruchomić serwera w trakcie podmiany plików.
+  exec 9>"$DIR/.aktualizacja.lock"
+  flock -w 900 9 || { sprzatnij; blad 'Trwa aktualizacja – spróbuj ponownie za kilka minut.'; }
+
+  local ts odlozone wlasc f
+  ts=$(date -u +%Y-%m-%d_%H-%M-%S)
+  odlozone="$DANE/przed-przywroceniem-$ts"
+  wlasc=$(stat -c %u:%g "$DANE/uzytkownicy" 2>/dev/null || echo 1000:1000)
+  b 'Zatrzymuję serwer kont'
+  compose stop api >/dev/null 2>&1 || true
+  mkdir -p "$odlozone/uzytkownicy" "$odlozone/baza"
+  chmod 700 "$odlozone"
+  for f in "$DANE"/uzytkownicy/konta.db*; do [ -e "$f" ] && mv "$f" "$odlozone/uzytkownicy/"; done
+  for f in "$DANE"/baza/dane.db*; do [ -e "$f" ] && mv "$f" "$odlozone/baza/"; done
+  wroc() {
+    compose stop api >/dev/null 2>&1 || true
+    rm -f "$DANE"/uzytkownicy/konta.db* "$DANE"/baza/dane.db*
+    for f in "$odlozone"/uzytkownicy/*; do [ -e "$f" ] && mv "$f" "$DANE/uzytkownicy/"; done
+    for f in "$odlozone"/baza/*; do [ -e "$f" ] && mv "$f" "$DANE/baza/"; done
+    rm -rf "$odlozone"
+    compose up -d api >/dev/null 2>&1 || true
+  }
+  if ! install -o "${wlasc%:*}" -g "${wlasc#*:}" -m 600 "$zrodlo/konta.db" "$DANE/uzytkownicy/konta.db" ||
+    ! install -o "${wlasc%:*}" -g "${wlasc#*:}" -m 600 "$zrodlo/dane.db" "$DANE/baza/dane.db"; then
+    wroc
+    sprzatnij
+    blad 'Nie udało się skopiować plików kopii (pełny dysk?) – wróciłem do stanu sprzed przywracania.'
+  fi
+  sprzatnij
+  b 'Uruchamiam serwer kont'
+  compose up -d api >/dev/null 2>&1 || true
+  if ! api_odpowiada; then
+    wroc
+    blad 'Serwer kont nie ruszył z przywróconą kopią – wróciłem do stanu sprzed przywracania.' 'Szczegóły: drukstudio logi'
+  fi
+  ok "Przywrócone: $nazwa. Serwer kont działa."
+  info "Poprzednie pliki leżą w $odlozone – gdy wszystko jest w porządku, można je usunąć:"
+  info "  sudo rm -r $odlozone"
+  info 'Osoby zalogowane po zrobieniu tej kopii muszą zalogować się ponownie.'
+}
+
+# Najnowsze kopie obu aplikacji w jednym pliku w katalogu domowym – do pobrania na komputer (scp).
+kopia_pobierz() {
+  local wl dom plik tmp n ile=0 adres
+  wl=${SUDO_USER:-root}
+  dom=$(getent passwd "$wl" | cut -d: -f6)
+  plik="${dom:-/root}/kopie-$(date -u +%Y-%m-%d).tar.gz"
+  tmp=$(mktemp -d)
+  n=$(najnowsza_kopia)
+  if [ -n "$n" ]; then mkdir -p "$tmp/drukstudio" && cp -a "$DANE/kopia/$n" "$tmp/drukstudio/" && ile=$((ile + 1)) && ok "DrukStudio: kopia $n"; fi
+  local op=${OPIEKUN_DIR:-/opt/opiekunapp}/kopie
+  n=$(ls -1 "$op" 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$' | sort | tail -1 || true)
+  if [ -n "$n" ]; then mkdir -p "$tmp/opiekunapp" && cp -a "$op/$n" "$tmp/opiekunapp/" && ile=$((ile + 1)) && ok "Opiekun App: kopia $n"; fi
+  [ "$ile" -gt 0 ] || { rm -rf "$tmp"; blad 'Nie ma żadnej kopii – zrób ją: drukstudio kopia'; }
+  (umask 077 && tar -czf "$plik" -C "$tmp" .) || { rm -rf "$tmp" "$plik"; blad 'Nie udało się spakować kopii (pełny dysk?).'; }
+  rm -rf "$tmp"
+  chown "$wl" "$plik" 2>/dev/null || true
+  chmod 600 "$plik"
+  adres=$(grep -E '^API_DOMAIN=' "$API/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'" || true)
+  [ -n "$adres" ] || adres=$(hostname -I 2>/dev/null | awk '{print $1}')
+  echo
+  ok "Gotowe: $plik ($(rozmiar "$plik"))"
+  info 'Plik zawiera konta (e-maile, skróty haseł) i ustawienia z hasłami – trzymaj go w bezpiecznym miejscu.'
+  info 'Na SWOIM komputerze (Terminal / PowerShell) wpisz, aby go pobrać do bieżącego katalogu:'
+  echo
+  echo "    scp $wl@$adres:$plik ."
+  echo
+  info 'Po pobraniu usuń go z serwera:'
+  info "  rm $plik"
 }
 
 # ---------- Raport porządku (tylko odczyt) ----------
@@ -277,6 +442,9 @@ case "$polecenie" in
   admin-off) wymagaj_adresu "${1:-}" admin-off; cli admin-off "$1" ;;
   link-hasla | reset-link) wymagaj_adresu "${1:-}" link-hasla; cli reset-link "$1" ;;
   kopia) cli backup ;;
+  przywroc | przywróć) przywroc "$@" ;;
+  kopia-zdalna) bash "$API/kopia-zdalna.sh" "$@" ;;
+  kopia-pobierz) kopia_pobierz ;;
   logi) compose logs --tail 100 api ;;
   poczta) bash "$API/poczta.sh" "$@" ;;
   aktualizuj) bash "$API/update.sh" --zawsze ;;

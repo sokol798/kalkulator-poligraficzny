@@ -119,12 +119,23 @@ EOF
     fi
     [ "$ANSWER" = TAK ] || fail 'Przerwano – nic nie zostało usunięte.'
 
-    say 'Wyłączam automatyczne aktualizacje'
+    say 'Wyłączam automatyczne aktualizacje i kopie'
     if has_systemd; then
       systemctl disable --now "$TIMER" >/dev/null 2>&1 || true
       rm -f "/etc/systemd/system/$TIMER" /etc/systemd/system/drukstudio-aktualizacja.service
+      # Wysyłka kopii poza serwer – od teraz robi ją nowy serwer (tam: drukstudio kopia-zdalna ustaw).
+      systemctl disable --now drukstudio-kopia-zdalna.timer >/dev/null 2>&1 || true
+      rm -f /etc/systemd/system/drukstudio-kopia-zdalna.timer /etc/systemd/system/drukstudio-kopia-zdalna.service
+      # Codzienna kopia Opiekun App uruchamia skrypt z katalogu DrukStudio, który za chwilę zniknie.
+      if grep -qF "$DIR/" /etc/systemd/system/opiekunapp-kopia.service 2>/dev/null; then
+        systemctl disable --now opiekunapp-kopia.timer >/dev/null 2>&1 || true
+        rm -f /etc/systemd/system/opiekunapp-kopia.timer /etc/systemd/system/opiekunapp-kopia.service
+        note 'Codzienne kopie Opiekun App na tym serwerze wyłączone – na nowym: drukstudio opiekun kopie-auto'
+      fi
       systemctl daemon-reload || true
     fi
+    # Klucze do magazynu kopii nie zostają na starym serwerze.
+    rm -f /etc/drukstudio/kopia-zdalna.conf
     if [ "$(readlink /usr/local/bin/drukstudio 2>/dev/null)" = "$DIR/apps/api/drukstudio.sh" ]; then rm -f /usr/local/bin/drukstudio; fi
     exec 9>"$DIR/.aktualizacja.lock"
     flock -w 900 9 || fail 'Aktualizacja trwa zbyt długo – spróbuj ponownie za kilka minut.'
