@@ -26,8 +26,8 @@ export const SITE = {
    */
   offsiteBackup: 'OVHcloud w Unii Europejskiej (Polska)' as string,
   /** Data wejścia w życie dokumentów. Zmień ją także przy włączaniu kont – treść dokumentów jest wtedy inna. */
-  legalDate: '18 grudnia 2026 r.',
-  version: '1.39.2',
+  legalDate: '21 grudnia 2026 r.',
+  version: '1.40.0',
 } as const;
 
 /**

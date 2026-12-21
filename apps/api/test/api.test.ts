@@ -469,6 +469,28 @@ describe('ustawienie nowego hasła z e-maila', () => {
   });
 });
 
+describe('nowe hasło z e-maila przy wyczerpanym limicie logowania', () => {
+  let ctx: Ctx;
+  before(async () => {
+    ctx = await start({ APP_URL: 'https://drukstudio.site', TRUST_PROXY: '1' });
+  });
+  after(() => ctx.close());
+  const linkToken = (m: Message) => /nowe-haslo#kod=([\w-]+)/.exec(m.text)![1]!;
+
+  test('nowe hasło z prośbą o zalogowanie: od razu sesja – także gdy limit prób logowania jest wyczerpany', async () => {
+    const email = 'odcieta@example.com';
+    await ctx.call('POST', '/v1/auth/register', { body: { email, password: 'haslo-poczatkowe' } });
+    // Obca osoba wyczerpuje limit 50 prób na konto z kilku adresów.
+    for (let i = 0; i < 50; i++) await ctx.call('POST', '/v1/auth/login', { body: { email, password: 'zgaduje' }, headers: { 'X-Forwarded-For': `7.7.${i % 6}.1` } });
+    assert.equal((await ctx.call('POST', '/v1/auth/login', { body: { email, password: 'haslo-poczatkowe' }, headers: { 'X-Forwarded-For': '8.8.8.1' } })).status, 429);
+    await ctx.call('POST', '/v1/auth/forgot', { body: { email }, headers: { 'X-Forwarded-For': '8.8.8.1' } });
+    const res = await ctx.call('POST', '/v1/auth/reset', { body: { token: linkToken(ctx.sent.at(-1)!), password: 'nowe-haslo-wlasciciela', signIn: true }, headers: { 'X-Forwarded-For': '8.8.8.1' } });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.user.email, email);
+    assert.equal((await ctx.call('GET', '/v1/me', { token: res.json.token as string })).status, 200);
+  });
+});
+
 describe('synchronizacja', () => {
   let ctx: Ctx;
   let token = '';
@@ -607,6 +629,21 @@ describe('dostęp z przeglądarki (CORS) i limity', () => {
     }
     // Licznik zgadywania hasła nadal pamięta 10 prób.
     assert.ok(limiter.hit('login:ofiara@example.com', 10, 3_600_000) > 0);
+  });
+
+  test('licznik prób: zalew zapytań z wielu adresów nie zeruje limitu zgadywania hasła', () => {
+    let t = 0;
+    const limiter = new RateLimiter(() => t);
+    // Chroniony licznik (tak serwer oznacza login:, pw:, code:, forgot:) – 50 prób wyczerpuje limit.
+    for (let i = 0; i < 50; i++) limiter.hit('login:ofiara@example.com', 50, 3_600_000, true);
+    assert.ok(limiter.hit('login:ofiara@example.com', 50, 3_600_000, true) > 0);
+    // 120 000 zapytań z różnych adresów (więcej, niż serwer pamięta zwykłych liczników).
+    for (let i = 0; i < 120_000; i++) {
+      t += 1;
+      limiter.hit(`lookup:10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`, 15, 900_000);
+    }
+    assert.ok(limiter.size <= 100_001);
+    assert.ok(limiter.hit('login:ofiara@example.com', 50, 3_600_000, true) > 0, 'limit zgadywania hasła przetrwał zalew');
   });
 
   test('licznik prób: wygasłe wpisy (z adresem IP lub e-mailem w kluczu) znikają z pamięci', () => {
@@ -1225,6 +1262,18 @@ describe('katalogi z danymi: uzytkownicy, baza, kopia', () => {
     assert.equal(store2.cleanup(T0), 0);
     assert.equal(store2.stats().documents, 0);
     store2.close();
+  });
+
+  test('przerwana kopia (pusty katalog, katalog roboczy) nie liczy się jako kopia i nie blokuje nowej', () => {
+    const paths = storePaths(path.join(dir, 'przerwana'));
+    const store = new Store(paths);
+    mkdirSync(path.join(paths.backupDir, '2026-12-11_03-29-58'), { recursive: true });
+    mkdirSync(path.join(paths.backupDir, '2026-12-11_03-29-59.tmp'));
+    assert.deepEqual(listBackups(paths.backupDir), []);
+    assert.ok(dailyBackup(store, paths.backupDir, T0), 'nowa kopia powstaje mimo śladu po przerwanej');
+    assert.deepEqual(listBackups(paths.backupDir).map((b) => b.name), ['2026-12-11_03-30-00']);
+    assert.ok(!existsSync(path.join(paths.backupDir, '2026-12-11_03-29-59.tmp')), 'katalog roboczy posprzątany');
+    store.close();
   });
 
   test('kopia powstaje raz na dobę, a starsze niż 30 dni znikają', () => {

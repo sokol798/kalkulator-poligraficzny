@@ -76,8 +76,10 @@ export function CalculatorScreen() {
         e.preventDefault();
         computeRef.current();
       };
-      window.addEventListener('keydown', onKey);
-      return () => window.removeEventListener('keydown', onKey);
+      // Faza przechwytywania: pole tekstowe zatrzymuje Enter dla siebie, więc zwykły nasłuch go nie widział
+      // (trzeba było nacisnąć dwa razy).
+      window.addEventListener('keydown', onKey, true);
+      return () => window.removeEventListener('keydown', onKey, true);
     }, []),
   );
 
@@ -86,7 +88,7 @@ export function CalculatorScreen() {
       setShowIssue(true);
       return;
     }
-    if (settings.autoSave && hasMemberAccess()) saveCurrent(summaryOf(calc, settings));
+    if (settings.autoSave && hasMemberAccess()) saveCurrent(summaryOf(calc, settings), { auto: true });
     router.push(RESULT_ROUTE);
   };
 

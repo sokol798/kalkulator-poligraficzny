@@ -13,7 +13,7 @@ import { ACCOUNTS_ENABLED } from '@/config/site';
 import { BUILTIN_SHEETS, type LibraryFormat, type LibrarySheet } from '@/lib/library-data';
 import { DEFAULT_SETTINGS, HISTORY_LIMIT, useAppStore, type HistoryEntry, type Settings } from '@/store/app-store';
 
-import { api, ApiError } from './api';
+import { api, ApiError, setSessionExpiredHandler } from './api';
 import { useAuthStore } from './auth-store';
 import { capEntries, docsEqual, mergeDocs, parseDoc, pruneTombstones, stableJson, TOMBSTONE_DAYS, type SyncDoc, type SyncEntry, type SyncValue } from './sync-doc';
 
@@ -291,8 +291,14 @@ function applyMerged(merged: Doc): void {
 
 function expireSession(): void {
   const s = useAuthStore.getState();
-  useAuthStore.setState({ token: null, user: null, dataOwner: s.dataOwner ?? s.user?.id ?? null, rev: 0, status: 'idle', syncError: null, notice: 'Sesja wygasła. Zaloguj się ponownie – dane na tym urządzeniu zostały.' });
+  useAuthStore.setState({ token: null, user: null, dataOwner: s.dataOwner ?? s.user?.id ?? null, dataOwnerEmail: s.dataOwnerEmail ?? s.user?.email ?? null, rev: 0, status: 'idle', syncError: null, notice: 'Sesja wygasła. Zaloguj się ponownie – dane na tym urządzeniu zostały.' });
 }
+
+// Każde żądanie z kluczem logowania, które serwer odrzuci jako wygasłe, od razu wylogowuje to urządzenie
+// (ekran profilu przenosi wtedy na logowanie) – ale tylko, gdy chodzi o bieżącą sesję.
+setSessionExpiredHandler((token) => {
+  if (useAuthStore.getState().token === token) expireSession();
+});
 
 /** Najważniejsze wpisy historii przy przekroczeniu limitu: oznaczone gwiazdką, potem najnowsze. */
 const historyRank = (h: HistoryEntry) => (h.starred ? 1e15 : 0) + h.createdAt;
@@ -379,10 +385,60 @@ function syncIfStale(olderThanMs: number): void {
   if (useAuthStore.getState().token && Date.now() - lastAttemptAt >= olderThanMs) void syncNow();
 }
 
+/**
+ * Druga karta przeglądarki z tą samą stroną. Każda karta trzyma własną kopię danych i zapisuje ją w całości,
+ * więc karta otwarta wcześniej kasowała to, co dodano w nowszej (formaty, historia, dane firmy), a po zmianie konta
+ * w jednej karcie druga potrafiła wysłać dane starego konta na nowe. Dlatego gdy inna karta zapisze dane:
+ *  – biblioteka, historia i ustawienia są przejmowane od razu (bieżące obliczenie zostaje własne dla każdej karty),
+ *  – znaczniki synchronizacji są przejmowane, a po zalogowaniu, wylogowaniu lub zmianie konta karta wczytuje się od nowa.
+ */
+function watchOtherTabs(): () => void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return () => undefined;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== 'printcalc-v3' && e.key !== 'printcalc-auth') return;
+    try {
+      // Dane usunięte w innej karcie („Usuń dane z tego urządzenia”) – zaczynamy od nowa także tutaj.
+      if (e.newValue == null) return window.location.reload();
+      const saved = JSON.parse(e.newValue) as { state?: Record<string, unknown>; version?: number };
+      const st = saved.state;
+      if (!st) return;
+      if (e.key === 'printcalc-auth') {
+        const auth = useAuthStore.getState();
+        const user = st.user as { id?: string } | null | undefined;
+        if ((st.token ?? null) !== auth.token || (user?.id ?? null) !== (auth.user?.id ?? null)) return window.location.reload();
+        const next = { rev: st.rev, lastSyncedAt: st.lastSyncedAt, dirty: st.dirty, stamps: st.stamps, deleted: st.deleted, dataOwner: st.dataOwner ?? null, dataOwnerEmail: st.dataOwnerEmail ?? null, user: st.user };
+        const cur = { rev: auth.rev, lastSyncedAt: auth.lastSyncedAt, dirty: auth.dirty, stamps: auth.stamps, deleted: auth.deleted, dataOwner: auth.dataOwner ?? null, dataOwnerEmail: auth.dataOwnerEmail ?? null, user: auth.user };
+        if (!same(next, cur)) useAuthStore.setState(next as Partial<ReturnType<typeof useAuthStore.getState>>);
+        return;
+      }
+      // Dane zapisane przez inną (nowszą lub starszą) wersję aplikacji zostawiamy – wczyta je odświeżenie strony.
+      if (saved.version !== useAppStore.persist.getOptions().version) return;
+      const app = useAppStore.getState();
+      const next = { formats: st.formats, sheets: st.sheets, history: st.history, settings: st.settings };
+      if (!Array.isArray(next.formats) || !Array.isArray(next.sheets) || !Array.isArray(next.history) || !next.settings) return;
+      if (same(next, pick(app))) return;
+      const history = next.history as HistoryEntry[];
+      applying = true;
+      try {
+        useAppStore.setState({ ...(next as Tracked), ...(app.currentEntryId && !history.some((h) => h.id === app.currentEntryId) ? { currentEntryId: null } : {}) });
+      } finally {
+        applying = false;
+      }
+      if (snapshot) snapshot = pick(useAppStore.getState());
+    } catch {
+      // nieczytelny zapis – pomijamy; ta karta zostaje przy swoich danych
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
+}
+
 /** Włącza śledzenie zmian i automatyczną synchronizację. Wywoływane raz, z głównego układu aplikacji. */
 export function startAccountSync(): () => void {
-  if (!ACCOUNTS_ENABLED) return () => undefined;
-  const cleanups: (() => void)[] = [];
+  const stopTabs = watchOtherTabs();
+  if (!ACCOUNTS_ENABLED) return stopTabs;
+  const cleanups: (() => void)[] = [stopTabs];
   let stopped = false;
 
   const begin = () => {

@@ -39,6 +39,9 @@ STRONA=${OPIEKUN_STRONA:-https://opiekunapp.pl}
 API_URL=${OPIEKUN_API:-https://api.opiekunapp.pl}
 BAZA=${OPIEKUN_BAZA:-supabase-db}
 KOPIE_DNI=14
+# Zawsze zostają co najmniej tyle najnowszych kopii, nawet gdy są starsze niż KOPIE_DNI.
+KOPIE_MIN=3
+NAZWA_KOPII='^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$'
 ZNACZNIK='# dopisane przez: drukstudio opiekun przenies'
 WLASCICIEL=${SUDO_USER:-root}
 DOM=$(getent passwd "$WLASCICIEL" | cut -d: -f6)
@@ -90,9 +93,9 @@ stan() {
   a=$(kod_http "$API_URL")
   info "Strona $STRONA: kod $s · API $API_URL: kod $a"
   local ostatnia
-  ostatnia=$(ls -1 "$OPIEKUN/kopie" 2>/dev/null | sort | tail -1)
+  ostatnia=$(lista_kopii | tail -n 1)
   if [ -n "$ostatnia" ]; then
-    ok "Ostatnia kopia: $ostatnia (UTC), wszystkie: $(ls -1 "$OPIEKUN/kopie" | wc -l), razem $(rozmiar "$OPIEKUN/kopie")"
+    ok "Ostatnia kopia: $ostatnia (UTC), wszystkie: $(lista_kopii | wc -l), razem $(rozmiar "$OPIEKUN/kopie")"
   else
     uwaga 'Brak kopii bazy Opiekun App – zrób ją: drukstudio opiekun kopia'
   fi
@@ -151,6 +154,19 @@ zrzut_danych() {
   return 1
 }
 
+# Nazwy kopii na serwerze (same katalogi RRRR-MM-DD_GG-MM-SS), od najstarszej.
+lista_kopii() {
+  { ls -1 "$OPIEKUN/kopie" 2>/dev/null || true; } | { grep -E "$NAZWA_KOPII" || true; } | sort
+}
+
+# Usuwa kopie starsze niż KOPIE_DNI dni, ale KOPIE_MIN najnowszych zostawia zawsze.
+sprzataj_kopie() {
+  local n
+  lista_kopii | head -n -"$KOPIE_MIN" | while IFS= read -r n; do
+    find "$OPIEKUN/kopie/$n" -maxdepth 0 -type d -mtime +"$KOPIE_DNI" -exec rm -rf {} + 2>/dev/null || true
+  done
+}
+
 kopia() {
   wymagaj_dockera
   local supa cel rc
@@ -171,14 +187,15 @@ kopia() {
   fi
   # Ustawienia (.env), funkcje i przesłane pliki. Surowe pliki bazy pomijamy – bazę zapisuje zrzut powyżej.
   rc=0
-  tar --exclude=./volumes/db/data -czf "$cel/pliki.tar.gz" -C "$supa" . 2>"$cel/tar.log" || rc=$?
+  tar --exclude=./volumes/db/data --exclude='./volumes/storage.przed-przywroceniem-*' -czf "$cel/pliki.tar.gz" -C "$supa" . 2>"$cel/tar.log" || rc=$?
   # Kod 1 = któryś plik zmienił się w trakcie czytania (np. dziennik) – kopia jest używalna.
   [ "$rc" -le 1 ] || { rm -rf "$cel"; blad 'Nie udało się spakować plików Opiekun App.'; }
   rm -f "$cel/tar.log"
   ok "Pliki i ustawienia: pliki.tar.gz ($(rozmiar "$cel/pliki.tar.gz"))"
   chmod 600 "$cel"/*
-  find "$OPIEKUN/kopie" -mindepth 1 -maxdepth 1 -type d -mtime +"$KOPIE_DNI" -exec rm -rf {} + 2>/dev/null || true
-  info "Kopie starsze niż $KOPIE_DNI dni są usuwane. Kopia zawiera hasła z ustawień – katalog widzi tylko administrator."
+  # Przy przywracaniu nie sprzątamy – inaczej zniknęłaby starsza kopia, z której właśnie przywracamy.
+  [ -n "${KOPIA_BEZ_SPRZATANIA:-}" ] || sprzataj_kopie
+  info "Kopie starsze niż $KOPIE_DNI dni są usuwane ($KOPIE_MIN najnowsze zostają zawsze). Kopia zawiera hasła z ustawień – katalog widzi tylko administrator."
   info 'Kopia leży na tym samym serwerze – kopie poza serwerem: drukstudio kopia-zdalna ustaw'
   OSTATNIA_KOPIA=$(basename "$cel")
 }
@@ -422,9 +439,10 @@ bloki_caddy() {
 spakuj() {
   wymagaj_dockera
   local supa proj www stg rc img n wlasc_www
-  supa=$(readlink -f "$(supa_dir)")
-  proj=$(projekt)
+  supa=$(supa_dir)
   [ -n "$supa" ] && [ -d "$supa" ] || blad "Nie znalazłem katalogu Opiekun App (kontener $BAZA)."
+  supa=$(readlink -f "$supa")
+  proj=$(projekt)
   [ -n "$proj" ] || blad 'Nie umiem odczytać nazwy projektu Docker Compose Opiekun App.'
   dziala "$BAZA" || blad "Baza Opiekun App ($BAZA) nie działa – najpierw ją uruchom (drukstudio opiekun wznow)."
   local -a rel=() dzialajace=() wolumeny=()
@@ -502,9 +520,10 @@ spakuj() {
 wznow() {
   wymagaj_dockera
   local supa proj n
-  supa=$(readlink -f "$(supa_dir)")
-  proj=$(projekt)
+  supa=$(supa_dir)
   [ -n "$supa" ] && [ -d "$supa" ] || blad "Nie znalazłem katalogu Opiekun App (kontener $BAZA)."
+  supa=$(readlink -f "$supa")
+  proj=$(projekt)
   local -a rel=() args=()
   mapfile -t rel < <(pliki_compose "$supa")
   [ "${#rel[@]}" -gt 0 ] || rel=(docker-compose.yml)
@@ -551,34 +570,46 @@ przygotuj() {
 
 wczytaj() {
   [ -f "$PACZKA" ] || blad "Nie ma paczki $PACZKA." 'Skopiuj ją ze starego serwera do katalogu domowego (instrukcja w czacie).'
-  [ ! -e "$OPIEKUN/supabase" ] || blad "$OPIEKUN/supabase już istnieje – Opiekun App jest już wczytany. Nic nie zmieniam."
-  przygotuj
   local tmp n klucz plik wynik
-  echo
-  b '1/4 Rozpakowuję'
-  mkdir -p "$OPIEKUN"
   tmp="$OPIEKUN/.wczytywanie"
-  rm -rf "$tmp"
-  mkdir -p "$tmp"
-  tar --numeric-owner -xzf "$PACZKA" -C "$tmp" || { rm -rf "$tmp"; blad 'Paczka jest uszkodzona – skopiuj ją jeszcze raz.'; }
-  [ -f "$tmp/meta/info.sh" ] || { rm -rf "$tmp"; blad 'To nie jest paczka Opiekun App.'; }
-  # shellcheck disable=SC1091
-  . "$tmp/meta/info.sh"
-  mv "$tmp/$P_SUPA_NAZWA" "$OPIEKUN/supabase"
-  if [ -n "$P_WWW_NAZWA" ] && [ -d "$tmp/$P_WWW_NAZWA" ]; then
-    mv "$tmp/$P_WWW_NAZWA" "$OPIEKUN/www"
-    chown -R "$WLASCICIEL": "$OPIEKUN/www" 2>/dev/null || true
-  fi
-  chown "$WLASCICIEL": "$OPIEKUN" "$OPIEKUN/supabase" 2>/dev/null || true
-  chmod 755 "$OPIEKUN"
   local nowy="$OPIEKUN/supabase"
-  # Pełne ścieżki do starego katalogu → nowy katalog (w ustawieniach i plikach Compose).
-  for plik in "$nowy/.env" $P_PLIKI; do
-    [ -f "$plik" ] || plik="$nowy/$plik"
-    [ -f "$plik" ] && sed -i "s#$P_SUPA#$nowy#g" "$plik"
-  done
-  if ! grep -qE '^COMPOSE_PROJECT_NAME=' "$nowy/.env" 2>/dev/null; then
-    printf '\n%s\nCOMPOSE_PROJECT_NAME=%s\n' "$ZNACZNIK" "$P_PROJ" >>"$nowy/.env"
+  # Katalog .wczytywanie zostaje do samego końca – po błędzie w połowie drugie „wczytaj” dokańcza od miejsca przerwania.
+  if [ -e "$nowy" ] && [ ! -f "$tmp/meta/info.sh" ]; then
+    blad "$nowy już istnieje – Opiekun App jest już wczytany. Nic nie zmieniam."
+  fi
+  przygotuj
+  echo
+  if [ -e "$nowy" ]; then
+    b '1/4 Pliki są już rozpakowane – dokańczam przerwane wczytywanie'
+    # shellcheck disable=SC1091
+    . "$tmp/meta/info.sh"
+  else
+    b '1/4 Rozpakowuję'
+    mkdir -p "$OPIEKUN"
+    rm -rf "$tmp"
+    mkdir -p "$tmp"
+    tar --numeric-owner -xzf "$PACZKA" -C "$tmp" || { rm -rf "$tmp"; blad 'Paczka jest uszkodzona – skopiuj ją jeszcze raz.'; }
+    [ -f "$tmp/meta/info.sh" ] || { rm -rf "$tmp"; blad 'To nie jest paczka Opiekun App.'; }
+    # shellcheck disable=SC1091
+    . "$tmp/meta/info.sh"
+    [ -d "$tmp/$P_SUPA_NAZWA" ] || { rm -rf "$tmp"; blad 'W paczce brakuje katalogu Opiekun App – spakuj ją jeszcze raz na starym serwerze.'; }
+    if [ -n "$P_WWW_NAZWA" ] && [ -d "$tmp/$P_WWW_NAZWA" ]; then
+      rm -rf "$OPIEKUN/www"
+      mv "$tmp/$P_WWW_NAZWA" "$OPIEKUN/www"
+      chown -R "$WLASCICIEL": "$OPIEKUN/www" 2>/dev/null || true
+    fi
+    # Pełne ścieżki do starego katalogu → nowy katalog (w ustawieniach i plikach Compose). Jeszcze w katalogu
+    # tymczasowym: przeniesienie na miejsce jest ostatnim krokiem, więc „supabase” istnieje tylko w komplecie.
+    for plik in "$tmp/$P_SUPA_NAZWA/.env" $P_PLIKI; do
+      [ -f "$plik" ] || plik="$tmp/$P_SUPA_NAZWA/$plik"
+      [ -f "$plik" ] && sed -i "s#$P_SUPA#$nowy#g" "$plik"
+    done
+    if ! grep -qE '^COMPOSE_PROJECT_NAME=' "$tmp/$P_SUPA_NAZWA/.env" 2>/dev/null; then
+      printf '\n%s\nCOMPOSE_PROJECT_NAME=%s\n' "$ZNACZNIK" "$P_PROJ" >>"$tmp/$P_SUPA_NAZWA/.env"
+    fi
+    mv "$tmp/$P_SUPA_NAZWA" "$nowy"
+    chown "$WLASCICIEL": "$OPIEKUN" "$nowy" 2>/dev/null || true
+    chmod 755 "$OPIEKUN"
   fi
   ok "Pliki w $OPIEKUN"
 
@@ -586,8 +617,12 @@ wczytaj() {
   b '2/4 Wolumeny Dockera'
   if [ -f "$tmp/meta/wolumeny.txt" ]; then
     while IFS=$'\t' read -r n klucz; do
+      # Wolumen odtworzony przy poprzedniej próbie zostaje – drugi raz nie nadpisujemy danych pod działającą usługą.
+      if [ -f "$tmp/meta/wolumeny/$n.gotowe" ]; then ok "$n (już odtworzony)"; continue; fi
       docker volume create --label "com.docker.compose.project=$P_PROJ" --label "com.docker.compose.volume=$klucz" "$n" >/dev/null
-      docker run --rm -i --user 0 -v "$n:/v" alpine:3 tar -xzf - -C /v <"$tmp/meta/wolumeny/$n.tar.gz" || blad "Nie udało się odtworzyć wolumenu $n."
+      docker run --rm -i --user 0 -v "$n:/v" alpine:3 tar -xzf - -C /v <"$tmp/meta/wolumeny/$n.tar.gz" ||
+        blad "Nie udało się odtworzyć wolumenu $n." 'Gdy usuniesz przyczynę (np. brak miejsca), uruchom „wczytaj” jeszcze raz – dokończy od tego miejsca.'
+      : >"$tmp/meta/wolumeny/$n.gotowe"
       ok "$n"
     done <"$tmp/meta/wolumeny.txt"
   else
@@ -598,9 +633,9 @@ wczytaj() {
   b '3/4 Uruchamiam Supabase (pierwsze pobranie obrazów trwa kilka minut)'
   local -a args=(-p "$P_PROJ")
   for n in $P_PLIKI; do args+=(-f "$n"); done
-  (cd "$nowy" && docker compose "${args[@]}" up -d) || blad 'Supabase nie wystartował (szczegóły powyżej).' 'Wklej mi komunikaty z ekranu.'
+  (cd "$nowy" && docker compose "${args[@]}" up -d) || blad 'Supabase nie wystartował (szczegóły powyżej).' 'Wklej mi komunikaty z ekranu. Potem „wczytaj” można uruchomić jeszcze raz – dokończy od tego miejsca.'
   # shellcheck disable=SC2086
-  czekaj_na_kontenery $P_KONTENERY || blad 'Nie wszystkie usługi Supabase wstały w ciągu 5 minut.' 'Sprawdź: cd /opt/opiekunapp/supabase && sudo docker compose ps – i wklej mi wynik.'
+  czekaj_na_kontenery $P_KONTENERY || blad 'Nie wszystkie usługi Supabase wstały w ciągu 5 minut.' 'Sprawdź: cd /opt/opiekunapp/supabase && sudo docker compose ps – i wklej mi wynik. Potem „wczytaj” można uruchomić jeszcze raz – dokończy od tego miejsca.'
   ok 'Supabase działa'
 
   echo
@@ -633,8 +668,6 @@ wczytaj() {
 }
 
 # ---------- Przywracanie danych z kopii ----------
-
-NAZWA_KOPII='^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$'
 
 # Z pliku dane.sql (pg_dump --data-only) lista tabel i liczba wierszy każdej: „tabela<TAB>liczba”.
 tabele_w_zrzucie() {
@@ -703,7 +736,9 @@ przywroc() {
   echo
   b '1/3 Kopia obecnego stanu'
   OSTATNIA_KOPIA=''
+  KOPIA_BEZ_SPRZATANIA=1
   kopia
+  KOPIA_BEZ_SPRZATANIA=''
   local zapas=$OSTATNIA_KOPIA
 
   # Przesłane pliki przygotowujemy przed bazą (rozpakowanie może się nie udać – wtedy baza jeszcze nietknięta).
@@ -748,7 +783,10 @@ przywroc() {
   b '3/3 Przesłane pliki'
   if [ -n "$pliki" ]; then
     local cel="$supa/volumes/storage" zapas_pl
-    zapas_pl="$supa/volumes/storage.przed-przywroceniem-$(date -u +%Y-%m-%d_%H-%M-%S)"
+    # Poprzednie pliki odkładamy poza katalog Supabase – nie trafiają wtedy do każdej następnej kopii.
+    mkdir -p "$OPIEKUN/przed-przywroceniem"
+    chmod 700 "$OPIEKUN/przed-przywroceniem"
+    zapas_pl="$OPIEKUN/przed-przywroceniem/pliki-$(date -u +%Y-%m-%d_%H-%M-%S)"
     # Zawartość podmieniamy w tym samym katalogu – kontener Supabase ma go zamontowanego i widzi zmianę od razu.
     if [ -d "$cel" ] && ! cp -a "$cel" "$zapas_pl"; then
       rm -rf "$zapas_pl"

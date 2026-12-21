@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Adres serwera kont – leży na tym samym hostingu co strona (apps/hosting), bez ukośnika na końcu.
+  # Adres serwera kont (apps/api na serwerze VPS, za tym samym adresem co strona), bez ukośnika na końcu.
   # Pusty = konta wyłączone. Przy zmianie popraw też datę dokumentów (SITE.legalDate w apps/app/src/config/site.ts).
   EXPO_PUBLIC_API_URL: 'https://drukstudio.site/api'
 
@@ -37,10 +37,9 @@ jobs:
         working-directory: apps/app
         env:
           EXPO_NO_TELEMETRY: '1'
+      # Scenariusz kont przechodzi z serwerem z apps/api – tym samym, który działa na drukstudio.site.
+      # (Wariant na hosting, PHP, sprawdzają osobno testy w „npm test”.)
       - name: Test dymny w przeglądarce
-        env:
-          # Strona korzysta z serwera kont na hostingu (apps/hosting, PHP) – z nim przechodzi scenariusz kont.
-          ACCOUNTS_SERVER: php
         run: |
           npm i --no-save playwright@1.63.0
           npx playwright install --with-deps chromium

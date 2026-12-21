@@ -37,7 +37,8 @@ export function SheetPreview({ result, maxWidth, maxHeight, numbered, onPress, a
 
   const svg = (
     <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
-      <Rect x={0} y={0} width={w} height={h} rx={Math.min(8, w * 0.03)} fill={theme.previewSheet} />
+      {/* Cienki obrys: widać, gdzie kończy się arkusz i ile papieru zostaje niewykorzystane. */}
+      <Rect x={0.5} y={0.5} width={Math.max(1, w - 1)} height={Math.max(1, h - 1)} rx={Math.min(8, w * 0.03)} fill={theme.previewSheet} stroke={theme.previewLine} strokeWidth={1} strokeOpacity={0.55} />
       {margins.top > 0 ? (
         <Line x1={0} y1={margins.top * scale} x2={w} y2={margins.top * scale} stroke={theme.previewLine} strokeWidth={1} strokeDasharray="3 2" />
       ) : null}

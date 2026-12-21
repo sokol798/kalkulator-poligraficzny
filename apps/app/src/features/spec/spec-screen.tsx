@@ -8,7 +8,7 @@
 import { mmToPx } from '@printcalc/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { CategoryIcon } from '@/components/category-icons';
 import { Columns } from '@/components/columns';
@@ -22,7 +22,7 @@ import { MembersGate } from '@/features/account/members-gate';
 import { useMemberAccess } from '@/features/account/members';
 import { ToolHeader } from '@/features/tools/tool-header';
 import { companyHeader, companyHtml, copyText, printHtml } from '@/lib/export';
-import { fmtInt, fmtNum } from '@/lib/format';
+import { fmtInt, fmtNum, plural } from '@/lib/format';
 import { BUILTIN_FORMATS, type LibraryFormat } from '@/lib/library-data';
 import { CALC_ROUTE } from '@/lib/nav';
 import { PRODUCT_CATEGORIES, type ProductCategory } from '@/lib/product-formats';
@@ -74,9 +74,9 @@ function SpecTool() {
   const [bleed, setBleed] = useState(cs.bleed);
   const [safe, setSafe] = useState(cs.safe);
   const [method, setMethod] = useState<PrintMethod>(cs.method);
-  const [paper, setPaper] = useState<PaperKind>('coated');
+  const [paper, setPaper] = useState<PaperKind>(cs.paper);
   const [colors, setColors] = useState<ColorKind>('cmyk');
-  const [sides, setSides] = useState<Sides>(2);
+  const [sides, setSides] = useState<Sides>(cs.sides);
   const [pantones, setPantones] = useState(1);
   const [lamination, setLamination] = useState<Lamination>('none');
   const [extras, setExtras] = useState<Extra[]>([]);
@@ -87,6 +87,9 @@ function SpecTool() {
   const [msg, setMsg] = useState('');
   const [showDetails, setShowDetails] = useState(false);
   const [factsWidth, setFactsWidth] = useState(0);
+  // Na wąskim telefonie (do 375 px) „Soft touch” nie mieści się w przełączniku – tam krótsza nazwa.
+  const { width: windowWidth } = useWindowDimensions();
+  const laminationOptions = windowWidth > 0 && windowWidth < 390 ? LAMINATIONS.map((l) => (l.value === 'soft' ? { ...l, label: 'Soft' } : l)) : LAMINATIONS;
 
   // Otwarcie linku do specyfikacji: ustawiamy produkt, format, spady, margines i druk z adresu.
   const params = useLocalSearchParams<{ c?: string; n?: string; w?: string; h?: string; b?: string; s?: string; m?: string; p?: string; f?: string; k?: string; d?: string; pc?: string; fo?: string; x?: string; pg?: string; sw?: string }>();
@@ -132,6 +135,8 @@ function SpecTool() {
     setBleed(d.bleed);
     setSafe(d.safe);
     setMethod(d.method);
+    setSides(d.sides);
+    setPaper(d.paper);
     setExtras(DEFAULT_EXTRAS[c] ?? []);
     const first = c === 'custom' ? undefined : BUILTIN_FORMATS.find((f) => f.category === c);
     if (first) pickFormat(first);
@@ -161,13 +166,13 @@ function SpecTool() {
   const spots = [...(colors === 'pantone' ? [`Pantone ×${pantones}`] : []), ...chosenExtras.filter((e) => e.spot).map((e) => e.spot!)];
   const blank = isBook && pages % 4 ? 4 - (pages % 4) : 0;
   const pagesText = isBook
-    ? `wnętrze: ${pages} stron po kolei (pojedyncze strony)${blank ? ` – dodaj ${blank} puste do wielokrotności 4` : ''}; okładka osobno jako rozkładówka`
+    ? `wnętrze: ${pages} ${plural(pages, 'strona', 'strony', 'stron')} po kolei (pojedyncze strony)${blank ? ` – dodaj ${blank} ${plural(blank, 'pustą', 'puste', 'pustych')} do wielokrotności 4` : ''}; okładka osobno jako rozkładówka`
     : sides === 1
       ? '1 strona'
       : category === 'folded'
         ? '2 strony: zewnętrzna i wewnętrzna'
         : '2 strony w jednym PDF: awers, rewers';
-  const pagesShort = isBook ? `${pages}${blank ? ` + ${blank} puste` : ''} + okładka` : sides === 1 ? '1 strona' : category === 'folded' ? '2: zewnętrzna i wewnętrzna' : '2: awers i rewers';
+  const pagesShort = isBook ? `${pages}${blank ? ` + ${blank} ${plural(blank, 'pusta', 'puste', 'pustych')}` : ''} + okładka` : sides === 1 ? '1 strona' : category === 'folded' ? '2: zewnętrzna i wewnętrzna' : '2: awers i rewers';
   // Lakier UV, złocenie, wykrojnik itp. to kolory dodatkowe – wtedy nie piszemy „bez kolorów dodatkowych”.
   const finishSpots = chosenExtras.some((e) => e.spot);
   const colorText =
@@ -181,7 +186,7 @@ function SpecTool() {
             ? 'CMYK, bez RGB; kolory dodatkowe tylko na wykończenia (lista niżej)'
             : 'CMYK, bez RGB i kolorów dodatkowych';
   const swLabel = SOFTWARE.find((x) => x.value === software)!.label;
-  const howToExport = exportHint(software, bleed, rules.pdf, rules.dpi);
+  const howToExport = exportHint(software, bleed, rules.pdf, rules.dpi, colors);
   const withPx = software === 'photoshop' || software === 'canva' || software === 'affinity';
 
   const printText = `${methodLabel}${paperLabel ? ` · ${paperLabel}` : ''}${lam !== 'none' ? ` · folia ${lamLabel}` : ''}`;
@@ -196,7 +201,7 @@ function SpecTool() {
     { label: 'Profil ICC', value: rules.profileShort },
     { label: 'Czarny tekst', value: rules.blackShort },
     { label: 'Strony', value: pagesShort },
-    ...(withPx ? [{ label: `Wymiar w px (${rules.dpi} dpi)`, value: pxSize }] : []),
+    ...(withPx ? [{ label: `Piksele (${rules.dpi} dpi)`, value: pxSize }] : []),
     ...(spots.length ? [{ label: 'Kolory dodatkowe', value: spots.join(', ') }] : []),
   ];
   // Rzadziej potrzebne – zwinięte pod „Więcej szczegółów”.
@@ -308,7 +313,8 @@ ${notes.length ? `<section><h2>Uwagi</h2><ul>${notes.map((n) => `<li>${esc(n)}</
   const toCalculator = () => {
     const st = useAppStore.getState();
     st.loadInputs({ ...st.inputs, width: w, height: h, formatId: selected?.id ?? null, bleed });
-    router.replace(CALC_ROUTE);
+    // „push”, nie „replace”: specyfikacja zostaje pod spodem i „wstecz” wraca do niej z zachowanymi ustawieniami.
+    router.push(CALC_ROUTE);
   };
 
   const reset = () => {
@@ -321,9 +327,9 @@ ${notes.length ? `<section><h2>Uwagi</h2><ul>${notes.map((n) => `<li>${esc(n)}</
     setBleed(d.bleed);
     setSafe(d.safe);
     setMethod(d.method);
-    setPaper('coated');
+    setPaper(d.paper);
     setColors('cmyk');
-    setSides(2);
+    setSides(d.sides);
     setPantones(1);
     setLamination('none');
     setExtras([]);
@@ -474,7 +480,7 @@ ${notes.length ? `<section><h2>Uwagi</h2><ul>${notes.map((n) => `<li>${esc(n)}</
           <View style={styles.chips}>
             <NumberField value={pages} onChange={(v) => setPages(Math.max(4, Math.round(v)))} min={4} max={2000} decimals={0} size="md" width={120} accessibilityLabel="Liczba stron wnętrza" />
             <Text variant="small" color={blank ? 'danger' : 'muted'} style={{ flex: 1, minWidth: 160 }}>
-              {blank ? `Nie dzieli się przez 4 – dodaj ${blank} puste strony (arkusz składa się po 4 strony).` : 'Wielokrotność 4 – w sam raz do oprawy.'}
+              {blank ? `Nie dzieli się przez 4 – dodaj ${blank} ${plural(blank, 'pustą stronę', 'puste strony', 'pustych stron')} (arkusz składa się po 4 strony).` : 'Wielokrotność 4 – w sam raz do oprawy.'}
             </Text>
           </View>
         </View>
@@ -483,7 +489,7 @@ ${notes.length ? `<section><h2>Uwagi</h2><ul>${notes.map((n) => `<li>${esc(n)}</
       {method !== 'large' ? (
         <View style={styles.option}>
           <Label>Folia (laminowanie)</Label>
-          <Segmented<Lamination> value={lamination} onChange={setLamination} options={LAMINATIONS} />
+          <Segmented<Lamination> value={lamination} onChange={setLamination} options={laminationOptions} />
         </View>
       ) : null}
 

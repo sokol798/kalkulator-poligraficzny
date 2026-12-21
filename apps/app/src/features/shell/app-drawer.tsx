@@ -3,7 +3,7 @@
  * a na dole konto (albo zachęta do zalogowania), „Nowe obliczenie” i ustawienia. Otwiera je przycisk z dwiema kreskami
  * w lewym górnym rogu.
  */
-import { router, usePathname } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type PressableInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,6 +80,8 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
   const account = useSignedInUser();
   const accountKnown = useAuthReady();
   const first = useRef<PressableInstance>(null);
+  // Otwarty konkretny przelicznik (…/przelicznik?k=…): pozycja „Przelicznik” w menu wraca wtedy do listy przeliczników.
+  const openConverter = Boolean(useGlobalSearchParams<{ k?: string }>().k);
 
   // Fokus na pierwszą pozycję – klawiatura i czytnik ekranu zaczynają w menu.
   useEffect(() => {
@@ -151,7 +153,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
                     <Pressable
                       key={it.key}
                       ref={it.key === 'home' ? first : undefined}
-                      onPress={active ? onClose : go(it.path)}
+                      onPress={active && !(it.key === 'convert' && openConverter) ? onClose : go(it.path)}
                       accessibilityRole="link"
                       accessibilityLabel={it.locked ? `${it.label} – po zalogowaniu` : undefined}
                       aria-current={active ? 'page' : undefined}
@@ -189,7 +191,7 @@ function Panel({ anim, pathname, onClose, docked }: { anim?: Animated.Value; pat
             ))
           ) : (
             <Text variant="label" color="muted" style={styles.recentEmpty}>
-              {locked ? 'Zobaczysz je po zalogowaniu.' : 'Tu pojawią się Twoje obliczenia z kalkulatora poligraficznego.'}
+              {locked ? 'Zobaczysz je po zalogowaniu.' : 'Tu pojawią się obliczenia zapisane w kalkulatorze poligraficznym.'}
             </Text>
           )}
         </ScrollView>

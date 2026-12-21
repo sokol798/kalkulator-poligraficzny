@@ -11,7 +11,8 @@ import { round } from './units';
 export function guillotineCuts(layout: Layout | null, bleed: number): number {
   if (!layout || layout.ups === 0) return 0;
   // Silnik liczy linie cięcia z bloków układu – także dla tysięcy użytków i układów mieszanych.
-  if (typeof layout.cuts === 'number' && layout.cuts > 0) return layout.cuts;
+  // 0 też jest poprawne: jeden użytek bez spadu na cały arkusz – nie ma czego ciąć.
+  if (typeof layout.cuts === 'number' && (layout.cuts > 0 || !layout.items.length || layout.ups === 1)) return layout.cuts;
   const xs = new Set<number>();
   const ys = new Set<number>();
   if (layout.items.length) {

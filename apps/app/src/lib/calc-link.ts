@@ -29,6 +29,11 @@ function ownSheetOf(i: CalcInputs): CustomSheet | null {
   return own ? { width: own.width, height: own.height, marginTop: own.marginTop, marginSides: own.marginSides } : null;
 }
 
+/** Czy obliczenie ma wycenę (druk, przygotowanie, obróbka albo narzut)? */
+export function hasQuote(i: CalcInputs): boolean {
+  return (i.printPerSheet ?? 0) > 0 || (i.setupCost ?? 0) > 0 || (i.finishingCost ?? 0) > 0 || (i.marginPercent ?? 0) > 0;
+}
+
 export function calcLink(i: CalcInputs): string {
   const ownSheet = ownSheetOf(i);
   const p = new URLSearchParams();
@@ -47,14 +52,8 @@ export function calcLink(i: CalcInputs): string {
   p.set('g', String(i.grammage));
   if (i.wastePercent > 0) p.set('n', String(i.wastePercent));
   if (i.pricePerSheet > 0) p.set('p', String(i.pricePerSheet));
-  // Wycena: druk za arkusz (pp), dwustronny (ps=2), przygotowanie (sc), obróbka (fc), narzut % (mp), VAT % (v).
-  if ((i.printPerSheet ?? 0) > 0) p.set('pp', String(i.printPerSheet));
-  if (i.printSides === 2) p.set('ps', '2');
-  if ((i.setupCost ?? 0) > 0) p.set('sc', String(i.setupCost));
-  if ((i.finishingCost ?? 0) > 0) p.set('fc', String(i.finishingCost));
-  if ((i.marginPercent ?? 0) > 0) p.set('mp', String(i.marginPercent));
-  const quoted = (i.printPerSheet ?? 0) > 0 || (i.setupCost ?? 0) > 0 || (i.finishingCost ?? 0) > 0 || (i.marginPercent ?? 0) > 0;
-  if (quoted) p.set('v', String(i.vatPercent ?? 23));
+  // Wyceny (stawka druku, przygotowanie, obróbka, narzut, VAT) w linku NIE zapisujemy: link trafia na forum
+  // albo do klienta, a to są koszty i marża drukarni. Starsze linki z tymi parametrami nadal się otwierają.
   return `${SITE.url}poligraficzny?${p.toString()}`;
 }
 

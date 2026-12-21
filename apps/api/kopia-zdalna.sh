@@ -28,6 +28,8 @@ OPIEKUN=${OPIEKUN_DIR:-/opt/opiekunapp}
 CONF=${KOPIA_ZDALNA_CONF:-/etc/drukstudio/kopia-zdalna.conf}
 STAN=${KOPIA_ZDALNA_STAN:-/var/lib/drukstudio}
 DNI=30
+# Kopia starsza niż tyle godzin nie liczy się jako świeża – jej wysłanie to ostrzeżenie, a nie udana wysyłka.
+STARA_H=26
 TIMER=drukstudio-kopia-zdalna
 # Magazyny opisują wyłącznie zmienne RCLONE_CONFIG_* z $CONF – bez pliku rclone.conf (i bez komunikatu o jego braku).
 export RCLONE_CONFIG=/dev/null
@@ -98,7 +100,11 @@ ustaw() {
   haslo2=$(pytaj_ukryte 'Powtórz hasło szyfrowania: ')
   [ "$haslo" = "$haslo2" ] || blad 'Hasła się różnią – nic nie zapisałem.'
 
-  local tmp
+  # Hasło idzie do rclone przez wejście, a nie jako argument – nie widać go na liście procesów,
+  # a hasło zaczynające się od myślnika nie jest brane za opcję.
+  local tmp haslo_ukryte
+  haslo_ukryte=$(printf '%s' "$haslo" | rclone obscure - 2>/dev/null || true)
+  [ -n "$haslo_ukryte" ] || blad 'Nie udało się przygotować hasła szyfrowania – nic nie zapisałem.' 'Spróbuj jeszcze raz; jeśli błąd wraca, wklej mi ten komunikat.'
   tmp=$(mktemp)
   chmod 600 "$tmp"
   {
@@ -109,7 +115,7 @@ ustaw() {
     printf 'RCLONE_CONFIG_ZDALNA_NO_CHECK_BUCKET=true\n'
     printf 'RCLONE_CONFIG_SZYFR_TYPE=crypt\nRCLONE_CONFIG_SZYFR_REMOTE=%q\n' "zdalna:$bucket/drukstudio-kopie"
     printf 'RCLONE_CONFIG_SZYFR_FILENAME_ENCRYPTION=off\nRCLONE_CONFIG_SZYFR_DIRECTORY_NAME_ENCRYPTION=false\n'
-    printf 'RCLONE_CONFIG_SZYFR_PASSWORD=%q\n' "$(rclone obscure "$haslo")"
+    printf 'RCLONE_CONFIG_SZYFR_PASSWORD=%q\n' "$haslo_ukryte"
   } >"$tmp"
 
   b 'Sprawdzam zapis do magazynu'
@@ -169,17 +175,35 @@ UNIT
     uwaga 'Brak systemd – wysyłaj ręcznie: drukstudio kopia-zdalna wyslij'
   fi
   echo
-  # Nowy serwer po awarii: w magazynie są już kopie z poprzedniego. Najpierw przywracanie – wysyłka pustej bazy
-  # nie może stać się „najnowszą kopią”.
-  local konta
-  konta=$(cd "$API" && docker compose exec -T api node src/cli.ts stats 2>/dev/null | sed -n 's/^Konta: \([0-9]*\).*/\1/p' || true)
-  if [ "${konta:-0}" = 0 ] && [ -n "$(rclone lsf szyfr:drukstudio --dirs-only 2>/dev/null || true)" ]; then
-    uwaga 'W magazynie są już kopie, a na tym serwerze nie ma jeszcze kont – pierwszą wysyłkę pomijam.'
+  if pusty_serwer_a_w_magazynie_kopie; then
+    uwaga 'W magazynie są już kopie, a na tym serwerze nie ma jeszcze kont – wysyłkę DrukStudio wstrzymuję.'
     info 'Przywróć dane: drukstudio przywroc --zdalna  (lista kopii: drukstudio kopia-zdalna lista)'
+    info 'Wysyłka ruszy sama, gdy na serwerze będą konta.'
     return 0
   fi
   b 'Pierwsza wysyłka'
-  wyslij
+  wyslij ''
+}
+
+# Nowy serwer po awarii: w magazynie są kopie z poprzedniego serwera, a tu nie ma jeszcze ani jednego konta
+# i ten serwer nigdy niczego nie wysłał. Pusta baza nie może wtedy stać się „najnowszą kopią” w magazynie.
+pusty_serwer_a_w_magazynie_kopie() {
+  [ ! -f "$STAN/kopia-zdalna-ok" ] || return 1
+  local konta
+  konta=$(cd "$API" && docker compose exec -T api node src/cli.ts stats 2>/dev/null | sed -n 's/^Konta: \([0-9]*\).*/\1/p' || true)
+  [ "$konta" = 0 ] || return 1
+  [ -n "$(rclone lsf szyfr:drukstudio --dirs-only 2>/dev/null || true)" ]
+}
+
+# Porządki w magazynie jednej aplikacji: dni starsze niż DNI znikają, ale 3 najnowsze zostają zawsze
+# (także wtedy, gdy aplikacja od dawna nie dostarczyła nowej kopii). Katalogi nazywają się datą wysyłki.
+sprzataj_magazyn() {
+  local d granica
+  granica=$(date -u -d "-$DNI days" +%F)
+  { rclone lsf "szyfr:$1" --dirs-only 2>/dev/null || true; } | sed 's#/$##' | { grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || true; } | sort | head -n -3 |
+    while IFS= read -r d; do
+      if [[ "$d" < "$granica" ]]; then rclone purge "szyfr:$1/$d" --quiet 2>/dev/null || true; fi
+    done
 }
 
 # Najnowszy katalog kopii (nazwa RRRR-MM-DD_GG-MM-SS) w podanym katalogu albo nic.
@@ -190,7 +214,9 @@ wyslij() {
   wczytaj_ustawienia
   wymagaj_rclone
   mkdir -p "$STAN"
-  local dzien tmp n log wyslane=0 app
+  local dzien tmp n log wyslane=0 app pusta=''
+  local -a stare=() wyslane_app=()
+  [ "${1:-}" = --pusta ] && pusta=1
   dzien=$(date -u +%F)
   tmp=$(mktemp -d)
   log="$STAN/kopia-zdalna-blad.txt"
@@ -205,7 +231,11 @@ wyslij() {
     blad "$1" "${szczegoly[@]}" 'Sprawdź połączenie i klucze: drukstudio kopia-zdalna stan'
   }
   # DrukStudio: świeża kopia, jeśli ostatnia ma ponad 20 godzin.
-  if [ -d "$DANE/kopia" ]; then
+  if [ -z "$pusta" ] && pusty_serwer_a_w_magazynie_kopie; then
+    uwaga 'DrukStudio: na tym serwerze nie ma kont, a w magazynie są kopie z poprzedniego serwera – nie wysyłam pustej bazy.'
+    info 'Przywróć dane: drukstudio przywroc --zdalna   (albo wyślij mimo to: drukstudio kopia-zdalna wyslij --pusta)'
+    stare+=('DrukStudio: serwer bez kont, w magazynie są starsze kopie – wysyłka wstrzymana do przywrócenia danych (drukstudio przywroc --zdalna).')
+  elif [ -d "$DANE/kopia" ]; then
     n=$(najnowsza "$DANE/kopia")
     if [ -z "$n" ] || [ "$(wiek_h "$DANE/kopia/$n")" -ge 20 ]; then
       (cd "$API" && docker compose exec -T api node src/cli.ts backup >/dev/null 2>>"$log") || true
@@ -215,7 +245,13 @@ wyslij() {
       tar -C "$DANE/kopia" -cf "$tmp/drukstudio-$n.tar" "$n" 2>>"$log" || porazka 'Nie udało się spakować kopii DrukStudio.'
       rclone copy "$tmp/drukstudio-$n.tar" "szyfr:drukstudio/$dzien" --quiet 2>>"$log" || porazka 'Nie udało się wysłać kopii DrukStudio do magazynu.'
       wyslane=$((wyslane + 1))
-      ok "DrukStudio: kopia $n wysłana"
+      wyslane_app+=(drukstudio)
+      if [ "$(wiek_h "$DANE/kopia/$n")" -ge "$STARA_H" ]; then
+        uwaga "DrukStudio: nie udało się zrobić nowej kopii – wysłałem ostatnią, z $n."
+        stare+=("DrukStudio: nie udało się zrobić nowej kopii – wysłana została stara, z $n.")
+      else
+        ok "DrukStudio: kopia $n wysłana"
+      fi
     fi
   fi
   # Opiekun App: najnowsza kopia z /opt/opiekunapp/kopie (robi ją codziennie „drukstudio opiekun kopie-auto”).
@@ -229,19 +265,28 @@ wyslij() {
       tar -C "$OPIEKUN/kopie" -cf "$tmp/opiekunapp-$n.tar" "$n" 2>>"$log" || porazka 'Nie udało się spakować kopii Opiekun App.'
       rclone copy "$tmp/opiekunapp-$n.tar" "szyfr:opiekunapp/$dzien" --quiet 2>>"$log" || porazka 'Nie udało się wysłać kopii Opiekun App do magazynu.'
       wyslane=$((wyslane + 1))
-      ok "Opiekun App: kopia $n wysłana"
+      wyslane_app+=(opiekunapp)
+      if [ "$(wiek_h "$OPIEKUN/kopie/$n")" -ge "$STARA_H" ]; then
+        uwaga "Opiekun App: nie udało się zrobić nowej kopii – wysłałem ostatnią, z $n."
+        stare+=("Opiekun App: nie udało się zrobić nowej kopii – wysłana została stara, z $n.")
+      else
+        ok "Opiekun App: kopia $n wysłana"
+      fi
     fi
   fi
   rm -rf "$tmp"
+  if [ "${#stare[@]}" -gt 0 ]; then
+    # Coś poszło do magazynu, ale nie jest to świeża kopia – to nie jest udana wysyłka. Przyczyna zostaje w dzienniku.
+    date -u +%FT%TZ >"$STAN/kopia-zdalna-ostatni-blad"
+    printf '%s\n' "${stare[@]}" >>"$log"
+    blad 'Kopie poza serwerem nie są aktualne.' "${stare[@]}" 'Sprawdź: drukstudio stan'
+  fi
   [ "$wyslane" -gt 0 ] || porazka 'Nie ma żadnej kopii do wysłania.'
-  # Porządki w magazynie: kopie starsze niż 30 dni.
-  for app in drukstudio opiekunapp; do
-    rclone delete "szyfr:$app" --min-age "${DNI}d" --quiet 2>/dev/null || true
-    rclone rmdirs "szyfr:$app" --leave-root --quiet 2>/dev/null || true
-  done
+  # Porządki w magazynie – tylko tej aplikacji, której świeża kopia właśnie doszła.
+  for app in "${wyslane_app[@]}"; do sprzataj_magazyn "$app"; done
   date -u +%FT%TZ >"$STAN/kopia-zdalna-ok"
   rm -f "$STAN/kopia-zdalna-ostatni-blad" "$log"
-  ok "Gotowe. Kopie w magazynie są przechowywane $DNI dni."
+  ok "Gotowe. Kopie w magazynie są przechowywane $DNI dni (3 najnowsze zostają zawsze)."
 }
 
 lista() {
@@ -316,7 +361,7 @@ polecenie=${1:-stan}
 shift || true
 case "$polecenie" in
   ustaw) ustaw ;;
-  wyslij | wyślij) wyslij ;;
+  wyslij | wyślij) wyslij "${1:-}" ;;
   lista) lista ;;
   stan) stan ;;
   pobierz) pobierz "$@" ;;

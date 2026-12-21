@@ -47,7 +47,7 @@ function example(id: string): Example | null {
         rows: [
           ['Arkusze netto (5000 ÷ 8, w górę)', fmtInt(r.netSheets)],
           ['Naddatek 5 % (min. 20 ark.)', fmtInt(r.wasteSheets)],
-          ['Arkuszy do druku', fmtInt(r.grossSheets)],
+          ['Arkuszy do zakupu', fmtInt(r.grossSheets)],
         ],
       };
     }
@@ -170,7 +170,7 @@ export function GuideScreen({ id }: { id: GuideId }) {
 
         <Card style={{ gap: spacing.sm }}>
           <Text variant="bodySemibold" accessibilityRole="header" aria-level={2}>
-            Jak to policzyć
+            {g.stepsTitle ?? 'Jak to policzyć'}
           </Text>
           {g.steps.map((s, i) => (
             <View key={s} style={styles.step}>

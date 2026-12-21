@@ -40,7 +40,10 @@ function waitText(seconds: unknown): string {
   if (!s) return 'za chwilę';
   if (s < 90) return 'za minutę';
   const min = Math.ceil(s / 60);
-  return min < 60 ? `za ${min} min` : 'za godzinę';
+  if (min < 60) return `za ${min} min`;
+  // Limity dobowe (np. zgłoszenia): serwer każe czekać nawet do 24 godzin.
+  const hours = Math.ceil(min / 60);
+  return hours <= 1 ? 'za godzinę' : hours >= 20 ? 'jutro' : `za ${hours} godz.`;
 }
 
 function messageFor(status: number, code: string, data: Record<string, unknown> | null): string {
@@ -49,6 +52,15 @@ function messageFor(status: number, code: string, data: Record<string, unknown> 
   if (typeof fromServer === 'string' && fromServer) return fromServer;
   if (status >= 500) return 'Serwer kont chwilowo nie odpowiada. Spróbuj ponownie za kilka minut.';
   return 'Coś poszło nie tak. Spróbuj ponownie.';
+}
+
+/**
+ * Wygasła sesja wykryta przy dowolnym żądaniu z kluczem logowania (zmiana nazwy, hasła, panel administratora) –
+ * a nie dopiero przy synchronizacji. Funkcję rejestruje sync.ts (wylogowuje to urządzenie z komunikatem).
+ */
+let onSessionExpired: ((token: string) => void) | null = null;
+export function setSessionExpiredHandler(fn: (token: string) => void): void {
+  onSessionExpired = fn;
 }
 
 export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, opts: { token?: string | null; body?: unknown } = {}): Promise<T> {
@@ -84,5 +96,6 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: str
   }
   if (res.ok && data) return data as T;
   const code = (data?.error as { code?: unknown } | undefined)?.code;
+  if (res.status === 401 && code === 'unauthorized' && opts.token) onSessionExpired?.(opts.token);
   throw new ApiError(res.status, typeof code === 'string' ? code : `http_${res.status}`, messageFor(res.status, typeof code === 'string' ? code : '', data), data);
 }

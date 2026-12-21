@@ -43,7 +43,7 @@ import { resetPasswordMessage, verificationCodeMessage, type Mailer } from './ma
 import { DEFAULT_PARAMS, hashPassword, verifyPassword, type ScryptParams } from './passwords.ts';
 import { RateLimiter } from './rate-limit.ts';
 
-export const API_VERSION = '1.4.2';
+export const API_VERSION = '1.5.0';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -197,6 +197,9 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     }
   }
 
+  // Porzucone rejestracje: adres i kod znikają z pamięci po czasie także wtedy, gdy nikt inny się nie rejestruje.
+  setInterval(() => prunePending(now()), 60_000).unref();
+
   let dummyHash: Promise<string> | null = null;
   const emailTaken = () => new HttpError(409, 'email_taken', 'Konto z tym adresem e-mail już istnieje. Zaloguj się albo ustaw nowe hasło.');
   const getDummyHash = () => (dummyHash ??= hashPassword(randomBytes(18).toString('base64'), params));
@@ -222,8 +225,10 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     if (country) store.setCountry(userId, country);
   }
 
+  /** Liczniki, które pilnują haseł i kodów konkretnego konta – nie mogą zniknąć przy zalewie zapytań. */
+  const PROTECTED_LIMIT = /^(login|pw|code|forgot):/;
   function limit(key: string, max: number, windowMs: number): void {
-    const wait = limiter.hit(key, max, windowMs);
+    const wait = limiter.hit(key, max, windowMs, PROTECTED_LIMIT.test(key));
     if (wait) throw new HttpError(429, 'rate_limited', 'Za dużo prób. Spróbuj ponownie za chwilę.', { retryAfter: wait });
   }
 
@@ -499,6 +504,13 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         store.updateUserPassword(user.id, hash, now());
         store.deleteUserSessions(user.id);
         store.deleteUserResetTokens(user.id);
+        // Na prośbę aplikacji (signIn) od razu logujemy: kto ma dostęp do skrzynki, odzyskuje konto także wtedy,
+        // gdy obca osoba błędnymi hasłami wyczerpała limit prób logowania. Zablokowane konto – bez sesji.
+        if (body.signIn === true && !user.blocked_at) {
+          noteCountry(user.id, req);
+          const fresh = store.userById(user.id) ?? user;
+          return { status: 200, body: { token: startSession(user.id), user: publicUser(fresh) } };
+        }
         return { status: 204 };
       }
 
@@ -590,6 +602,8 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
         if ([...message].length < 10) throw new HttpError(400, 'bad_request', 'Opisz sprawę w kilku słowach (co najmniej 10 znaków).');
         if ([...message].length > 3000) throw new HttpError(400, 'bad_request', 'Zgłoszenie może mieć najwyżej 3000 znaków.');
         const contact = typeof body.contact === 'string' && body.contact.trim() ? parseEmail(body.contact) : '';
+        // Adres do odpowiedzi trafia do linku „Odpisz” w panelu – bez znaków, które w linku mailto: dodają odbiorców.
+        if (contact && !/^[a-z0-9._+-]+@/.test(contact)) throw new HttpError(400, 'invalid_email', 'Podaj zwykły adres e-mail do odpowiedzi (litery, cyfry, kropka, myślnik).');
         const page = typeof body.page === 'string' && /^\/[\w\-/.%]*$/.test(body.page) ? body.page.slice(0, 120) : '';
         if (store.countReports('open') >= MAX_OPEN_REPORTS) throw new HttpError(503, 'reports_full', 'Formularz chwilowo nie przyjmuje zgłoszeń. Napisz do nas e-mailem.');
         const user = optionalUser(req);

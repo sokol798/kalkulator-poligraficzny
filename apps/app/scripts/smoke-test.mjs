@@ -151,7 +151,7 @@ check(page.url().endsWith('/wynik') && /Netto/.test(afterQuote) && /Brutto \(VAT
 await page.getByRole('button', { name: 'Karta zlecenia' }).click();
 await page.waitForTimeout(400);
 const card = await page.innerText('body');
-check(card.includes('Format netto') && card.includes('Cięcia gilotyną') && card.includes('Cena netto') && card.includes('Cena brutto') && card.includes('Razem do zamówienia'), 'karta zlecenia: sekcje, cięcia i wycena');
+check(card.includes('Format netto') && card.includes('Cięcia gilotyną') && card.includes('Cena netto') && card.includes('Cena brutto') && card.includes('Razem do zakupu'), 'karta zlecenia: sekcje, cięcia i wycena');
 await page.getByRole('button', { name: 'Zmień dane' }).click();
 await page.waitForTimeout(500);
 check(page.url().endsWith('/poligraficzny') && /Format użytku/.test(await page.innerText('body')), 'karta zlecenia › „Zmień dane” wraca do kalkulatora');
@@ -319,7 +319,7 @@ const testSpec = async (p) => {
   await p.getByRole('button', { name: 'Canva', exact: true }).click();
   await p.waitForTimeout(300);
   const specExtra = await p.innerText('body');
-  check(/Kolory dodatkowe/i.test(specExtra) && /Foil/.test(specExtra) && /folia mat/.test(specExtra) && /Eksport z programu Canva/i.test(specExtra) && /Wymiar w px \(300 dpi\)/.test(specExtra), 'specyfikacja krok 3: folia, złocenie i eksport z programu w wyniku');
+  check(/Kolory dodatkowe/i.test(specExtra) && /Foil/.test(specExtra) && /folia mat/.test(specExtra) && /Eksport z programu Canva/i.test(specExtra) && /Piksele \(300 dpi\)/.test(specExtra), 'specyfikacja krok 3: folia, złocenie i eksport z programu w wyniku');
   await p.goto(`${url}specyfikacja?c=books&w=148&h=210&pg=50`, { waitUntil: 'networkidle' });
   await p.waitForTimeout(400);
   check(/dodaj 2 puste/.test(await p.innerText('body')), 'specyfikacja: książka – liczba stron do wielokrotności 4');
@@ -382,7 +382,7 @@ await page.waitForURL(/\/wynik$/);
 await page.getByRole('button', { name: /Otwórz kartę zlecenia/ }).click();
 await page.waitForTimeout(500);
 const card2 = await page.innerText('body');
-check(page.url().endsWith('/card') && /Arkusz i układ/i.test(card2) && /Arkusze i papier/i.test(card2) && /Razem do zamówienia/.test(card2), 'kliknięcie wyniku otwiera kartę zlecenia z sekcjami');
+check(page.url().endsWith('/card') && /Arkusz i układ/i.test(card2) && /Arkusze i papier/i.test(card2) && /Razem do zakupu/.test(card2), 'kliknięcie wyniku otwiera kartę zlecenia z sekcjami');
 await page.goto(`${url}pick-format`, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: /^Etykiety i naklejki,/ }).click();
 await page.waitForTimeout(400);

@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { calculateBooklet, calculatePaper, calculateSheets, compareSheetFormats, cutsFromParent, matchFormatName, spineThickness } from '../src';
 
 describe('calculateSheets', () => {
+  it('naddatek wypadający dokładnie na pełny arkusz nie dolicza jednego więcej (100 ark. × 7 % = 7)', () => {
+    expect(calculateSheets({ quantity: 100, ups: 1, wastePercent: 7, wasteMinSheets: 0 }).wasteSheets).toBe(7);
+    expect(calculateSheets({ quantity: 375, ups: 1, wastePercent: 8.8, wasteMinSheets: 0 }).wasteSheets).toBe(33);
+    expect(calculateSheets({ quantity: 101, ups: 1, wastePercent: 7, wasteMinSheets: 0 }).wasteSheets).toBe(8);
+  });
   it('1000 egz. po 8 użytków, 5 % naddatku', () => {
     const r = calculateSheets({ quantity: 1000, ups: 8, wastePercent: 5, wasteMinSheets: 0 });
     expect(r.netSheets).toBe(125);

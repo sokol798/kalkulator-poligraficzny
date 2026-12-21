@@ -101,6 +101,7 @@ export function NewPasswordScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
     const hash = typeof location !== 'undefined' ? location.hash : '';
@@ -125,7 +126,7 @@ export function NewPasswordScreen() {
     setBusy(true);
     setError(null);
     try {
-      await setNewPassword(code, password);
+      setSignedIn(await setNewPassword(code, password));
       setDone(true);
     } catch (err) {
       setError(errorText(err));
@@ -138,8 +139,8 @@ export function NewPasswordScreen() {
       <FormCard title="Ustaw nowe hasło" lead={done ? undefined : 'Po zapisaniu hasła zalogujesz się nim na każdym urządzeniu. Wszystkie dotychczasowe sesje zostaną wylogowane.'}>
         {done ? (
           <>
-            <FormMessage kind="ok">Hasło zostało zmienione. Zaloguj się nowym hasłem.</FormMessage>
-            <PillButton title="Zaloguj się" onPress={() => router.replace(LOGIN_ROUTE)} />
+            <FormMessage kind="ok">{signedIn ? 'Hasło zostało zmienione. Jesteś już zalogowany na tym urządzeniu.' : 'Hasło zostało zmienione. Zaloguj się nowym hasłem.'}</FormMessage>
+            {signedIn ? <PillButton title="Przejdź do profilu" onPress={() => router.replace(PROFILE_ROUTE)} /> : <PillButton title="Zaloguj się" onPress={() => router.replace(LOGIN_ROUTE)} />}
           </>
         ) : code === null ? (
           <>

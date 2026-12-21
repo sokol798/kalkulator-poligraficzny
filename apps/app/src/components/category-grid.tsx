@@ -25,7 +25,7 @@ export function CategoryGrid({ folders, onOpen, flat }: { folders: FolderItem[];
   // Szerokość znamy dopiero po starcie (gotowy HTML jest budowany bez ekranu).
   const width = useWindowDimensions().width;
   const [narrow, setNarrow] = useState(false);
-  useEffect(() => setNarrow(width > 0 && width < 360), [width]);
+  useEffect(() => setNarrow(width > 0 && width < 380), [width]);
   return (
     <View style={[styles.box, flat ? { paddingHorizontal: 0, paddingVertical: 0 } : { backgroundColor: theme.surface }]}>
       {folders.map((f) => (

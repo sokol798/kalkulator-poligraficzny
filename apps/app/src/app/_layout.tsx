@@ -13,6 +13,7 @@ import { useDockedNav } from '@/hooks/use-wide';
 import { useAppFonts } from '@/hooks/use-app-fonts';
 import { registerOffline } from '@/lib/offline';
 import { isStaleChunkError, recoverFromStaleChunk } from '@/lib/stale-version';
+import { useStoreHydrated } from '@/store/app-store';
 import { palette } from '@/theme/tokens';
 import { useAppColorScheme } from '@/theme/use-theme';
 
@@ -31,6 +32,18 @@ export default function RootLayout() {
   useEffect(() => {
     registerOffline();
   }, []);
+
+  // Tło strony i kolor paska przeglądarki idą za motywem. Po wczytaniu ustawień zdejmujemy też klasy startowe,
+  // którymi skrypt w <head> chowa czarną stronę przed osobami z motywem białym (patrz scripts/postbuild-web.mjs).
+  const hydrated = useStoreHydrated();
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || !hydrated) return;
+    const root = document.documentElement;
+    root.style.background = colors.bg;
+    document.body.style.background = colors.bg;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors.bg);
+    root.classList.remove('ds-boot', 'ds-light');
+  }, [hydrated, colors.bg]);
 
   // Konto (jeśli jest włączone): śledzenie zmian i synchronizacja danych w tle.
   useEffect(() => startAccountSync(), []);
@@ -106,7 +119,10 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
     } catch {
       // brak dostępu do pamięci – pomijamy
     }
-    void retry();
+    // Uszkodzone dane siedzą też w pamięci otwartej strony – samo „spróbuj ponownie” wracało do tego samego błędu.
+    // Wczytujemy stronę od nowa, od ekranu głównego.
+    if (Platform.OS === 'web' && globalThis.location) globalThis.location.replace(`${process.env.EXPO_BASE_URL ?? ''}/`);
+    else void retry();
   };
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: '#0b0c0e' }}>

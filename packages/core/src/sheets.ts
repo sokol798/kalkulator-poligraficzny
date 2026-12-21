@@ -23,7 +23,8 @@ export function calculateSheets(input: SheetsInput): SheetsResult {
     producedPerSheet = ups / versions;
   }
 
-  const wasteByPercent = Math.ceil(netSheets * (Math.max(0, input.wastePercent) / 100));
+  // round(…, 6): 100 ark. × 7 % to w komputerze 7,000000000000001 – bez tego wychodziłby 1 arkusz za dużo.
+  const wasteByPercent = Math.ceil(round((netSheets * Math.max(0, input.wastePercent)) / 100, 6));
   const wasteSheets = Math.max(wasteByPercent, Math.max(0, Math.floor(input.wasteMinSheets)));
   const grossSheets = netSheets + wasteSheets;
   const producedQuantity = Math.floor(netSheets * producedPerSheet);

@@ -37,6 +37,35 @@ rozmiar() { du -sh "$1" 2>/dev/null | cut -f1; }
 ma_docker() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
 compose() { (cd "$API" && docker compose "$@"); }
 cli() { compose exec -T api node src/cli.ts "$@"; }
+# Liczba kont na działającym serwerze (pusto, gdy serwer kont nie odpowiada).
+ile_kont() { cli stats 2>/dev/null | sed -n 's/^Konta: \([0-9]*\).*/\1/p' || true; }
+# Czy na serwerze jest co najmniej jedno konto? Sam plik bazy nie wystarcza – pusty powstaje przy pierwszym starcie.
+konta_sa() {
+  local n
+  n=$(ile_kont)
+  [ -n "$n" ] && [ "$n" -gt 0 ]
+}
+# Liczba kont w pliku kopii: przez sqlite3, a gdy go nie ma – przez serwer kont (plik idzie na wejście).
+ile_kont_w_pliku() {
+  local n=''
+  if command -v sqlite3 >/dev/null 2>&1; then n=$(sqlite3 -readonly "$1" 'SELECT COUNT(*) FROM users;' 2>/dev/null || true); fi
+  if [ -z "$n" ]; then
+    n=$(compose exec -T api node -e '
+      const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+      const { DatabaseSync } = require("node:sqlite");
+      const plik = path.join(os.tmpdir(), "licz-" + process.pid + ".db");
+      const czesci = [];
+      process.stdin.on("data", (c) => czesci.push(c)).on("end", () => {
+        try {
+          fs.writeFileSync(plik, Buffer.concat(czesci));
+          const db = new DatabaseSync(plik, { readOnly: true });
+          console.log(db.prepare("SELECT COUNT(*) AS n FROM users").get().n);
+          db.close();
+        } finally { fs.rmSync(plik, { force: true }); }
+      });' <"$1" 2>/dev/null | tr -dc '0-9' || true)
+  fi
+  printf '%s' "$n"
+}
 tak() {
   local odp
   printf '  %s Wpisz TAK, aby potwierdzić (Enter = pomiń): ' "$1"
@@ -190,8 +219,12 @@ przywroc() {
 
   echo
   b "Przywracanie kopii DrukStudio: $nazwa"
-  if command -v sqlite3 >/dev/null 2>&1; then
-    info "W kopii: kont $(sqlite3 -readonly "$zrodlo/konta.db" 'SELECT COUNT(*) FROM users;' 2>/dev/null || echo '?')."
+  local w_kopii
+  w_kopii=$(ile_kont_w_pliku "$zrodlo/konta.db")
+  if [ -n "$w_kopii" ]; then info "W kopii: kont $w_kopii."; fi
+  if [ "$w_kopii" = 0 ]; then
+    uwaga 'Ta kopia jest PUSTA (0 kont) – po przywróceniu na serwerze nie będzie żadnego konta.'
+    info 'Jeśli szukasz kopii z kontami, wybierz starszą: drukstudio przywroc  ·  drukstudio kopia-zdalna lista'
   fi
   info 'Konta i zapisane dane wrócą do stanu z tej kopii. To, co zmieniono później (nowe konta, nowe zapisy), zniknie.'
   info 'Obecne pliki odkładam do katalogu dane/przed-przywroceniem-… – w razie potrzeby da się do nich wrócić.'
@@ -205,21 +238,34 @@ przywroc() {
   local ts odlozone wlasc f
   ts=$(date -u +%Y-%m-%d_%H-%M-%S)
   odlozone="$DANE/przed-przywroceniem-$ts"
+  # Dwa przywracania w tej samej sekundzie nie mogą trafić do jednego katalogu (nadpisałyby odłożone pliki).
+  [ ! -e "$odlozone" ] || odlozone="$odlozone-$$"
   wlasc=$(stat -c %u:%g "$DANE/uzytkownicy" 2>/dev/null || echo 1000:1000)
+  # Katalog na obecne pliki powstaje, zanim serwer się zatrzyma – gdy się nie da (pełny dysk), nic nie jest ruszone.
+  if ! mkdir -p "$odlozone/uzytkownicy" "$odlozone/baza" || ! chmod 700 "$odlozone"; then
+    sprzatnij
+    blad 'Nie udało się przygotować katalogu na obecne pliki (pełny dysk?) – nic nie zmieniłem.' 'Sprawdź miejsce: drukstudio stan'
+  fi
   b 'Zatrzymuję serwer kont'
   compose stop api >/dev/null 2>&1 || true
-  mkdir -p "$odlozone/uzytkownicy" "$odlozone/baza"
-  chmod 700 "$odlozone"
-  for f in "$DANE"/uzytkownicy/konta.db*; do [ -e "$f" ] && mv "$f" "$odlozone/uzytkownicy/"; done
-  for f in "$DANE"/baza/dane.db*; do [ -e "$f" ] && mv "$f" "$odlozone/baza/"; done
   wroc() {
     compose stop api >/dev/null 2>&1 || true
-    rm -f "$DANE"/uzytkownicy/konta.db* "$DANE"/baza/dane.db*
-    for f in "$odlozone"/uzytkownicy/*; do [ -e "$f" ] && mv "$f" "$DANE/uzytkownicy/"; done
-    for f in "$odlozone"/baza/*; do [ -e "$f" ] && mv "$f" "$DANE/baza/"; done
-    rm -rf "$odlozone"
+    # Pliki z kopii znikają tylko wtedy, gdy obecne są bezpiecznie odłożone (wracają na miejsce niżej).
+    if [ -e "$odlozone/uzytkownicy/konta.db" ]; then rm -f "$DANE"/uzytkownicy/konta.db*; fi
+    if [ -e "$odlozone/baza/dane.db" ]; then rm -f "$DANE"/baza/dane.db*; fi
+    for f in "$odlozone"/uzytkownicy/*; do if [ -e "$f" ]; then mv "$f" "$DANE/uzytkownicy/" || true; fi; done
+    for f in "$odlozone"/baza/*; do if [ -e "$f" ]; then mv "$f" "$DANE/baza/" || true; fi; done
+    rmdir "$odlozone/uzytkownicy" "$odlozone/baza" "$odlozone" 2>/dev/null || true
     compose up -d api >/dev/null 2>&1 || true
   }
+  local przeniesione=1
+  for f in "$DANE"/uzytkownicy/konta.db*; do if [ -e "$f" ]; then mv "$f" "$odlozone/uzytkownicy/" || przeniesione=''; fi; done
+  for f in "$DANE"/baza/dane.db*; do if [ -e "$f" ]; then mv "$f" "$odlozone/baza/" || przeniesione=''; fi; done
+  if [ -z "$przeniesione" ]; then
+    wroc
+    sprzatnij
+    blad 'Nie udało się odłożyć obecnych plików – wróciłem do stanu sprzed przywracania.'
+  fi
   if ! install -o "${wlasc%:*}" -g "${wlasc#*:}" -m 600 "$zrodlo/konta.db" "$DANE/uzytkownicy/konta.db" ||
     ! install -o "${wlasc%:*}" -g "${wlasc#*:}" -m 600 "$zrodlo/dane.db" "$DANE/baza/dane.db"; then
     wroc
@@ -353,7 +399,7 @@ porzadek() {
   local cos=''
   while IFS= read -r f; do
     cos=1
-    if [ -f "$DANE/uzytkownicy/konta.db" ]; then uwaga "Paczka z przeprowadzki (konta są już wczytane): $f ($(rozmiar "$f"))"; else uwaga "Paczka z przeprowadzki (jeszcze NIE wczytana – zostaw): $f"; fi
+    if konta_sa; then uwaga "Paczka z przeprowadzki (konta są już wczytane): $f ($(rozmiar "$f"))"; else uwaga "Paczka z przeprowadzki (na serwerze nie ma kont albo nie da się tego sprawdzić – zostaw): $f"; fi
   done < <(find /root /home -maxdepth 2 -name 'drukstudio-dane*.tar.gz' 2>/dev/null)
   while IFS= read -r g; do
     local repo=${g%/.git}
@@ -394,8 +440,9 @@ sprzataj() {
   while IFS= read -r f; do
     echo
     b "Paczka z przeprowadzki: $f"
-    if [ ! -f "$DANE/uzytkownicy/konta.db" ]; then
-      uwaga 'Konta z tej paczki nie są jeszcze wczytane – zostawiam.'
+    if ! konta_sa; then
+      uwaga 'Na serwerze nie ma kont (albo serwer kont nie działa i nie da się tego sprawdzić) – paczkę zostawiam.'
+      info 'Żeby wczytać konta z paczki, uruchom instalator jeszcze raz.'
       continue
     fi
     info 'Konta są już wczytane do DrukStudio, a paczka zawiera ich kopię (e-maile, skróty haseł).'

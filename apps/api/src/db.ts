@@ -4,7 +4,7 @@
  *   baza/dane.db         – to, co konta zapisują: dane do synchronizacji (historia, formaty, ustawienia),
  *   kopia/               – kopie zapasowe obu plików (osobny katalog na każdą kopię).
  */
-import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
@@ -192,7 +192,11 @@ export class Store {
       this.db.exec('COMMIT');
       return result;
     } catch (err) {
-      this.db.exec('ROLLBACK');
+      try {
+        this.db.exec('ROLLBACK');
+      } catch {
+        // Baza wycofała już transakcję sama (np. pełny dysk) – ważny jest pierwotny błąd, nie „brak transakcji”.
+      }
       throw err;
     }
   }
@@ -468,13 +472,20 @@ export class Store {
    */
   backup(backupDir: string, now = Date.now()): string {
     const dir = path.join(backupDir, backupName(now));
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    // Kopia powstaje w katalogu roboczym (*.tmp) i dostaje właściwą nazwę dopiero w komplecie – przerwana
+    // (brak prądu, zabity proces) nie udaje dobrej. Ślady po przerwanych kopiach sprzątamy przy następnej.
+    mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+    for (const name of readdirSync(backupDir)) if (name.endsWith('.tmp')) rmSync(path.join(backupDir, name), { recursive: true, force: true });
+    const tmp = `${dir}.tmp`;
+    mkdirSync(tmp, { recursive: true, mode: 0o700 });
     try {
-      this.db.prepare('VACUUM main INTO ?').run(path.join(dir, FILE_USERS));
-      this.db.prepare('VACUUM dane INTO ?').run(path.join(dir, FILE_DATA));
+      this.db.prepare('VACUUM main INTO ?').run(path.join(tmp, FILE_USERS));
+      this.db.prepare('VACUUM dane INTO ?').run(path.join(tmp, FILE_DATA));
+      rmSync(dir, { recursive: true, force: true });
+      renameSync(tmp, dir);
     } catch (err) {
       // Niepełna kopia (np. zabrakło miejsca) nie może udawać dobrej.
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(tmp, { recursive: true, force: true });
       throw err;
     }
     return dir;
@@ -503,7 +514,10 @@ export function listBackups(backupDir: string): Array<{ name: string; time: numb
   const found: Array<{ name: string; time: number }> = [];
   for (const name of names) {
     const time = backupTime(name);
-    if (time != null && statSync(path.join(backupDir, name)).isDirectory()) found.push({ name, time });
+    if (time == null || !statSync(path.join(backupDir, name)).isDirectory()) continue;
+    // Katalog bez obu plików to ślad po przerwanej kopii (ze starszej wersji serwera) – nie jest kopią.
+    if (!existsSync(path.join(backupDir, name, FILE_USERS)) || !existsSync(path.join(backupDir, name, FILE_DATA))) continue;
+    found.push({ name, time });
   }
   return found.sort((a, b) => a.time - b.time);
 }

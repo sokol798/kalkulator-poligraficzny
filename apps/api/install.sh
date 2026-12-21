@@ -238,8 +238,22 @@ if [ -z "$PACZKA" ]; then
 fi
 if [ -n "$PACZKA" ]; then
   [ -f "$PACZKA" ] || fail "Nie ma pliku $PACZKA."
+  # Plik bazy powstaje (pusty) już przy pierwszym starcie serwera kont – sam plik nie znaczy, że są w nim konta.
+  ILE_KONT=''
   if [ -e "$DIR/dane/uzytkownicy/konta.db" ]; then
-    note "Pomijam $PACZKA – na tym serwerze są już konta, nie nadpisuję ich (plik możesz usunąć)."
+    ILE_KONT=$(docker compose exec -T api node src/cli.ts stats 2>/dev/null | sed -n 's/^Konta: \([0-9]*\).*/\1/p' || true)
+    if [ -z "$ILE_KONT" ] && command -v sqlite3 >/dev/null 2>&1; then
+      ILE_KONT=$(sqlite3 -readonly "$DIR/dane/uzytkownicy/konta.db" 'SELECT COUNT(*) FROM users;' 2>/dev/null || true)
+    fi
+    ILE_KONT=${ILE_KONT:-nieznana}
+  fi
+  if [ -n "$ILE_KONT" ] && [ "$ILE_KONT" != 0 ]; then
+    if [ "$ILE_KONT" = nieznana ]; then
+      note "Pomijam $PACZKA – na tym serwerze jest już baza kont, a nie udało się sprawdzić, ile ich jest (serwer kont nie działa)."
+      note 'Paczki NIE usuwaj. Gdy serwer kont ruszy, uruchom instalator jeszcze raz – wczyta ją, jeśli kont nie ma.'
+    else
+      note "Pomijam $PACZKA – na tym serwerze są już konta ($ILE_KONT), nie nadpisuję ich."
+    fi
   else
     say "Przenoszę konta i dane z $PACZKA"
     LISTA=$(tar -tzvf "$PACZKA" 2>/dev/null) || fail "Plik $PACZKA jest uszkodzony albo niepełny." 'Skopiuj go jeszcze raz ze starego serwera.'
@@ -248,7 +262,18 @@ if [ -n "$PACZKA" ]; then
       tar -tzf "$PACZKA" | grep -Evq '^(uzytkownicy|baza)(/[A-Za-z0-9._-]+)?/?$'; then
       fail "Plik $PACZKA nie wygląda na paczkę z danymi DrukStudio – nie wczytuję go."
     fi
-    tar -tzf "$PACZKA" | grep -qx 'uzytkownicy/konta.db' || fail "W pliku $PACZKA nie ma kont (uzytkownicy/konta.db)."
+    tar -tzf "$PACZKA" | grep -x 'uzytkownicy/konta.db' >/dev/null || fail "W pliku $PACZKA nie ma kont (uzytkownicy/konta.db)."
+    if [ "$ILE_KONT" = 0 ]; then
+      # Serwer ruszył wcześniej bez paczki: pustą bazę odkładamy na bok (dopiero po sprawdzeniu paczki)
+      # i wczytujemy konta z paczki. Serwer kont uruchomi ponownie krok 8.
+      PUSTA="$DIR/dane/pusta-baza-$(date -u +%Y-%m-%d_%H-%M-%S)"
+      note 'Na tym serwerze jest pusta baza (0 kont) – odkładam ją i wczytuję konta z paczki.'
+      docker compose stop api >/dev/null 2>&1 || true
+      mkdir -p "$PUSTA/uzytkownicy" "$PUSTA/baza"
+      for f in "$DIR"/dane/uzytkownicy/konta.db* "$DIR"/dane/baza/dane.db*; do
+        if [ -e "$f" ]; then mv "$f" "$PUSTA/$(basename "$(dirname "$f")")/"; fi
+      done
+    fi
     mkdir -p "$DIR/dane"
     tar -xzf "$PACZKA" -C "$DIR/dane" --numeric-owner
     # Serwer kont działa w kontenerze jako użytkownik „node” (uid 1000).

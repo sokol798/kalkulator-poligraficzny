@@ -12,7 +12,7 @@ import { TextField } from '@/components/text-field';
 import { PillButton, Segmented, Text } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 
-import { accountExists, getServerInfo, login, register, startVerification, verifyCode, type ServerInfo } from './account-actions';
+import { accountExists, deviceDataJoins, getServerInfo, login, register, startVerification, verifyCode, type ServerInfo } from './account-actions';
 import { FORGOT_ROUTE } from './account-routes';
 import { Checkbox, EmailField, Field, FormMessage, isEmail, LockedEmail, PASSWORD_HINT, PasswordField, passwordProblem, TextLink } from './account-ui';
 import { ApiError } from './api';
@@ -60,7 +60,7 @@ const LEAD = 'Miej wszystko w jednym miejscu: specyfikację do druku, bazę druk
 const HEAD: Record<Step, { title: string; lead: string | null }> = {
   email: { title: 'Konto DrukStudio', lead: LEAD },
   login: { title: 'Konto DrukStudio', lead: LEAD },
-  create: { title: 'Utwórz konto', lead: 'Nie ma jeszcze konta z tym adresem. Ustaw hasło – dane z tego urządzenia zapiszą się na koncie.' },
+  create: { title: 'Utwórz konto', lead: 'Nie ma jeszcze konta z tym adresem. Ustaw hasło.' },
   code: { title: 'Sprawdź skrzynkę', lead: null },
 };
 
@@ -280,7 +280,9 @@ export function AuthFlow({
       {label}
     </Text>
   );
-  const head = step === 'create' && verified ? { title: 'Utwórz konto', lead: null } : HEAD[step];
+  // Dane z urządzenia dołączą do nowego konta – chyba że zostały tu po innym koncie (wtedy przy logowaniu pytamy, co z nimi zrobić).
+  const joins = deviceDataJoins(email);
+  const head = step === 'create' ? (verified ? { title: 'Utwórz konto', lead: null } : { title: 'Utwórz konto', lead: `${HEAD.create.lead}${joins ? ' Dane z tego urządzenia zapiszą się na koncie.' : ''}` }) : HEAD[step];
 
   return (
     // Klucz = krok: pola każdego kroku powstają od nowa (kursor trafia do pierwszego pola, „Pokaż hasło” się zeruje).
@@ -329,7 +331,7 @@ export function AuthFlow({
 
       {step === 'create' ? (
         <>
-          {verified ? <FormMessage kind="ok">Adres potwierdzony. Ustaw jeszcze hasło – dane z tego urządzenia zapiszą się na koncie.</FormMessage> : null}
+          {verified ? <FormMessage kind="ok">{`Adres potwierdzony. Ustaw jeszcze hasło${joins ? ' – dane z tego urządzenia zapiszą się na koncie' : ''}.`}</FormMessage> : null}
           <LockedEmail value={email} onChange={changeEmail} />
           {closed ? (
             <FormMessage kind="info">Zakładanie nowych kont jest teraz wyłączone. Jeśli masz konto pod innym adresem, zmień e-mail powyżej.</FormMessage>

@@ -43,8 +43,10 @@ main() {
     git -C "$DIR" fetch -q --depth 1 origin "$sha"
     git -C "$DIR" reset -q --hard FETCH_HEAD
   fi
+  # Porównujemy z ostatnią wersją wgraną z powodzeniem (strona/ZRODLO), a nie z kodem na dysku: po nieudanym
+  # budowaniu kod jest już nowy, a serwer kont nadal stary – następne uruchomienie musi zbudować go jeszcze raz.
   local rebuild=''
-  if [ "$FORCE" = --zawsze ] || { [ "$old" != "$sha" ] && ! git -C "$DIR" diff --quiet "$old" "$sha" -- apps/api 2>/dev/null; }; then
+  if [ "$FORCE" = --zawsze ] || [ ${#current} -ne 40 ] || ! git -C "$DIR" diff --quiet "$current" "$sha" -- apps/api 2>/dev/null; then
     rebuild=1
   fi
 

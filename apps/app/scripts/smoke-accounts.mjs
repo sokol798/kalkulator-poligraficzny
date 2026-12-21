@@ -15,7 +15,7 @@ const node = (...args) => [process.execPath, ['--disable-warning=ExperimentalWar
 
 /**
  * Serwer kont w wersji na hosting (PHP, apps/hosting) – ten sam scenariusz co z serwerem z apps/api.
- * Wybór: zmienna ACCOUNTS_SERVER=php (tak jest przy publikacji, bo strona korzysta z serwera na hostingu).
+ * Wybór: zmienna ACCOUNTS_SERVER=php. Przy publikacji test idzie z serwerem z apps/api – tym, który działa na stronie.
  */
 async function startLocalPhpApi(origin, appUrl) {
   const { startHostingApi } = await import('../../hosting/test/server.mjs');
@@ -500,9 +500,15 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await mail.getByRole('button', { name: 'Zapisz hasło' }).click();
     await mail.waitForTimeout(900);
     check(/Hasło zostało zmienione/.test(await body(mail)), 'nowe hasło: zapisane');
-    await mail.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
-    await mail.waitForTimeout(600);
-    await signIn(mail, EMAIL, PASS3);
+    if (/Jesteś już zalogowany/.test(await body(mail))) {
+      // Serwer z apps/api od razu loguje po ustawieniu hasła – właściciel skrzynki odzyskuje konto bez okna logowania.
+      await mail.getByRole('button', { name: 'Przejdź do profilu', exact: true }).click();
+      await mail.waitForTimeout(600);
+    } else {
+      await mail.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+      await mail.waitForTimeout(600);
+      await signIn(mail, EMAIL, PASS3);
+    }
     await synced(mail);
     check(mail.url().endsWith('/profil') && (await store(mail)).history.length === 2, 'logowanie hasłem z linku; dane z konta są na nowym urządzeniu');
 
@@ -510,14 +516,14 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     check((await mail.getByRole('radio').allInnerTexts()).join('|') === 'Profil|Historia|Ustawienia|Aktywność' && (await mail.getByRole('radio', { name: 'Profil', exact: true }).getAttribute('aria-checked')) === 'true', 'profil: zakładki Profil, Historia, Ustawienia, Aktywność');
     await mail.getByRole('radio', { name: 'Historia', exact: true }).click();
     await mail.waitForTimeout(400);
-    check((await mail.getByRole('button', { name: 'Zapisz w historii', exact: true }).count()) === 2 && (await mail.getByRole('button', { name: 'Powtórz' }).count()) === 2, 'profil › Historia: obliczenia z konta');
+    check((await mail.getByRole('button', { name: /^Zapis(z|ano) w historii: / }).count()) === 2 && (await mail.getByRole('button', { name: 'Powtórz' }).count()) === 2, 'profil › Historia: obliczenia z konta');
     await mail.getByRole('radio', { name: 'Aktywność', exact: true }).click();
     await mail.waitForTimeout(400);
     const activity = await body(mail);
-    check(/Podsumowanie/.test(activity) && /2\s+obliczenia w historii/.test(activity) && /z ostatnich 30 dni/.test(activity) && /Konto od/.test(activity) && /Ostatnia synchronizacja/.test(activity) && /Ostatnie obliczenia/i.test(activity) && (await mail.getByRole('button', { name: /^Obliczenie A5/ }).count()) === 2, 'profil › Aktywność: podsumowanie, konto i ostatnie obliczenia');
+    check(/Podsumowanie/.test(activity) && /2\s+obliczenia w historii/.test(activity) && /z ostatnich 30 dni/.test(activity) && /Konto od/.test(activity) && /Synchronizacja/.test(activity) && /Ostatnie obliczenia/i.test(activity) && (await mail.getByRole('button', { name: /^Obliczenie A5/ }).count()) === 2, 'profil › Aktywność: podsumowanie, konto i ostatnie obliczenia');
     await mail.getByRole('button', { name: /^Obliczenie A5/ }).first().click();
     await mail.waitForTimeout(600);
-    check(mail.url().endsWith('/card') && /Razem do zamówienia/.test(await body(mail)), 'profil › Aktywność: obliczenie otwiera kartę zlecenia');
+    check(mail.url().endsWith('/card') && /Razem do zakupu/.test(await body(mail)), 'profil › Aktywność: obliczenie otwiera kartę zlecenia');
     await mail.goto(`${url}profil?tab=ustawienia`, { waitUntil: 'networkidle' });
     await mail.waitForTimeout(500);
     check((await mail.getByRole('radio', { name: 'Ustawienia', exact: true }).getAttribute('aria-checked')) === 'true' && /Zapisuj automatycznie/.test(await body(mail)) && !/dane zapisują się na koncie/.test(await body(mail)), 'profil › Ustawienia (link bezpośredni): opcje historii, bez osobnej pozycji konta');
@@ -533,7 +539,7 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await testPrinters(mail);
     await mail.goto(`${url}history`, { waitUntil: 'networkidle' });
     await mail.waitForTimeout(500);
-    check(!/Historia jest dla zalogowanych/.test(await body(mail)) && /ostatnie 30 dni/i.test(await body(mail)) && (await mail.getByRole('button', { name: 'Zapisz w historii', exact: true }).count()) === 2, 'zalogowany: historia pokazuje obliczenia z konta');
+    check(!/Historia jest dla zalogowanych/.test(await body(mail)) && /ostatnie 30 dni/i.test(await body(mail)) && (await mail.getByRole('button', { name: /^Zapis(z|ano) w historii: / }).count()) === 2, 'zalogowany: historia pokazuje obliczenia z konta');
     await mail.goto(`${url}profil`, { waitUntil: 'networkidle' });
     await mail.waitForTimeout(400);
 
@@ -602,7 +608,7 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await mail.waitForTimeout(1200);
     await synced(mail);
     check(
-      mail.url().endsWith('/history') && (await dialog(mail).count()) === 0 && (await store(mail)).signedIn && /ostatnie 30 dni/i.test(await body(mail)) && (await mail.getByRole('button', { name: 'Zapisz w historii', exact: true }).count()) === 3,
+      mail.url().endsWith('/history') && (await dialog(mail).count()) === 0 && (await store(mail)).signedIn && /ostatnie 30 dni/i.test(await body(mail)) && (await mail.getByRole('button', { name: /^Zapis(z|ano) w historii: / }).count()) === 3,
       'rejestracja z zablokowanej strony: okno się zamyka, zostajesz na tej stronie i od razu widzisz historię',
     );
     check(!/BŁĄD/.test(api.log()), `serwer kont: brak błędów w logu${/BŁĄD/.test(api.log()) ? `: ${api.log().split('\n').filter((l) => l.includes('BŁĄD')).slice(0, 2).join(' | ')}` : ''}`);

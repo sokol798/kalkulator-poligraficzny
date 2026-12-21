@@ -7,21 +7,22 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { BookmarkIcon, DownloadIcon, LinkIcon, ShareIcon } from '@/components/icons';
+import { BookmarkIcon, LinkIcon, PrinterIcon, ShareIcon } from '@/components/icons';
 import { SheetPreview } from '@/components/sheet-preview';
 import { TextField } from '@/components/text-field';
-import { Card, IconButton, Label, PillButton, Screen, SectionLabel, StackHeader, Text } from '@/components/ui';
+import { Card, Chip, IconButton, Label, PillButton, Screen, SectionLabel, StackHeader, Text } from '@/components/ui';
 import { openMembersDialog } from '@/features/account/auth-dialog';
+import { confirmDelete } from '@/features/library/library-screen';
 import { hasMemberAccess } from '@/features/account/members';
 import { summaryOf } from '@/features/calculator/use-auto-save';
 import { useCurrentEntry } from '@/features/history/use-history';
 import { computeCalculation, useCalculation } from '@/hooks/use-calculation';
 import { useWide } from '@/hooks/use-wide';
 import { t } from '@/i18n/pl';
-import { calcLink } from '@/lib/calc-link';
+import { calcLink, hasQuote } from '@/lib/calc-link';
 import { cardKeyFigures, cardSections, cardText, copyCalcLink, exportCardPdf, layoutText, shareCard, companyHeader, type CardSection } from '@/lib/export';
 import { CALC_ROUTE, goHome } from '@/lib/nav';
-import { fmtDate } from '@/lib/format';
+import { fmtDate, fmtInt } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -30,7 +31,7 @@ export function CardScreen() {
   const theme = useTheme();
   const wide = useWide();
   const currentInputs = useAppStore((s) => s.inputs);
-  const { saveCurrent, toggleStar, renameEntry, newCalculation } = useAppStore();
+  const { saveCurrent, toggleStar, renameEntry, removeEntry, newCalculation } = useAppStore();
   const entry = useCurrentEntry();
   const inputs = entry?.inputs ?? currentInputs;
   const liveCalc = useCalculation();
@@ -58,9 +59,26 @@ export function CardScreen() {
   const when = entry?.createdAt ?? now ?? undefined;
   const company = companyHeader();
 
+  // Wpis z historii jest dostępny dopiero po wczytaniu danych i sprawdzeniu logowania – wtedy wpisujemy jego nazwę
+  // w pole (inaczej pole było puste, a wyjście z niego kasowało nazwę w historii).
+  const entryId = entry?.id;
+  useEffect(() => {
+    if (entry) setName(entry.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryId]);
+
   const persistName = () => {
-    if (entry) renameEntry(entry.id, name);
+    if (entry && name !== entry.name) renameEntry(entry.id, name);
   };
+  const remove = () =>
+    entry &&
+    confirmDelete(entry.name || t.history.untitled(entry.summary.formatName), () => {
+      removeEntry(entry.id);
+      if (router.canGoBack()) router.back();
+      else router.replace('/history');
+    });
+  // Wpis zapisany starszą wersją aplikacji: lista historii pamięta liczby z dnia zapisu, a karta liczy od nowa.
+  const savedDiffers = entry && !calc.issue && (entry.summary.sheets !== calc.grossSheets || entry.summary.ups !== calc.ups);
   const onStar = () => {
     // Historia jest dla zalogowanych – zamiast zapisu otwieramy okno logowania.
     if (!hasMemberAccess()) return openMembersDialog();
@@ -91,7 +109,7 @@ export function CardScreen() {
     setShareText('');
     try {
       const r = await copyCalcLink(inputs);
-      if (r === 'copied') setExportMessage(t.card.linkCopied);
+      if (r === 'copied') setExportMessage(hasQuote(inputs) ? t.card.linkCopiedNoQuote : t.card.linkCopied);
     } catch {
       setShareText(calcLink(inputs));
     }
@@ -190,6 +208,9 @@ export function CardScreen() {
       </View>
 
       {entry && !entry.summary.sheet ? <Label>Starszy wpis. Szczegóły obliczono ponownie z bieżącymi ustawieniami.</Label> : null}
+      {savedDiffers ? (
+        <Label>{`Przy zapisie wyszło: ${fmtInt(entry.summary.sheets)} ark. (${fmtInt(entry.summary.ups)} na arkuszu). Od tego czasu poprawiliśmy liczenie – karta pokazuje aktualny wynik.`}</Label>
+      ) : null}
       {exportMessage ? <Text accessibilityLiveRegion="polite">{exportMessage}</Text> : null}
       {shareText ? (
         <Card>
@@ -199,10 +220,11 @@ export function CardScreen() {
       ) : null}
 
       <View style={[styles.actions, wide && { maxWidth: 860 }]}>
-        <PillButton title={t.card.pdf} icon={<DownloadIcon color={theme.onInk} />} style={styles.action} disabled={!calc.ups} onPress={() => void print()} />
+        <PillButton title={t.card.pdf} icon={<PrinterIcon color={theme.onInk} />} style={styles.action} disabled={!calc.ups} onPress={() => void print()} />
         <PillButton kind="secondary" title={t.card.share} icon={<ShareIcon color={theme.ink} />} style={styles.action} disabled={!calc.ups} onPress={() => void share()} />
         <PillButton kind="secondary" title={t.card.copyLink} icon={<LinkIcon color={theme.ink} />} style={styles.action} disabled={!calc.ups} onPress={() => void copyLink()} />
       </View>
+      {Platform.OS === 'web' ? <Label style={{ textAlign: 'center' }}>{t.card.pdfHint}</Label> : null}
       <View style={styles.actions}>
         <PillButton kind="secondary" title="Zmień dane" onPress={() => router.dismissTo(CALC_ROUTE)} style={styles.action} />
         <PillButton
@@ -215,6 +237,11 @@ export function CardScreen() {
           style={styles.action}
         />
       </View>
+      {entry ? (
+        <View style={{ alignItems: 'center' }}>
+          <Chip label={t.card.remove} onPress={remove} accessibilityLabel={t.card.remove} />
+        </View>
+      ) : null}
     </Screen>
   );
 }

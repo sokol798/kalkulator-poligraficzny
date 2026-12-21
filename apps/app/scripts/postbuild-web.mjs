@@ -31,9 +31,17 @@ const siteHost = new URL(siteUrl).hostname;
  * są przypisane do adresu, więc bez tego ktoś mógłby mieć osobną historię pod „www”.
  */
 const canonicalHostScript = `<script>(function(){var l=location,h=l.hostname;if(h==="www.${siteHost}"||(h==="${siteHost}"&&l.protocol==="http:"))l.replace("https://${siteHost}"+l.pathname+l.search+l.hash)})()</script>`;
+/**
+ * Motyw biały bez mignięcia czerni: gotowe strony są zbudowane w motywie czarnym, a wybór użytkownika aplikacja
+ * poznaje dopiero po uruchomieniu. Ten skrypt czyta zapisany motyw od razu (klucz pamięci aplikacji: printcalc-v3),
+ * ustawia jasne tło i kolor paska przeglądarki, a czarną jeszcze stronę chowa do czasu, aż aplikacja przemaluje ją
+ * na biało (klasy zdejmuje src/app/_layout.tsx; na wszelki wypadek strona odsłania się sama po 4 s).
+ */
+const themeBootScript = `<style>html.ds-light,html.ds-light body{background:#eceff2}html.ds-boot #root{visibility:hidden}</style><script>(function(){try{var d=document.documentElement,s=JSON.parse(localStorage.getItem("printcalc-v3")||"null"),t=s&&s.state&&s.state.settings&&s.state.settings.theme;if(t==="light"||(t==="system"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)){d.className+=" ds-light ds-boot";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#eceff2");setTimeout(function(){d.classList.remove("ds-boot")},4000)}}catch(e){}})()</script>`;
 const title = 'DrukStudio – poligrafia w jednym miejscu: użytki, arkusze, przelicznik, specyfikacja, baza drukarni';
-const description =
-  'DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia online: ile użytków zmieści się na arkuszu, ile arkuszy na nakład, waga i koszt papieru, karta zlecenia PDF, kalkulator klasyczny, przelicznik mm/cale/punkty/DPI, generator specyfikacji pliku do druku i baza drukarni z całej Polski. Bez logowania.';
+/** Konta włączone (ustawiony adres serwera) – opisy stron mówią wtedy o opcjonalnym koncie. */
+const accountsOn = (process.env.EXPO_PUBLIC_API_URL ?? '').trim() !== '';
+const description = `DrukStudio – poligrafia w jednym miejscu. Darmowe narzędzia online: ile użytków zmieści się na arkuszu, ile arkuszy na nakład, waga i koszt papieru, karta zlecenia PDF, kalkulator klasyczny, przelicznik mm/cale/punkty/DPI, generator specyfikacji pliku do druku i baza drukarni z całej Polski. ${accountsOn ? 'Kalkulatory i przelicznik bez logowania; specyfikacja i baza drukarni – z bezpłatnym kontem.' : 'Bez logowania.'}`;
 
 const fontFaces = [400, 500, 600]
   .flatMap((w) => [
@@ -86,6 +94,7 @@ const headFor = (pageTitle, pageDescription, pageUrl) => [
     author: { '@type': 'Person', name: 'Piotr Owczak' },
   })}</script>`,
   `<noscript><style>body{overflow:auto}</style></noscript>`,
+  themeBootScript,
 ].join('');
 
 // Kontrola: eksport musi zawierać skrypty aplikacji (zabezpieczenie przed opublikowaniem pustej strony).
@@ -96,6 +105,7 @@ if (!/<script\b[^>]*\bsrc="[^"]*\/_expo\/static\/js\/web\/[^"]+"/.test(indexHtml
 
 const PAGE_TITLES = {
   '': title,
+  '+not-found': 'Nie ma takiej strony – DrukStudio',
   regulamin: 'Regulamin – DrukStudio',
   'polityka-prywatnosci': 'Polityka prywatności – DrukStudio',
   'polityka-cookies': 'Polityka cookies – DrukStudio',
@@ -125,8 +135,6 @@ const PAGE_TITLES = {
 /** Poradniki (te same dane co na stronach): tytuł, opis i pytania FAQ dla wyszukiwarek. */
 const GUIDES = JSON.parse(fs.readFileSync(path.join(appDir, 'src/features/guides/guides.json'), 'utf8'));
 for (const g of GUIDES) PAGE_TITLES[g.id] = g.title;
-/** Konta włączone (ustawiony adres serwera) – opisy stron mówią wtedy o opcjonalnym koncie. */
-const accountsOn = (process.env.EXPO_PUBLIC_API_URL ?? '').trim() !== '';
 const PAGE_DESCRIPTIONS = {
   ...Object.fromEntries(GUIDES.map((g) => [g.id, g.description])),
   poligraficzny:
@@ -210,7 +218,8 @@ function patch(file) {
   const pageTitle = PAGE_TITLES[route] ?? title;
   const pageDescription = PAGE_DESCRIPTIONS[route] ?? description;
   html = html.replace(/<title>[^<]*<\/title>/g, '');
-  html = html.replace('</head>', `<title>${pageTitle}</title><link rel="canonical" href="${siteUrl}${route}"/>${NOINDEX.test(route) ? '<meta name="robots" content="noindex"/>' : ''}</head>`);
+  // Strona błędu („Nie ma takiej strony”) nie ma własnego adresu – bez linku kanonicznego.
+  html = html.replace('</head>', `<title>${pageTitle}</title>${route === '+not-found' ? '' : `<link rel="canonical" href="${siteUrl}${route}"/>`}${NOINDEX.test(route) ? '<meta name="robots" content="noindex"/>' : ''}</head>`);
   html = html.replace(/<html lang="[^"]*"/, '<html lang="pl"');
   // Ikona .ico z Expo – też ze znacznikiem wersji (patrz ICON_V).
   html = html.replace(/(<link rel="icon" href="[^"?]*\/favicon\.ico)"/, `$1?v=${ICON_V}"`);

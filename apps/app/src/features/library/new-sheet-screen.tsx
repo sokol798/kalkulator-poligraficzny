@@ -7,19 +7,47 @@ import { CloseIcon, TrashIcon } from '@/components/icons';
 import { confirmDelete } from '@/features/library/library-screen';
 import { NumberField } from '@/components/number-field';
 import { TextField } from '@/components/text-field';
-import { Card, Chip, IconButton, Label, PillButton, Row, Screen, Segmented, StackHeader, Text, Toggle } from '@/components/ui';
+import { Card, Chip, Empty, IconButton, Label, PillButton, Row, Screen, Segmented, StackHeader, Text, Toggle } from '@/components/ui';
+import { trim } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { MARGIN_SIDES_OPTIONS, MARGIN_TOP_OPTIONS, newId, type LibrarySheet, type SheetGroup } from '@/lib/library-data';
-import { useAppStore } from '@/store/app-store';
+import { useAppStore, useStoreHydrated } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
+/** Ekran „Nowy arkusz” / „Edytuj arkusz”. Formularz rysujemy dopiero, gdy dane użytkownika są wczytane. */
 export function NewSheetScreen() {
   const theme = useTheme();
-  const unit = useUnit();
   const { id } = useLocalSearchParams<{ id?: string }>();
+  const hydrated = useStoreHydrated();
   const editing = useAppStore((s) => s.sheets.find((x) => x.id === id));
+  if (hydrated && (!id || editing)) return <SheetForm key={editing?.id ?? 'new'} editing={editing} />;
+  return (
+    <Screen
+      header={
+        <StackHeader
+          title={hydrated && id ? t.newSheet.editTitle : t.newSheet.title}
+          right={
+            <IconButton accessibilityLabel={t.newFormat.cancel} onPress={() => goBack()}>
+              <CloseIcon color={theme.ink} />
+            </IconButton>
+          }
+        />
+      }>
+      {hydrated ? (
+        <>
+          <Empty>{t.newSheet.missing}</Empty>
+          <PillButton title={t.newSheet.toLibrary} onPress={() => goBack()} />
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+function SheetForm({ editing }: { editing?: LibrarySheet }) {
+  const theme = useTheme();
+  const unit = useUnit();
   const settings = useAppStore((s) => s.settings);
   const defaultSheetId = settings.defaultSheetId;
   const { upsertSheet, setSetting, applySheet, removeSheet } = useAppStore();
@@ -33,7 +61,7 @@ export function NewSheetScreen() {
   const [makeDefault, setMakeDefault] = useState(editing ? editing.id === defaultSheetId : false);
 
   const save = (use: boolean) => {
-    const s: LibrarySheet = { id: editing?.id ?? newId('sh'), name: name.trim() || `${unit.fmt(width)} × ${unit.fmt(height)}`, width, height, marginTop, marginSides, group };
+    const s: LibrarySheet = { id: editing?.id ?? newId('sh'), name: name.trim() || `${trim(width)} × ${trim(height)}`, width, height, marginTop, marginSides, group };
     upsertSheet(s);
     if (makeDefault) setSetting('defaultSheetId', s.id);
     if (use) {

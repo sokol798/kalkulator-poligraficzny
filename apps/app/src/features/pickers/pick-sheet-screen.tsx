@@ -6,7 +6,7 @@ import { NumberField } from '@/components/number-field';
 import { PaperThumb } from '@/components/paper-thumb';
 import { SeriesFilter, SizeGrid, type GridItem, type GridSection } from '@/components/size-grid';
 import { IconButton, PillButton, Screen, SectionLabel, Text } from '@/components/ui';
-import { quickUps, resolveSheet } from '@/hooks/use-calculation';
+import { quickUps, resolveSheet, SHEET_MAX_MM, SHEET_MIN_MM } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { SHEET_SERIES } from '@/lib/library-data';
@@ -30,7 +30,8 @@ export function PickSheetScreen() {
     const mine = sheets.filter((x) => !x.builtin);
     const longest = Math.max(1, ...sheets.map((s) => Math.max(s.width, s.height)));
     return sheets.map((s) => {
-      const probe = { ...inputs, customSheet: null, sheetId: s.id };
+      // Tak, jak zadziała wybór: z marginesami tego arkusza (ręcznie ustawione wybór z listy zeruje).
+      const probe = { ...inputs, customSheet: null, sheetId: s.id, marginTop: null, marginSides: null };
       return {
         sheet: s,
         fits: quickUps(probe, resolveSheet(probe, mine), settings).ups > 0,
@@ -95,16 +96,16 @@ export function PickSheetScreen() {
       <View>
         <SectionLabel style={{ marginBottom: spacing.sm }}>{t.pickSheet.custom}</SectionLabel>
         <View style={styles.customRow}>
-          <NumberField value={unit.toDisplay(custom.width)} onChange={(v) => setCustom({ ...custom, width: unit.fromDisplay(v) })} decimals={unit.digits} size="md" placeholder={t.pickSheet.w} caption={`${t.pickSheet.w} ${unit.unit}`} accessibilityLabel={`${t.pickSheet.w} ${unit.unit}`} format={(n) => (n ? String(n).replace('.', ',') : '')} />
+          <NumberField max={unit.toDisplay(SHEET_MAX_MM)} value={unit.toDisplay(custom.width)} onChange={(v) => setCustom({ ...custom, width: unit.fromDisplay(v) })} decimals={unit.digits} size="md" placeholder={t.pickSheet.w} caption={`${t.pickSheet.w} ${unit.unit}`} accessibilityLabel={`${t.pickSheet.w} ${unit.unit}`} format={(n) => (n ? String(n).replace('.', ',') : '')} />
           <Text variant="value" color="muted" style={{ marginTop: 11 }}>
             ×
           </Text>
-          <NumberField value={unit.toDisplay(custom.height)} onChange={(v) => setCustom({ ...custom, height: unit.fromDisplay(v) })} decimals={unit.digits} size="md" placeholder={t.pickSheet.h} caption={`${t.pickSheet.h} ${unit.unit}`} accessibilityLabel={`${t.pickSheet.h} ${unit.unit}`} format={(n) => (n ? String(n).replace('.', ',') : '')} />
-          <NumberField value={unit.toDisplay(custom.marginTop)} onChange={(v) => setCustom({ ...custom, marginTop: unit.fromDisplay(v) })} decimals={unit.digits} size="md" caption={`${t.pickSheet.marginTop} ${unit.unit}`} accessibilityLabel={`${t.pickSheet.marginTop} ${unit.unit}`} />
-          <NumberField value={unit.toDisplay(custom.marginSides)} onChange={(v) => setCustom({ ...custom, marginSides: unit.fromDisplay(v) })} decimals={unit.digits} size="md" caption={`${t.pickSheet.marginSides} ${unit.unit}`} accessibilityLabel={`${t.pickSheet.marginSides} ${unit.unit}`} />
+          <NumberField max={unit.toDisplay(SHEET_MAX_MM)} value={unit.toDisplay(custom.height)} onChange={(v) => setCustom({ ...custom, height: unit.fromDisplay(v) })} decimals={unit.digits} size="md" placeholder={t.pickSheet.h} caption={`${t.pickSheet.h} ${unit.unit}`} accessibilityLabel={`${t.pickSheet.h} ${unit.unit}`} format={(n) => (n ? String(n).replace('.', ',') : '')} />
+          <NumberField max={unit.toDisplay(100)} value={unit.toDisplay(custom.marginTop)} onChange={(v) => setCustom({ ...custom, marginTop: unit.fromDisplay(v) })} decimals={unit.digits} size="md" caption={`${t.pickSheet.marginTop} ${unit.unit}`} accessibilityLabel={`${t.pickSheet.marginTop} ${unit.unit}`} />
+          <NumberField max={unit.toDisplay(100)} value={unit.toDisplay(custom.marginSides)} onChange={(v) => setCustom({ ...custom, marginSides: unit.fromDisplay(v) })} decimals={unit.digits} size="md" caption={`${t.pickSheet.marginSides} ${unit.unit}`} accessibilityLabel={`${t.pickSheet.marginSides} ${unit.unit}`} />
         </View>
       </View>
-      <PillButton title={t.pickSheet.useCustom} onPress={useCustom} disabled={!(custom.width > 0 && custom.height > 0)} />
+      <PillButton title={t.pickSheet.useCustom} onPress={useCustom} disabled={!(custom.width >= SHEET_MIN_MM && custom.height >= SHEET_MIN_MM)} />
     </Screen>
   );
 }

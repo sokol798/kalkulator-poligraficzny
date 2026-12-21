@@ -8,7 +8,7 @@ import { Card, Chip, IconButton, KV, Label, PillButton, Row, Screen, Text } from
 import { useCalculation } from '@/hooks/use-calculation';
 import { CALC_ROUTE } from '@/lib/nav';
 import { printLabel } from '@/lib/export';
-import { fmtDec, fmtInt, fmtRate, roundMoney, roundRate } from '@/lib/format';
+import { fmtDec, fmtInt, fmtNum, fmtRate, roundMoney, roundRate } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -82,7 +82,7 @@ export function EditQuoteScreen() {
           <KV label={printLabel(inputs, calc.grossSheets)} value={zl(q.printCost)} />
           <KV label="Przygotowanie + obróbka" value={zl((inputs.setupCost ?? 0) + (inputs.finishingCost ?? 0))} />
           <KV label="Koszt razem" value={zl(q.totalCost)} />
-          <KV label={`Narzut ${fmtDec(inputs.marginPercent ?? 0, 0)} %`} value={zl(q.margin)} />
+          <KV label={`Narzut ${fmtNum(inputs.marginPercent ?? 0, 2)} %`} value={zl(q.margin)} />
           <KV label="Cena netto" value={zl(q.net)} />
           <KV label={`VAT ${inputs.vatPercent ?? 23} %`} value={zl(q.vat)} />
           <KV label="Cena brutto" value={zl(q.gross)} />

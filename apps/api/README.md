@@ -202,7 +202,7 @@ Wszystko, co należy do DrukStudio, jest w jednym katalogu – drugą aplikację
 Docker: obraz drukstudio-api, kontener api-api-1 (projekt „api”)
 ```
 
-Druga aplikacja na tym serwerze, Opiekun App (Supabase w Dockerze + strona), ma własne polecenia: `drukstudio opiekun stan`, `drukstudio opiekun kopia` (zrzut bazy `pg_dumpall`, same dane `dane.sql.gz` i pliki do `/opt/opiekunapp/kopie`, 14 dni), `drukstudio opiekun kopie-auto` (codziennie o 3:40), `drukstudio opiekun przywroc` ([Przywracanie](#przywracanie)) i `drukstudio opiekun przenies` – przenosi Supabase i stronę do `/opt/opiekunapp/{supabase,www}`, w starych miejscach zostawia dowiązania (Caddy i wgrywanie plików bez zmian), najpierw robi kopię, a gdy po przeniesieniu strona lub API nie odpowiada – cofa wszystko. Skrypt: `apps/api/opiekunapp.sh`. Przeprowadzka Opiekun App na nowy serwer (razem z DrukStudio): na starym `drukstudio opiekun spakuj` (kopia, zatrzymanie Supabase, paczka `~/opiekunapp-paczka.tar.gz` z plikami, surowymi danymi bazy, wolumenami Dockera, stroną i wpisami Caddy; rezygnacja: `drukstudio opiekun wznow`), na nowym `curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/opiekunapp.sh | sudo bash -s -- wczytaj` (instaluje Dockera i Caddy, rozpakowuje do `/opt/opiekunapp`, uruchamia Supabase, zapisuje `/etc/caddy/opiekunapp.caddy`).
+Druga aplikacja na tym serwerze, Opiekun App (Supabase w Dockerze + strona), ma własne polecenia: `drukstudio opiekun stan`, `drukstudio opiekun kopia` (zrzut bazy `pg_dumpall`, same dane `dane.sql.gz` i pliki do `/opt/opiekunapp/kopie`, 14 dni; trzy najnowsze kopie zostają zawsze), `drukstudio opiekun kopie-auto` (codziennie o 3:40), `drukstudio opiekun przywroc` ([Przywracanie](#przywracanie)) i `drukstudio opiekun przenies` – przenosi Supabase i stronę do `/opt/opiekunapp/{supabase,www}`, w starych miejscach zostawia dowiązania (Caddy i wgrywanie plików bez zmian), najpierw robi kopię, a gdy po przeniesieniu strona lub API nie odpowiada – cofa wszystko. Skrypt: `apps/api/opiekunapp.sh`. Przeprowadzka Opiekun App na nowy serwer (razem z DrukStudio): na starym `drukstudio opiekun spakuj` (kopia, zatrzymanie Supabase, paczka `~/opiekunapp-paczka.tar.gz` z plikami, surowymi danymi bazy, wolumenami Dockera, stroną i wpisami Caddy; rezygnacja: `drukstudio opiekun wznow`), na nowym `curl -fsSL https://raw.githubusercontent.com/sokol798/kalkulator-poligraficzny/main/apps/api/opiekunapp.sh | sudo bash -s -- wczytaj` (instaluje Dockera i Caddy, rozpakowuje do `/opt/opiekunapp`, uruchamia Supabase, zapisuje `/etc/caddy/opiekunapp.caddy`).
 
 Każda inna aplikacja na serwerze powinna mieć podobnie własny katalog (np. `/opt/nazwa-aplikacji`) i własny plik w `/etc/caddy/`. `drukstudio porzadek` pokazuje, co dziś leży na serwerze i gdzie.
 
@@ -271,7 +271,9 @@ Kopie leżą na tym samym dysku co dane, więc nie ochronią przed awarią całe
 
 ### Kopie poza serwerem
 
-Co noc (ok. 4:20) serwer wysyła najnowszą kopię DrukStudio (konta i dane) i Opiekun App (baza i pliki) do magazynu w chmurze zgodnego z S3. Kopie są szyfrowane **na serwerze**, zanim wyjdą – dostawca magazynu widzi tylko zaszyfrowane pliki. Kopie starsze niż 30 dni skrypt usuwa z magazynu sam. Skrypt: `apps/api/kopia-zdalna.sh`.
+Co noc (ok. 4:20) serwer wysyła najnowszą kopię DrukStudio (konta i dane) i Opiekun App (baza i pliki) do magazynu w chmurze zgodnego z S3. Kopie są szyfrowane **na serwerze**, zanim wyjdą – dostawca magazynu widzi tylko zaszyfrowane pliki. Kopie starsze niż 30 dni skrypt usuwa z magazynu sam (trzy najnowsze dni każdej aplikacji zostają zawsze). Skrypt: `apps/api/kopia-zdalna.sh`.
+
+Wysyłka liczy się jako udana tylko wtedy, gdy do magazynu trafiła **świeża** kopia. Jeśli nowej kopii nie dało się zrobić (np. serwer kont nie działa), skrypt wysyła ostatnią, ale zgłasza błąd – widać go w `drukstudio stan`. Na nowym serwerze bez kont (po awarii starego) wysyłka DrukStudio czeka, aż przywrócisz dane (`drukstudio przywroc --zdalna`), żeby pusta baza nie stała się najnowszą kopią w magazynie.
 
 **Jednorazowe ustawienie (ok. 15 minut):**
 
@@ -354,7 +356,7 @@ Konta (z hasłami – działają dalej bez zmian), sesje i zapisane dane przenos
 2. Plik trzeba skopiować do katalogu domowego na **nowym** serwerze (np. `scp` przez własny komputer).
 3. Wpisy DNS domeny → adres nowego serwera.
 4. Na **nowym** serwerze: zwykły instalator. Gdy w katalogu domowym leży `drukstudio-dane.tar.gz`, a na serwerze nie ma jeszcze kont, wczytuje go przed pierwszym startem, pokazuje liczbę przeniesionych kont i usuwa plik. Paczka może zawierać tylko pliki z katalogów `uzytkownicy` i `baza`. Inną ścieżkę wskazuje zmienna `DRUKSTUDIO_DANE`.
-5. Na **starym** serwerze, gdy nowy działa: `... | sudo bash -s -- usun` – usuwa DrukStudio (kontenery, pliki, dane, wpis w Caddy). Odmawia, dopóki domena wskazuje na stary serwer albo nowy nie odpowiada; pyta o potwierdzenie.
+5. Na **starym** serwerze, gdy nowy działa: `... | sudo bash -s -- usun` – usuwa DrukStudio (kontenery, pliki, dane, wpis w Caddy). Odmawia, dopóki domena wskazuje na stary serwer albo nowy nie odpowiada. Przed potwierdzeniem pokazuje, ile kont było na starym serwerze – porównaj to z wynikiem `drukstudio konta` na nowym. Ostatnią kopię kont zostawia w `~/drukstudio-ostatnia-kopia.tar.gz`.
 
 Rezygnacja po kroku 1: `... | sudo bash -s -- wznow` (serwer kont i aktualizacje znów działają). Ustawień poczty (`SMTP_*`) paczka nie zawiera – na nowym serwerze ustawia się je ponownie skryptem `poczta.sh`.
 

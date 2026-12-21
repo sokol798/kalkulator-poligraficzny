@@ -4,7 +4,7 @@ import type { ResolvedSheet } from '@/hooks/use-calculation';
  * Wyniki nie są przechowywane – zawsze wyliczane z wejścia (hook use-calculation).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -116,6 +116,11 @@ interface AppState {
   inputs: CalcInputs;
   /** Id wpisu historii, który odpowiada bieżącemu obliczeniu (auto-zapis nadpisuje go). */
   currentEntryId: string | null;
+  /**
+   * Id wpisu utworzonego przez auto-zapis przy ostatnim „Oblicz” (tylko w tej sesji, nie trafia do pamięci).
+   * Zmiany zrobione potem na ekranie wyniku (wycena, inny arkusz) nadpisują ten wpis zamiast tworzyć kolejny.
+   */
+  autoEntryId: string | null;
   settings: Settings;
   formats: LibraryFormat[];
   sheets: LibrarySheet[];
@@ -124,7 +129,7 @@ interface AppState {
   setInput: <K extends keyof CalcInputs>(key: K, value: CalcInputs[K]) => void;
   setSize: (width: number, height: number, formatId?: string | null) => void;
   applyFormat: (format: LibraryFormat) => void;
-  applySheet: (sheetId: string) => void;
+  applySheet: (sheetId: string, opts?: { keepMargins?: boolean }) => void;
   applyCustomSheet: (sheet: CustomSheet) => void;
   newCalculation: () => void;
   loadInputs: (inputs: CalcInputs) => void;
@@ -141,7 +146,7 @@ interface AppState {
 
   /** Zapisuje/aktualizuje wpis bieżącego obliczenia. Zwraca id wpisu. */
   /** Zapisuje bieżące obliczenie w historii i zwraca jego id („” – gdy historia wymaga zalogowania). */
-  saveCurrent: (summary: HistoryEntry['summary'], opts?: { star?: boolean; name?: string }) => string;
+  saveCurrent: (summary: HistoryEntry['summary'], opts?: { star?: boolean; name?: string; auto?: boolean; replaceAuto?: boolean }) => string;
   toggleStar: (id: string) => void;
   renameEntry: (id: string, name: string) => void;
   removeEntry: (id: string) => void;
@@ -189,6 +194,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       inputs: inputsFromSettings(DEFAULT_SETTINGS),
       currentEntryId: null,
+      autoEntryId: null,
       settings: DEFAULT_SETTINGS,
       formats: [],
       sheets: [],
@@ -201,23 +207,34 @@ export const useAppStore = create<AppState>()(
           inputs: { ...s.inputs, width: f.width, height: f.height, formatId: f.id, bleed: f.bleed ?? s.settings.bleed },
           currentEntryId: null,
         })),
-      applySheet: (sheetId) => set((s) => ({ inputs: { ...s.inputs, sheetId, customSheet: null, marginTop: null, marginSides: null }, currentEntryId: null })),
+      // Wybór z listy arkuszy przywraca marginesy tego arkusza; „Użyj” przy podpowiedzi zostawia ustawione ręcznie.
+      applySheet: (sheetId, opts) =>
+        set((s) => ({
+          inputs: { ...s.inputs, sheetId, customSheet: null, ...(opts?.keepMargins ? {} : { marginTop: null, marginSides: null }) },
+          currentEntryId: null,
+        })),
       applyCustomSheet: (customSheet) => set((s) => ({ inputs: { ...s.inputs, customSheet, marginTop: null, marginSides: null }, currentEntryId: null })),
-      newCalculation: () => set((s) => ({ inputs: inputsFromSettings(s.settings), currentEntryId: null })),
-      loadInputs: (inputs) => set({ inputs: { ...inputs }, currentEntryId: null }),
+      newCalculation: () => set((s) => ({ inputs: inputsFromSettings(s.settings), currentEntryId: null, autoEntryId: null })),
+      loadInputs: (inputs) => set({ inputs: { ...inputs }, currentEntryId: null, autoEntryId: null }),
 
       setSetting: (key, value) => set((s) => ({ settings: { ...s.settings, [key]: value }, ...(key === 'rounding' || key === 'wasteMinSheets' ? { currentEntryId: null } : {}) })),
       // Dane firmy (nazwa i kontakt na wydrukach) to nie „ustawienie obliczeń” – reset ich nie kasuje.
       resetSettings: () => set((s) => ({ settings: { ...DEFAULT_SETTINGS, companyName: s.settings.companyName, companyContact: s.settings.companyContact } })),
-      clearHistory: () => set((s) => ({ history: s.history.filter((h) => h.starred), currentEntryId: null })),
+      clearHistory: () => set((s) => ({ history: s.history.filter((h) => h.starred), currentEntryId: null, autoEntryId: null })),
 
       clearLocalData: () => {
-        set({ inputs: inputsFromSettings(DEFAULT_SETTINGS), currentEntryId: null, settings: DEFAULT_SETTINGS, formats: [], sheets: [], history: [] });
+        set({ inputs: inputsFromSettings(DEFAULT_SETTINGS), currentEntryId: null, autoEntryId: null, settings: DEFAULT_SETTINGS, formats: [], sheets: [], history: [] });
         void useAppStore.persist.clearStorage();
       },
 
       upsertFormat: (format) =>
-        set((s) => ({ formats: s.formats.some((f) => f.id === format.id) ? s.formats.map((f) => (f.id === format.id ? format : f)) : [format, ...s.formats] })),
+        set((s) => ({
+          formats: s.formats.some((f) => f.id === format.id) ? s.formats.map((f) => (f.id === format.id ? format : f)) : [format, ...s.formats],
+          // Poprawiony format, który jest właśnie wybrany w kalkulatorze: kalkulator liczy od razu nowe wymiary.
+          ...(s.inputs.formatId === format.id && (s.inputs.width !== format.width || s.inputs.height !== format.height || (format.bleed != null && s.inputs.bleed !== format.bleed))
+            ? { inputs: { ...s.inputs, width: format.width, height: format.height, bleed: format.bleed ?? s.inputs.bleed }, currentEntryId: null }
+            : {}),
+        })),
       removeFormat: (id) => set((s) => ({ formats: s.formats.filter((f) => f.id !== id) })),
       upsertSheet: (sheet) =>
         set((s) => ({ sheets: s.sheets.some((x) => x.id === sheet.id) ? s.sheets.map((x) => (x.id === sheet.id ? sheet : x)) : [sheet, ...s.sheets] })),
@@ -225,13 +242,19 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           sheets: s.sheets.filter((x) => x.id !== id),
           settings: s.settings.defaultSheetId === id ? { ...s.settings, defaultSheetId: DEFAULT_SETTINGS.defaultSheetId } : s.settings,
+          // Usunięty arkusz był wybrany w kalkulatorze: wybieramy jawnie arkusz domyślny (zamiast liczyć „po cichu” na B1).
+          ...(s.inputs.sheetId === id && !s.inputs.customSheet
+            ? { inputs: { ...s.inputs, sheetId: s.settings.defaultSheetId === id ? DEFAULT_SETTINGS.defaultSheetId : s.settings.defaultSheetId, marginTop: null, marginSides: null }, currentEntryId: null }
+            : {}),
         })),
 
       saveCurrent: (summary, opts) => {
         // Historia jest tylko dla zalogowanych (gdy konta są włączone) – ekrany pytają wtedy o logowanie; to drugie zabezpieczenie.
         if (!hasMemberAccess()) return '';
         const s = get();
-        const existing = s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId) : undefined;
+        const existing =
+          (s.currentEntryId ? s.history.find((h) => h.id === s.currentEntryId) : undefined) ??
+          (opts?.replaceAuto && s.autoEntryId ? s.history.find((h) => h.id === s.autoEntryId) : undefined);
         const id = existing?.id ?? newId('h');
         const entry: HistoryEntry = {
           id,
@@ -242,12 +265,17 @@ export const useAppStore = create<AppState>()(
           summary,
         };
         const rest = s.history.filter((h) => h.id !== id);
-        set({ history: capHistory([entry, ...rest]), currentEntryId: id });
+        set({ history: capHistory([entry, ...rest]), currentEntryId: id, ...(opts?.auto ? { autoEntryId: id } : {}) });
         return id;
       },
       toggleStar: (id) => set((s) => ({ history: s.history.map((h) => (h.id === id ? { ...h, starred: !h.starred } : h)) })),
       renameEntry: (id, name) => set((s) => ({ history: s.history.map((h) => (h.id === id ? { ...h, name } : h)) })),
-      removeEntry: (id) => set((s) => ({ history: s.history.filter((h) => h.id !== id), currentEntryId: s.currentEntryId === id ? null : s.currentEntryId })),
+      removeEntry: (id) =>
+        set((s) => ({
+          history: s.history.filter((h) => h.id !== id),
+          currentEntryId: s.currentEntryId === id ? null : s.currentEntryId,
+          autoEntryId: s.autoEntryId === id ? null : s.autoEntryId,
+        })),
     }),
     {
       name: 'printcalc-v3',
@@ -295,6 +323,19 @@ export const useAppStore = create<AppState>()(
 );
 
 /* ——— Selektory pomocnicze ——— */
+
+/**
+ * Czy dane z pamięci urządzenia są już wczytane. Na początku zawsze „nie” (strona zbudowana wcześniej nie zna
+ * danych użytkownika), więc ekrany edycji czekają z formularzem – inaczej pokazałyby wartości domyślne.
+ */
+export function useStoreHydrated(): boolean {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    if (useAppStore.persist.hasHydrated()) setOk(true);
+    else return useAppStore.persist.onFinishHydration(() => setOk(true));
+  }, []);
+  return ok;
+}
 
 export function useAllSheets(): LibrarySheet[] {
   const mine = useAppStore((s) => s.sheets);

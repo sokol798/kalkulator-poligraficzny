@@ -15,6 +15,7 @@ import { ACCOUNTS_ENABLED } from '@/config/site';
 import { HistorySection, openHistoryEntry } from '@/features/history/history-screen';
 import { Group, Item, SettingsBody } from '@/features/settings/settings-screen';
 import { t } from '@/i18n/pl';
+import { confirmAsync } from '@/lib/confirm';
 import { fmtDate, fmtInt, plural } from '@/lib/format';
 import { useAppStore } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
@@ -97,7 +98,12 @@ function AccountPanel({ user }: { user: AccountUser }) {
   const leave = async () => {
     if (leaving) return;
     setLeaving(true);
-    await logout();
+    if ((await logout()) === 'unsynced') {
+      // Brak internetu albo błąd serwera: ostatnie zmiany są tylko na tym urządzeniu.
+      const ok = await confirmAsync('Ostatnie zmiany nie trafiły jeszcze na konto (brak połączenia albo błąd serwera). Zostaną na tym urządzeniu i zapiszą się na koncie, gdy zalogujesz się tu ponownie.\n\nWylogować mimo to?', 'Wyloguj');
+      if (ok) await logout(false, true);
+      else setLeaving(false);
+    }
   };
   const done = (message: string) => {
     setPanel(null);
@@ -186,7 +192,7 @@ function ActivityPanel({ user, onAllHistory }: { user: AccountUser; onAllHistory
       <SectionLabel>Konto</SectionLabel>
       <Group>
         <Item icon={(c) => <UserIcon color={c} size={ICON} />} title="Konto od" value={day(user.createdAt)} />
-        <Item icon={(c) => <CloudIcon color={c} size={ICON} />} title="Ostatnia synchronizacja" value={lastSyncedAt ? fmtDate(lastSyncedAt) : '—'} last />
+        <Item icon={(c) => <CloudIcon color={c} size={ICON} />} title="Synchronizacja" value={lastSyncedAt ? fmtDate(lastSyncedAt) : '—'} last />
       </Group>
 
       <SectionLabel>Ostatnie obliczenia</SectionLabel>
@@ -343,7 +349,7 @@ function DeleteForm() {
   return (
     <Card>
       <Text variant="label" color="muted">
-        Usuniemy konto, adres e-mail i wszystkie dane zapisane na serwerze. Tego nie da się cofnąć. Dane na tym urządzeniu zostaną – usuniesz je w Ustawieniach.
+        Usuniemy konto, adres e-mail i wszystkie dane zapisane na serwerze. Tego nie da się cofnąć. Dane na tym urządzeniu zostaną i dołączą do konta, na które ktoś zaloguje się tu jako następny – jeśli tego nie chcesz, usuń je w Ustawieniach.
       </Text>
       <PasswordField label="Hasło – dla potwierdzenia" value={password} onChangeText={setPassword} onSubmit={submit} />
       {error ? <FormMessage>{error}</FormMessage> : null}

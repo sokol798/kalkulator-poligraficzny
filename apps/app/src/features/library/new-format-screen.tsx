@@ -6,27 +6,55 @@ import { StyleSheet, View } from 'react-native';
 import { CloseIcon } from '@/components/icons';
 import { NumberField } from '@/components/number-field';
 import { TextField } from '@/components/text-field';
-import { Card, Chip, FormatThumb, IconButton, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
-import { quickUps, resolveSheet } from '@/hooks/use-calculation';
+import { Card, Chip, Empty, FormatThumb, IconButton, Label, PillButton, Screen, StackHeader, Text } from '@/components/ui';
+import { quickUps, resolveSheet, trim } from '@/hooks/use-calculation';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
 import { BLEED_OPTIONS, BUILTIN_FORMATS, newId, type LibraryFormat } from '@/lib/library-data';
-import { findFormat, useAppStore } from '@/store/app-store';
+import { findFormat, useAppStore, useStoreHydrated } from '@/store/app-store';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const PRESETS = ['f-a4', 'f-a5', 'f-a6', 'f-dl'];
 
+/** Ekran „Nowy format” / „Edytuj format”. Formularz rysujemy dopiero, gdy dane użytkownika są wczytane. */
 export function NewFormatScreen() {
   const theme = useTheme();
-  const unit = useUnit();
   const { id, round: roundParam } = useLocalSearchParams<{ id?: string; round?: string }>();
+  const hydrated = useStoreHydrated();
   const myFormats = useAppStore((s) => s.formats);
+  const editing = id ? findFormat(id, myFormats) : undefined;
+  if (hydrated && (!id || editing)) return <FormatForm key={editing?.id ?? 'new'} editing={editing} roundParam={roundParam} />;
+  return (
+    <Screen
+      header={
+        <StackHeader
+          title={hydrated && id ? t.newFormat.editTitle : t.newFormat.title}
+          backLabel={t.newFormat.cancel}
+          right={
+            <IconButton accessibilityLabel={t.newFormat.cancel} onPress={() => goBack()}>
+              <CloseIcon color={theme.ink} />
+            </IconButton>
+          }
+        />
+      }>
+      {hydrated ? (
+        <>
+          <Empty>{t.newFormat.missing}</Empty>
+          <PillButton title={t.newSheet.toLibrary} onPress={() => goBack()} />
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+function FormatForm({ editing, roundParam }: { editing?: LibraryFormat; roundParam?: string }) {
+  const theme = useTheme();
+  const unit = useUnit();
   const mySheets = useAppStore((s) => s.sheets);
   const settings = useAppStore((s) => s.settings);
   const inputs = useAppStore((s) => s.inputs);
   const { upsertFormat, applyFormat } = useAppStore();
-  const editing = id ? findFormat(id, myFormats) : undefined;
   const round = roundParam === '1' || !!editing?.round;
 
   const [width, setWidth] = useState(editing?.width ?? 150);
@@ -45,7 +73,7 @@ export function NewFormatScreen() {
 
   const build = (): LibraryFormat => ({
     id: editing?.id ?? newId('f'),
-    name: name.trim() || (round ? `Ø${unit.fmt(width)}` : `${unit.fmt(width)} × ${unit.fmt(height)}`),
+    name: name.trim() || (round ? `Ø${trim(width)}` : `${trim(width)} × ${trim(height)}`),
     width,
     height: round ? width : height,
     bleed,

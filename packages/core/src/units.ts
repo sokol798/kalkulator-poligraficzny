@@ -23,10 +23,15 @@ export function fromMm(valueMm: number, unit: LengthUnit): number {
   return valueMm / TO_MM[unit];
 }
 
-/** Zaokrąglenie do `digits` miejsc po przecinku (bez błędów typu 0.1+0.2). */
+/**
+ * Zaokrąglenie do `digits` miejsc po przecinku (bez błędów typu 0.1+0.2). Połówki idą w górę, tak jak
+ * na fakturze: 8,165 → 8,17. Przed zaokrągleniem obcinamy „ogon” błędu ułamka (15 cyfr znaczących),
+ * bo 8.165 * 100 to w komputerze 816.4999999999999.
+ */
 export function round(value: number, digits = 2): number {
+  if (!Number.isFinite(value)) return value;
   const f = 10 ** digits;
-  return Math.round((value + Number.EPSILON) * f) / f;
+  return Math.round(Number((value * f).toPrecision(15))) / f;
 }
 
 /** Formatowanie wymiaru "210 × 297 mm". */

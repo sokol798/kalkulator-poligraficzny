@@ -12,7 +12,7 @@ import { PlusIcon, SearchIcon } from '@/components/icons';
 import { ProductThumb } from '@/components/product-thumb';
 import { SeriesFilter, SizeGrid, type GridItem, type GridSection } from '@/components/size-grid';
 import { TextField } from '@/components/text-field';
-import { Label, PillButton, Text } from '@/components/ui';
+import { Chip, Label, PillButton, Text } from '@/components/ui';
 import { useHistory } from '@/features/history/use-history';
 import { useUnit } from '@/hooks/use-unit';
 import { t } from '@/i18n/pl';
@@ -176,6 +176,7 @@ export function FormatBrowser({ onPick, selectedId, withRecentAndMine = true, on
           <Text variant="screenTitle" accessibilityRole="header" aria-level={2} style={{ flex: 1 }}>
             {cat?.label ?? t.pickFormat.mine}
           </Text>
+          <Chip small label={t.pickFormat.allFolders} onPress={() => setFolder(null)} />
         </View>
         {cat?.hint || cat?.bleed != null ? <Label>{[cat?.bleed != null ? `Spad ${unit.fmtWithUnit(cat.bleed)} z każdej strony.` : '', cat?.hint ?? ''].filter(Boolean).join(' ')}</Label> : null}
         <SizeGrid sections={groupsOf(folder, items).map((g) => section(g.key, g.title, g.items))} onPress={pickId} />

@@ -3,8 +3,8 @@
  * dane obliczenia, propozycja tańszego arkusza, wycena i przejście do karty zlecenia.
  * Wynik liczy się na bieżąco z danych w pamięci, więc odświeżenie strony go nie gubi.
  */
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BookmarkIcon, ChevronRight, DocumentIcon } from '@/components/icons';
@@ -24,6 +24,9 @@ import { CALC_ROUTE, goHome } from '@/lib/nav';
 import { useAllSheets, useAppStore } from '@/store/app-store';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
+
+/** Nazwa, która sama jest wymiarem („105 × 148”, „450 × 640”) – bez własnego słowa. */
+const ONLY_SIZE = /^[\d\s,.]+×[\d\s,.]+$/;
 
 /** Powrót do danych: zwykle cofamy się do kalkulatora, po wejściu z linku otwieramy go od nowa. */
 export function backToInputs() {
@@ -45,6 +48,16 @@ export function ResultScreen() {
   const allSheets = useAllSheets();
   const suggestion = useMemo(() => (calc.issue ? null : suggestSheet(inputs, settings, allSheets, calc)), [inputs, settings, allSheets, calc]);
   const [note, setNote] = useState('');
+
+  // Auto-zapis obejmuje też zmiany zrobione już na wyniku (wycena, cena papieru, naddatek, „Użyj” przy podpowiedzi):
+  // po powrocie na ten ekran nadpisujemy wpis utworzony przy „Oblicz”, zamiast zostawiać w historii wersję bez ceny.
+  const autoEntryId = useAppStore((s) => s.autoEntryId);
+  useFocusEffect(
+    useCallback(() => {
+      if (!settings.autoSave || entry || !autoEntryId || calc.issue || !hasMemberAccess()) return;
+      saveCurrent(summaryOf(calc, settings), { auto: true, replaceAuto: true });
+    }, [settings, entry, autoEntryId, calc, saveCurrent]),
+  );
 
   const onSave = () => {
     // Historia jest dla zalogowanych – zamiast zapisu otwieramy okno logowania.
@@ -85,9 +98,10 @@ export function ResultScreen() {
         <Chip small label="Zmień dane" onPress={backToInputs} />
       </View>
       <View style={styles.facts}>
-        <Fact label="Format" value={`${calc.formatName} · ${unit.fmtSize(inputs.width, inputs.height)}`} />
+        {/* Gdy nazwa sama jest wymiarem („105 × 148”), nie powtarzamy go drugi raz. */}
+        <Fact label="Format" value={ONLY_SIZE.test(calc.formatName) ? unit.fmtSize(inputs.width, inputs.height) : `${calc.formatName} · ${unit.fmtSize(inputs.width, inputs.height)}`} />
         <Fact label="Nakład" value={`${fmtInt(inputs.quantity)} szt.`} />
-        <Fact label="Arkusz" value={`${calc.sheet.name} · ${unit.fmtSize(calc.sheet.size.width, calc.sheet.size.height)}`} />
+        <Fact label="Arkusz" value={ONLY_SIZE.test(calc.sheet.name) ? unit.fmtSize(calc.sheet.size.width, calc.sheet.size.height) : `${calc.sheet.name} · ${unit.fmtSize(calc.sheet.size.width, calc.sheet.size.height)}`} />
         <Fact label="Papier" value={`${inputs.grammage} g/m²`} />
         <Fact label="Spad" value={unit.fmtWithUnit(inputs.bleed)} />
         <Fact label="Marginesy" value={`${unit.fmt(calc.sheet.marginTop)} / ${unit.fmtWithUnit(calc.sheet.marginSides)}`} />
@@ -162,7 +176,7 @@ export function ResultScreen() {
     <>
       {resultCard}
       <View style={styles.links}>
-        <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}>
+        <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8} style={{ paddingVertical: 12, marginVertical: -12 }}>
           <Text variant="label" color="muted" style={{ textDecorationLine: 'underline' }}>
             Jak to policzono?
           </Text>
@@ -179,7 +193,7 @@ export function ResultScreen() {
             <Label>{t.calc.suggestTitle}</Label>
             <Text variant="bodySemibold">{t.calc.suggestText(suggestion.sheet.name, fmtInt(suggestion.grossSheets), suggestion.savingPercent)}</Text>
           </View>
-          <Chip small label={t.library.use} onPress={() => applySheet(suggestion.sheet.id)} accessibilityLabel={`${t.library.use}: ${suggestion.sheet.name}`} />
+          <Chip small label={t.library.use} onPress={() => applySheet(suggestion.sheet.id, { keepMargins: true })} accessibilityLabel={`${t.library.use}: ${suggestion.sheet.name}`} />
         </Card>
       ) : null}
     </>

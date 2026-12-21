@@ -39,6 +39,8 @@ const typeNames = (p: Printer) => PRINT_TYPES.filter((x) => p.types.includes(x.k
 const VOIVODESHIPS = [...new Set(PRINTERS.map((p) => p.voivodeship))].sort(collator.compare);
 /** Cała baza w kolejności listy: województwo, miasto, nazwa. */
 const SORTED = [...PRINTERS].sort((a, b) => collator.compare(a.voivodeship, b.voivodeship) || collator.compare(a.city, b.city) || collator.compare(a.name, b.name));
+/** Tekst każdej drukarni do przeszukiwania (nazwa, miasto, województwo, opis, rodzaje druku) – liczony raz. */
+const HAYSTACK = new Map(SORTED.map((p) => [p, fold(`${p.name} ${p.city} ${p.voivodeship} ${p.description} ${PRINT_TYPES.filter((x) => p.types.includes(x.key)).map((x) => `${x.short} ${x.label}`).join(' ')}`)]));
 
 export function PrintersScreen() {
   const access = useMemberAccess();
@@ -68,8 +70,9 @@ function PrintersList() {
   };
 
   const found = useMemo(() => {
-    const needle = fold(q.trim());
-    return SORTED.filter((p) => (type === ALL || p.types.includes(type as Printer['types'][number])) && (region === ALL || p.voivodeship === region) && (!needle || fold(`${p.name} ${p.city} ${p.voivodeship} ${p.description}`).includes(needle)));
+    // Każde wpisane słowo musi wystąpić we wpisie – „kraków offset” znajduje drukarnie offsetowe z Krakowa.
+    const words = fold(q).split(/\s+/).filter(Boolean);
+    return SORTED.filter((p) => (type === ALL || p.types.includes(type as Printer['types'][number])) && (region === ALL || p.voivodeship === region) && words.every((w) => HAYSTACK.get(p)!.includes(w)));
   }, [q, type, region]);
   const sections = useMemo(() => {
     const visible = found.slice(0, shown);

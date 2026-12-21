@@ -154,7 +154,7 @@ export function FormMessage({ kind = 'error', children }: PropsWithChildren<{ ki
 
 export function TextLink({ label, onPress, center }: { label: string; onPress: () => void; center?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="link" hitSlop={8} style={({ pressed }) => [center && { alignSelf: 'center' }, pressed && { opacity: 0.6 }]}>
+    <Pressable onPress={onPress} accessibilityRole="link" hitSlop={8} style={({ pressed }) => [{ paddingVertical: 12, marginVertical: -12 }, center && { alignSelf: 'center' }, pressed && { opacity: 0.6 }]}>
       <Text variant="label" style={{ textDecorationLine: 'underline' }}>
         {label}
       </Text>

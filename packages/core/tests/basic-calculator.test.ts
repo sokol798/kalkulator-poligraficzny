@@ -107,6 +107,21 @@ describe('kalkulator klasyczny – łańcuch działań bez błędów zaokrągle�
     expect(evaluateTokens([0.1, '+', 0.2, '−', 0.3])).toBe(0);
     expect(evaluateTokens([1.1, '+', 2.2, '−', 3.3])).toBe(0);
   });
+  it('dzielenie i mnożenie z powrotem daje okrągły wynik', () => {
+    expect(evaluateTokens([1, '÷', 3, '×', 3])).toBe(1);
+    expect(evaluateTokens([100, '÷', 3, '×', 3])).toBe(100);
+    expect(evaluateTokens([1000, '÷', 7, '×', 7])).toBe(1000);
+    expect(evaluateTokens([1, '÷', 3, '+', 1, '÷', 3, '+', 1, '÷', 3])).toBe(1);
+    expect(press('1/3*3=').entry).toBe('1');
+  });
+  it('liczenie dalej na wyniku: 1 ÷ 3 =, potem × 3 = daje 1', () => {
+    const third = press('1/3=');
+    expect(third.entry).toBe('0.333333333333');
+    expect(press('*3=', third).entry).toBe('1');
+    expect(press('100/3=*3=').entry).toBe('100');
+    // Wynik zmieniony ręcznie (±) liczy się już z tego, co widać.
+    expect(press('2/3=').entry).toBe('0.666666666667');
+  });
   it('kwoty z groszami', () => {
     expect(evaluateTokens([8.62, '+', 16.4, '−', 25.01])).toBe(0.01);
     expect(evaluateTokens([0.1, '×', 3])).toBe(0.3);

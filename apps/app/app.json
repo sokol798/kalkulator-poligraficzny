@@ -2,7 +2,7 @@
   "expo": {
     "name": "DrukStudio",
     "slug": "kalkulator-poligraficzny",
-    "version": "1.39.2",
+    "version": "1.40.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "printcalc",
@@ -34,7 +34,12 @@
       "description": "Darmowe narzędzia poligraficzne: kalkulator użytków i arkuszy, kalkulator klasyczny, przelicznik jednostek i DPI, specyfikacja pliku do druku."
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "sitemap": false
+        }
+      ],
       [
         "expo-splash-screen",
         {

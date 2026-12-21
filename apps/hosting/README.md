@@ -101,7 +101,7 @@ Testy uruchamiają serwer na wbudowanym serwerze PHP, w kopii katalogu `ftp/` (p
 npm test -w @printcalc/hosting
 ```
 
-Test dymny aplikacji przechodzi cały scenariusz kont z tym serwerem, gdy ustawisz `ACCOUNTS_SERVER=php` (tak jest przy publikacji):
+Test dymny aplikacji przechodzi cały scenariusz kont z tym serwerem, gdy ustawisz `ACCOUNTS_SERVER=php` (przy publikacji test idzie z serwerem z `apps/api`, bo to on działa na drukstudio.site):
 
 ```bash
 ACCOUNTS_SERVER=php EXPO_PUBLIC_API_URL=https://twojadomena/api node apps/app/scripts/smoke-test.mjs

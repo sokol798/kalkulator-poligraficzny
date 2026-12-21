@@ -34,6 +34,8 @@ interface AuthState {
    * dane poprzedniego nie mogą trafić na nowe – patrz signIn. null = dane gościa albo po usunięciu konta.
    */
   dataOwner?: string | null;
+  /** Adres e-mail tego konta – żeby przy logowaniu innego konta napisać, czyje dane są na urządzeniu. */
+  dataOwnerEmail?: string | null;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -50,12 +52,13 @@ export const useAuthStore = create<AuthState>()(
       syncError: null,
       notice: null,
       dataOwner: null,
+      dataOwnerEmail: null,
     }),
     {
       name: 'printcalc-auth',
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ token: s.token, user: s.user, rev: s.rev, lastSyncedAt: s.lastSyncedAt, dirty: s.dirty, stamps: s.stamps, deleted: s.deleted, dataOwner: s.dataOwner ?? s.user?.id ?? null }),
+      partialize: (s) => ({ token: s.token, user: s.user, rev: s.rev, lastSyncedAt: s.lastSyncedAt, dirty: s.dirty, stamps: s.stamps, deleted: s.deleted, dataOwner: s.dataOwner ?? s.user?.id ?? null, dataOwnerEmail: s.dataOwnerEmail ?? s.user?.email ?? null }),
     },
   ),
 );

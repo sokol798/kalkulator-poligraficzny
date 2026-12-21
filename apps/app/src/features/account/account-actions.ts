@@ -3,26 +3,63 @@ import { useAppStore } from '@/store/app-store';
 
 import { api, ApiError, type AccountUser, type AuthResponse } from './api';
 import { useAuthStore } from './auth-store';
+import { confirmAsync } from '@/lib/confirm';
+
 import { syncNow } from './sync';
 
-function signIn(res: AuthResponse): void {
+/** Czy na urządzeniu są dane, których szkoda stracić: własne formaty i arkusze, historia, dane firmy. */
+function deviceHasData(): boolean {
+  const s = useAppStore.getState();
+  return s.formats.length > 0 || s.sheets.length > 0 || s.history.length > 0 || !!s.settings.companyName || !!s.settings.companyContact;
+}
+
+const sameAddress = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Czy dane z tego urządzenia dołączą do konta o podanym adresie (prawda dla danych gościa, tego samego konta
+ * i konta założonego od nowa na ten sam adres). Fałsz = na urządzeniu są dane innego konta.
+ */
+export function deviceDataJoins(email: string): boolean {
+  const s = useAuthStore.getState();
+  const owner = s.dataOwner ?? s.user?.id ?? null;
+  const ownerEmail = s.dataOwnerEmail ?? s.user?.email ?? null;
+  return !owner || !ownerEmail || sameAddress(ownerEmail, email) || !deviceHasData();
+}
+
+async function signIn(res: AuthResponse): Promise<void> {
   // Na urządzeniu zostały dane INNEGO konta (ktoś się wcześniej wylogował): nie łączymy ich z tym kontem –
-  // usuwamy je z urządzenia (są na koncie poprzedniej osoby). Dane gościa i tego samego konta łączymy jak dotąd.
+  // usuwamy je z urządzenia. Nigdy po cichu: jeśli jest co stracić, najpierw pytamy (tamto konto mogło zostać
+  // usunięte albo część zmian mogła na nie nie trafić). Dane gościa i tego samego konta łączymy jak dotąd;
+  // tak samo dane konta założonego od nowa na ten sam adres e-mail – to ta sama osoba.
   const before = useAuthStore.getState();
   const owner = before.dataOwner ?? before.user?.id ?? null;
-  if (owner && owner !== res.user.id) {
+  const ownerEmail = before.dataOwnerEmail ?? before.user?.email ?? null;
+  if (owner && owner !== res.user.id && !sameAddress(ownerEmail, res.user.email)) {
+    if (deviceHasData()) {
+      const whose = ownerEmail ? `konta ${ownerEmail}` : 'innego konta';
+      const ok = await confirmAsync(
+        `Na tym urządzeniu są dane ${whose}: własne formaty i arkusze, historia i ustawienia.\n\nPo zalogowaniu na konto ${res.user.email} zostaną usunięte z tego urządzenia. Na tamtym koncie zostaje to, co zdążyło się na nie zapisać.\n\nUsunąć je z urządzenia i zalogować?`,
+        'Usuń i zaloguj',
+      );
+      if (!ok) {
+        // Sesja już powstała na serwerze – kończymy ją, żeby nie została „wisząca”.
+        await api('POST', '/v1/auth/logout', { token: res.token }).catch(() => undefined);
+        throw new ApiError(0, 'cancelled', 'Logowanie anulowane. Dane na tym urządzeniu zostały bez zmian.');
+      }
+    }
     useAppStore.getState().clearLocalData();
     useAuthStore.setState({ stamps: {}, deleted: {} });
   }
   // rev 0 = pobierz dane konta w całości i połącz je z tym, co jest na urządzeniu.
-  useAuthStore.setState({ token: res.token, user: res.user, dataOwner: res.user.id, rev: 0, dirty: true, lastSyncedAt: null, status: 'idle', syncError: null, notice: null });
+  useAuthStore.setState({ token: res.token, user: res.user, dataOwner: res.user.id, dataOwnerEmail: res.user.email, rev: 0, dirty: true, lastSyncedAt: null, status: 'idle', syncError: null, notice: null });
   void syncNow();
 }
 
-function signOutLocally(): void {
-  // Dane (historia, formaty, ustawienia) zostają na urządzeniu; zapomniane usunięcia nie przejdą na inne konto.
+function signOutLocally(notice: string | null = null): void {
+  // Dane (historia, formaty, ustawienia) zostają na urządzeniu. Zapamiętane usunięcia też – po ponownym zalogowaniu
+  // na to samo konto zostaną na nie wysłane; przy innym koncie signIn je kasuje, więc na nie nie przejdą.
   const s = useAuthStore.getState();
-  useAuthStore.setState({ token: null, user: null, dataOwner: s.dataOwner ?? s.user?.id ?? null, rev: 0, dirty: false, deleted: {}, lastSyncedAt: null, status: 'idle', syncError: null, notice: null });
+  useAuthStore.setState({ token: null, user: null, dataOwner: s.dataOwner ?? s.user?.id ?? null, dataOwnerEmail: s.dataOwnerEmail ?? s.user?.email ?? null, rev: 0, dirty: false, lastSyncedAt: null, status: 'idle', syncError: null, notice });
 }
 
 /** Pierwszy krok logowania: czy konto z tym adresem e-mail już istnieje (wtedy pytamy o hasło, inaczej – zakładamy konto). */
@@ -55,26 +92,33 @@ export async function verifyCode(email: string, code: string): Promise<string> {
 
 /** Rejestracja, krok 3: zakłada konto (z biletem, gdy adres był potwierdzany kodem) i od razu loguje. */
 export async function register(input: { email: string; password: string; name: string; ticket?: string }): Promise<void> {
-  signIn(await api<AuthResponse>('POST', '/v1/auth/register', { body: input }));
+  await signIn(await api<AuthResponse>('POST', '/v1/auth/register', { body: input }));
 }
 
 export async function login(email: string, password: string): Promise<void> {
-  signIn(await api<AuthResponse>('POST', '/v1/auth/login', { body: { email, password } }));
+  await signIn(await api<AuthResponse>('POST', '/v1/auth/login', { body: { email, password } }));
 }
 
-/** Wylogowuje. Najpierw próbuje wysłać na konto zmiany, które jeszcze czekają. */
-export async function logout(everywhere = false): Promise<void> {
-  if (useAuthStore.getState().dirty) await syncNow();
+/**
+ * Wylogowuje. Najpierw próbuje wysłać na konto zmiany, które jeszcze czekają. Gdy się nie udało (brak internetu,
+ * błąd serwera), nie wylogowuje i zwraca 'unsynced' – ekran pyta wtedy, czy wylogować mimo to (force).
+ */
+export async function logout(everywhere = false, force = false): Promise<'done' | 'unsynced'> {
+  if (useAuthStore.getState().dirty) {
+    await syncNow();
+    if (!force && useAuthStore.getState().token && useAuthStore.getState().dirty) return 'unsynced';
+  }
   const token = useAuthStore.getState().token;
   if (token) await api('POST', everywhere ? '/v1/auth/logout-all' : '/v1/auth/logout', { token }).catch(() => undefined);
   signOutLocally();
+  return 'done';
 }
 
 /** „Usuń dane z tego urządzenia” (bez konta): czyści dane i znaczniki synchronizacji. */
 export function clearDeviceData(): void {
   useAppStore.getState().clearLocalData();
   // Po wyczyszczeniu urządzenie jest „jak nowe” – po zalogowaniu przyjmie dane i ustawienia z konta.
-  useAuthStore.setState({ stamps: {}, deleted: {}, dirty: false, dataOwner: null });
+  useAuthStore.setState({ stamps: {}, deleted: {}, dirty: false, dataOwner: null, dataOwnerEmail: null });
 }
 
 /**
@@ -87,7 +131,7 @@ export async function logoutAndClearDevice(force = false): Promise<'done' | 'uns
     await syncNow();
     if (useAuthStore.getState().token && useAuthStore.getState().dirty) return 'unsynced';
   }
-  await logout();
+  await logout(false, true);
   clearDeviceData();
   return 'done';
 }
@@ -117,17 +161,29 @@ export async function changePassword(currentPassword: string, newPassword: strin
 /** Usuwa konto i jego dane z serwera. Dane na tym urządzeniu zostają. */
 export async function deleteAccount(password: string): Promise<void> {
   await api('POST', '/v1/me/delete', { token: useAuthStore.getState().token, body: { password } });
-  signOutLocally();
+  signOutLocally('Konto zostało usunięte razem z danymi na serwerze. Dane na tym urządzeniu zostały – usuniesz je w Ustawieniach („Usuń dane z tego urządzenia”).');
   // Konta już nie ma – dane na urządzeniu nie należą do żadnego konta i dołączą do następnego, na które ktoś się zaloguje.
-  useAuthStore.setState({ dataOwner: null });
+  useAuthStore.setState({ dataOwner: null, dataOwnerEmail: null, deleted: {} });
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
   await api('POST', '/v1/auth/forgot', { body: { email } });
 }
 
-export async function setNewPassword(token: string, password: string): Promise<void> {
-  await api('POST', '/v1/auth/reset', { body: { token, password } });
+/**
+ * Ustawia nowe hasło z linku z e-maila. Serwer od razu loguje (zwraca sesję) – wtedy wynik to `true`.
+ * Starszy serwer albo zablokowane konto: samo hasło jest zmienione, a zalogować trzeba się osobno (`false`).
+ */
+export async function setNewPassword(token: string, password: string): Promise<boolean> {
+  const res = await api<AuthResponse | undefined>('POST', '/v1/auth/reset', { body: { token, password, signIn: true } });
+  if (!res?.token || !res.user) return false;
+  try {
+    await signIn(res);
+  } catch {
+    // Anulowano (na urządzeniu są dane innego konta): hasło jest już zmienione, zalogować można się osobno.
+    return false;
+  }
+  return true;
 }
 
 export interface ServerInfo {

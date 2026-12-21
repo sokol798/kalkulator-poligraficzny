@@ -62,13 +62,14 @@ export function ConverterScreen() {
     return (
       <Screen footer header={<ToolHeader active="convert" />}>
         <Label>Wybierz, co chcesz przeliczyć.</Label>
-        <CategoryGrid folders={CONVERTER_FOLDERS.map((f) => ({ key: f.key, label: f.label, sub: f.sub, icon: <ConverterIcon k={f.key} color={theme.muted} /> }))} onOpen={(k) => router.push({ pathname: '/przelicznik', params: { k } })} />
+        <CategoryGrid folders={CONVERTER_FOLDERS.map((f) => ({ key: f.key, label: f.label, sub: f.sub, icon: <ConverterIcon k={f.key} color={theme.muted} /> }))} onOpen={(k) => router.push({ pathname: '/przelicznik', params: { k, from: 'list' } })} />
       </Screen>
     );
   }
 
-  // Wejście prosto z ekranu głównego (wyszukiwarka): „Wszystkie przeliczniki” pokazuje foldery, a nie wraca na powitanie.
-  const back = () => (params.from !== 'home' && router.canGoBack() ? router.back() : router.replace('/przelicznik'));
+  // Cofamy tylko wtedy, gdy przelicznik otwarto z listy. Przy wejściu z poradnika albo z linku „Wszystkie
+  // przeliczniki” pokazuje listę, a nie poprzedni ekran.
+  const back = () => (params.from === 'list' && router.canGoBack() ? router.back() : router.replace('/przelicznik'));
   return (
     <Screen footer header={<ToolHeader active="convert" extra={clearMenu} />}>
       <Pressable onPress={back} accessibilityRole="button" style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>

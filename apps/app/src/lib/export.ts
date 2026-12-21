@@ -48,9 +48,16 @@ export function cardKeyFigures(inputs: CalcInputs, c: Calculation): { label: str
   return [
     { label: `Arkuszy ${c.sheet.name}`, value: c.ups ? fmtInt(c.grossSheets) : '—', unit: 'ark.' },
     { label: 'Nakład', value: fmtInt(inputs.quantity), unit: 'szt.' },
-    { label: 'Użytków na arkuszu', value: c.ups ? String(c.ups) : '—', unit: 'szt.' },
+    { label: 'Na arkuszu', value: c.ups ? String(c.ups) : '—', unit: 'szt.' },
     money,
   ];
+}
+
+/** Data i godzina w czasie urządzenia, w zapisie rozumianym przez Excela: RRRR-MM-DD GG:MM. */
+export function localStamp(ts: number): string {
+  const d = new Date(ts);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /** Karta zlecenia ułożona w sekcje – ta sama na ekranie, w PDF i w tekście do skopiowania. */
@@ -84,10 +91,10 @@ export function cardSections(inputs: CalcInputs, c: Calculation): CardSection[] 
       rows: [
         { label: 'Arkusze na nakład', value: `${fmtInt(c.sheets)} ark.${c.roundingExtra ? ` (w tym ${c.roundingExtra} zapasu)` : ''}` },
         ...(c.wasteSheets > 0 ? [{ label: `Naddatek ${fmtNum(inputs.wastePercent, 1)} %`, value: `+ ${fmtInt(c.wasteSheets)} ark.` }] : []),
-        { label: 'Razem do zamówienia', value: `${fmtInt(c.grossSheets)} ark. ${c.sheet.name}`, strong: true },
-        { label: 'Masa arkusza', value: `${fmtDec(c.sheetWeightG, 1)} g` },
-        { label: 'Masa papieru', value: `${fmtDec(c.totalWeightKg, 1)} kg` },
-        { label: 'Masa 1 szt. / nakładu', value: `${fmtDec(c.pieceWeightG, 1)} g / ${fmtDec(c.runWeightKg, 1)} kg` },
+        { label: 'Razem do zakupu', value: `${fmtInt(c.grossSheets)} ark. ${c.sheet.name}`, strong: true },
+        { label: 'Waga arkusza', value: `${fmtDec(c.sheetWeightG, 1)} g` },
+        { label: 'Waga papieru', value: `${fmtDec(c.totalWeightKg, 1)} kg` },
+        { label: 'Waga 1 szt. / nakładu', value: `${fmtDec(c.pieceWeightG, 1)} g / ${fmtDec(c.runWeightKg, 1)} kg` },
       ],
     },
   ];
@@ -102,7 +109,7 @@ export function cardSections(inputs: CalcInputs, c: Calculation): CardSection[] 
     const extra = (inputs.setupCost ?? 0) + (inputs.finishingCost ?? 0);
     if (extra > 0) costs.push({ label: 'Przygotowanie i obróbka', value: `${fmtDec(extra, 2)} zł` });
     costs.push({ label: 'Koszt razem', value: `${fmtDec(q.totalCost, 2)} zł` });
-    if (q.margin > 0) costs.push({ label: `Narzut ${fmtDec(inputs.marginPercent ?? 0, 0)} %`, value: `${fmtDec(q.margin, 2)} zł` });
+    if (q.margin > 0) costs.push({ label: `Narzut ${fmtNum(inputs.marginPercent ?? 0, 2)} %`, value: `${fmtDec(q.margin, 2)} zł` });
     costs.push({ label: 'Cena netto', value: `${fmtDec(q.net, 2)} zł` });
     costs.push({ label: `VAT ${inputs.vatPercent ?? 23} %`, value: `${fmtDec(q.vat, 2)} zł` });
     costs.push({ label: 'Cena brutto', value: `${fmtDec(q.gross, 2)} zł`, strong: true });
@@ -263,7 +270,7 @@ export function historyCsv(entries: HistoryEntry[]): string {
   };
   const lines = entries.map((e) =>
     [
-      new Date(e.createdAt).toISOString(),
+      localStamp(e.createdAt),
       e.name,
       e.summary.formatName,
       e.inputs.width,
@@ -286,7 +293,7 @@ export function historyCsv(entries: HistoryEntry[]): string {
 
 export async function exportHistoryCsv(entries: HistoryEntry[]): Promise<void> {
   const csv = historyCsv(entries);
-  const filename = `historia-${new Date().toISOString().slice(0, 10)}.csv`;
+  const filename = `historia-${localStamp(Date.now()).slice(0, 10)}.csv`;
   if (Platform.OS === 'web') {
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);

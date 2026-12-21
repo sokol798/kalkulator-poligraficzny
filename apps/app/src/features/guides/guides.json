@@ -98,6 +98,7 @@
   },
   {
     "id": "specyfikacja-do-druku",
+    "stepsTitle": "Jak przygotować specyfikację",
     "nav": "Przygotowanie pliku do druku",
     "h1": "Specyfikacja pliku do druku",
     "title": "Przygotowanie pliku do druku – spady, CMYK, rozdzielczość, PDF – DrukStudio",
@@ -120,6 +121,7 @@
   },
   {
     "id": "baza-drukarni",
+    "stepsTitle": "Jak szukać drukarni",
     "nav": "Baza drukarni w Polsce",
     "h1": "Baza drukarni w Polsce",
     "title": "Baza drukarni w Polsce – drukarnie offsetowe, cyfrowe, wielkoformatowe – DrukStudio",

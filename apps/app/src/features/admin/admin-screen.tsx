@@ -46,6 +46,7 @@ import {
   type AdminReport,
   type AdminSummary,
   type AdminUser,
+  plural,
 } from './admin-api';
 import { MeterList, StatTile, TimeLine, WorldMap } from './admin-charts';
 import { countries as countryStats, delta, filterUsers, newPerDay, newPerWeek, overview, percent, DAY, type UserFilter, type UserSort } from './admin-stats';
@@ -54,6 +55,7 @@ type Tab = 'overview' | 'users' | 'map' | 'reports';
 
 export function AdminScreen() {
   const theme = useTheme();
+  const wideTabs = useWide();
   const ready = useAuthReady();
   const token = useAuthStore((s) => s.token);
   const user = useAuthStore((s) => s.user);
@@ -145,7 +147,8 @@ export function AdminScreen() {
           { value: 'overview', label: 'Przegląd' },
           { value: 'users', label: 'Konta' },
           { value: 'map', label: 'Mapa' },
-          { value: 'reports', label: open ? `Zgłoszenia (${open})` : 'Zgłoszenia' },
+          // Na telefonie pełny napis z licznikiem się nie mieści – zostaje skrót, żeby liczba była widoczna.
+          { value: 'reports', label: open ? (wideTabs ? `Zgłoszenia (${open})` : `Zgł. (${open})`) : 'Zgłoszenia' },
         ]}
       />
       {error ? <FormMessage>{error}</FormMessage> : null}
@@ -181,7 +184,7 @@ function Overview({ summary, users, onTab, onCountry }: { summary: AdminSummary;
 
   // Tylko to, co wymaga działania.
   const attention: Array<{ key: string; text: string; action?: { title: string; onPress: () => void } }> = [];
-  if (stats.openReports) attention.push({ key: 'reports', text: `${stats.openReports} ${stats.openReports === 1 ? 'zgłoszenie czeka' : 'zgłoszeń czeka'} na odpowiedź.`, action: { title: 'Otwórz zgłoszenia', onPress: () => onTab('reports') } });
+  if (stats.openReports) attention.push({ key: 'reports', text: `${stats.openReports} ${plural(stats.openReports, 'zgłoszenie czeka', 'zgłoszenia czekają', 'zgłoszeń czeka')} na odpowiedź.`, action: { title: 'Otwórz zgłoszenia', onPress: () => onTab('reports') } });
   if (!server.mail) attention.push({ key: 'mail', text: 'Poczta nie jest ustawiona – nie działa kod przy zakładaniu konta ani link do nowego hasła. Na serwerze: drukstudio poczta.' });
   if (backupLate) attention.push({ key: 'backup', text: `Ostatnia kopia zapasowa: ${server.lastBackup ? dateTime(server.lastBackup) : 'brak'}. Sprawdź serwer: drukstudio stan.` });
   if (!server.geo.ready) attention.push({ key: 'geo', text: 'Baza krajów jest niedostępna – nowe logowania nie dostają kraju.' });
@@ -376,7 +379,13 @@ function Users({ users, country, onCountry, onReload, onRemoved }: { users: Admi
     ],
     [users, now],
   );
-  const found = useMemo(() => filterUsers(users, { q, country, filter, sort }, now), [users, q, country, filter, sort, now]);
+  // Rozwinięte konto zostaje na liście także wtedy, gdy po zmianie (np. adresu e-mail) przestało pasować do
+  // wyszukiwania – inaczej znikało razem z potwierdzeniem zapisu.
+  const found = useMemo(() => {
+    const list = filterUsers(users, { q, country, filter, sort }, now);
+    const opened = openId ? users.find((u) => u.id === openId) : undefined;
+    return opened && !list.some((u) => u.id === opened.id) ? [opened, ...list] : list;
+  }, [users, q, country, filter, sort, now, openId]);
   const filtered = !!q.trim() || country != null || filter !== 'all';
   const blockedCount = users.filter((u) => u.blockedAt).length;
   const reset = () => setShown(PAGE);
@@ -572,7 +581,8 @@ function UserManage({ user: u, me, onDeleted, onChanged }: { user: AdminUser; me
         {link ? <TextField value={link} readOnly accessibilityLabel="Link do nowego hasła" selectTextOnFocus style={{ fontSize: 12 }} /> : null}
         <View style={styles.actions}>
           <PillButton kind="secondary" title="Link do nowego hasła" onPress={() => void makeLink()} disabled={busy || !!u.blockedAt} />
-          <PillButton kind="secondary" title="Wyloguj wszędzie" onPress={() => void logoutAll()} disabled={busy || u.sessions === 0} />
+          {/* Własnego konta tu nie wylogowujemy – panel zostałby otwarty bez sesji; od tego jest „Wyloguj” w Profilu. */}
+          <PillButton kind="secondary" title="Wyloguj wszędzie" onPress={() => void logoutAll()} disabled={busy || u.sessions === 0 || me} />
         </View>
       </View>
 
@@ -696,7 +706,7 @@ function ReportItem({ report: r, onAct }: { report: AdminReport; onAct: (fn: () 
         {[r.contact ? `odpowiedź na: ${r.contact}` : 'bez adresu do odpowiedzi', r.userEmail ? `konto: ${r.userEmail}` : 'bez konta'].join(' · ')}
       </Text>
       <View style={styles.actions}>
-        {reply ? <PillButton kind="secondary" title="Odpisz" onPress={() => void Linking.openURL(`mailto:${reply}?subject=${subject}&body=${quote}`).catch(() => undefined)} /> : null}
+        {reply ? <PillButton kind="secondary" title="Odpisz" onPress={() => void Linking.openURL(`mailto:${encodeURIComponent(reply)}?subject=${subject}&body=${quote}`).catch(() => undefined)} /> : null}
         {r.status === 'open' ? (
           <PillButton title="Załatwione" onPress={() => void onAct(() => adminReportStatus(r.id, 'closed'))} />
         ) : (

@@ -40,6 +40,8 @@ OWNER=${SUDO_USER:-root}
 HOME_DIR=$(getent passwd "$OWNER" | cut -d: -f6)
 [ -n "$HOME_DIR" ] || HOME_DIR=/root
 PLIK="$HOME_DIR/$PLIK_NAZWA"
+# Kopia kont zostawiana po „usun” – inna nazwa niż paczka, żeby instalator nie wziął jej za paczkę do wczytania.
+OSTATNIA="$HOME_DIR/drukstudio-ostatnia-kopia.tar.gz"
 DOMAIN=$(sed -n 's/^API_DOMAIN=//p' "$API/.env" 2>/dev/null | tail -n 1)
 TIMER=drukstudio-aktualizacja.timer
 has_systemd() { command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; }
@@ -49,7 +51,14 @@ case "$CMD" in
     [ -f "$DANE/uzytkownicy/konta.db" ] || fail "Brak pliku z kontami ($DANE/uzytkownicy/konta.db) – nie ma czego przenosić."
     cd "$API"
     say 'Konta na tym serwerze (do porównania po przeprowadzce)'
-    docker compose exec -T api node src/cli.ts stats 2>/dev/null || note '(serwer kont jest już zatrzymany)'
+    STATS=$(docker compose exec -T api node src/cli.ts stats 2>/dev/null || true)
+    if [ -n "$STATS" ]; then
+      printf '%s\n' "$STATS"
+      # Liczba kont zostaje na później: „usun” pokaże ją przed skasowaniem danych z tego serwera.
+      printf '%s\n' "$STATS" | sed -n 's/^Konta: \([0-9]*\).*/\1/p' >"$DIR/.przeprowadzka-konta" || true
+    else
+      note '(serwer kont jest już zatrzymany)'
+    fi
 
     say 'Wstrzymuję automatyczne aktualizacje'
     if has_systemd; then systemctl disable --now "$TIMER" >/dev/null 2>&1 || true; fi
@@ -61,11 +70,18 @@ case "$CMD" in
     docker compose stop api
 
     say "Pakuję konta i dane do $PLIK"
-    tar -czf "$PLIK.tmp" -C "$DANE" uzytkownicy baza
-    mv -f "$PLIK.tmp" "$PLIK"
+    # Gdy pakowanie się nie uda, serwer kont i aktualizacje wracają do pracy – strona nie zostaje bez logowania.
+    cofnij() {
+      rm -f "$PLIK.tmp"
+      docker compose start api >/dev/null 2>&1 || true
+      if has_systemd && [ -f "/etc/systemd/system/$TIMER" ]; then systemctl enable --now "$TIMER" >/dev/null 2>&1 || true; fi
+      fail "$1" 'Serwer kont uruchomiłem z powrotem – DrukStudio działa tu jak wcześniej.' 'Usuń przyczynę (np. zwolnij miejsce: df -h) i uruchom „spakuj” jeszcze raz.'
+    }
+    (umask 077 && tar -czf "$PLIK.tmp" -C "$DANE" uzytkownicy baza) || cofnij "Nie udało się spakować danych do $PLIK (brak miejsca albo brak katalogu)."
+    tar -tzf "$PLIK.tmp" | grep -x 'uzytkownicy/konta.db' >/dev/null || cofnij 'Paczka wyszła niepełna.'
+    mv -f "$PLIK.tmp" "$PLIK" || cofnij "Nie udało się zapisać paczki $PLIK."
     chown "$OWNER": "$PLIK" 2>/dev/null || true
     chmod 600 "$PLIK"
-    tar -tzf "$PLIK" | grep -qx 'uzytkownicy/konta.db' || fail 'Paczka wyszła niepełna – uruchom to polecenie jeszcze raz.'
     cat <<EOF
 
 ============================================================
@@ -90,7 +106,7 @@ EOF
     if has_systemd && [ -f "/etc/systemd/system/$TIMER" ]; then
       systemctl enable --now "$TIMER" >/dev/null 2>&1 || true
     fi
-    rm -f "$PLIK"
+    rm -f "$PLIK" "$DIR/.przeprowadzka-konta"
     say 'Gotowe – DrukStudio działa na tym serwerze tak jak przed „spakuj”.'
     ;;
 
@@ -110,7 +126,14 @@ EOF
       *) fail "Nowy serwer ($DNS_IPS) nie odpowiada jeszcze pod https://$DOMAIN/api – nic nie usuwam." 'Dokończ instalację na nowym serwerze i spróbuj ponownie.' ;;
     esac
 
+    # Nowy serwer odpowiada – ale to jeszcze nie znaczy, że są na nim konta (mógł ruszyć z pustą bazą).
+    STARE_KONTA=$(cat "$DIR/.przeprowadzka-konta" 2>/dev/null | tr -dc '0-9' || true)
+    printf '\nZANIM potwierdzisz: sprawdź, czy konta dotarły na nowy serwer.\n'
+    if [ -n "$STARE_KONTA" ]; then printf '  Na TYM serwerze było kont: %s\n' "$STARE_KONTA"; fi
+    printf '  Na NOWYM serwerze uruchom:  drukstudio konta   – ma pokazać tyle samo kont (albo więcej).\n'
+    printf '  Jeśli pokazuje 0 albo mniej – NIE usuwaj; uruchom tam instalator jeszcze raz (wczyta paczkę).\n'
     printf '\nZostaną usunięte z TEGO serwera: DrukStudio, jego kontenery, pliki (%s) i dane kont.\n' "$DIR"
+    printf 'Ostatnia kopia kont zostanie w pliku %s.\n' "$OSTATNIA"
     printf 'Inne strony na tym serwerze zostają bez zmian.\n'
     ANSWER=''
     if (: </dev/tty >/dev/tty) 2>/dev/null; then
@@ -118,6 +141,17 @@ EOF
       read -r ANSWER </dev/tty || true
     fi
     [ "$ANSWER" = TAK ] || fail 'Przerwano – nic nie zostało usunięte.'
+
+    # Ostatnia kopia kont i danych zostaje w katalogu domowym – dopóki jej nie ma, nic nie usuwamy.
+    if [ -f "$DANE/uzytkownicy/konta.db" ]; then
+      say "Zapisuję ostatnią kopię kont w $OSTATNIA"
+      (umask 077 && tar -czf "$OSTATNIA.tmp" -C "$DANE" uzytkownicy baza) && mv -f "$OSTATNIA.tmp" "$OSTATNIA" ||
+        { rm -f "$OSTATNIA.tmp"; fail 'Nie udało się zapisać ostatniej kopii kont (brak miejsca?) – nic nie zostało usunięte.'; }
+      chown "$OWNER": "$OSTATNIA" 2>/dev/null || true
+      chmod 600 "$OSTATNIA"
+    elif [ -f "$PLIK" ]; then
+      mv -f "$PLIK" "$OSTATNIA"
+    fi
 
     say 'Wyłączam automatyczne aktualizacje i kopie'
     if has_systemd; then
@@ -179,6 +213,11 @@ EOF
 ============================================================
  GOTOWE – DrukStudio usunięte z tego serwera.
  Działa teraz tylko na nowym: https://$DOMAIN
+
+ Ostatnia kopia kont została w pliku:
+   $OSTATNIA
+ Usuń ją (sudo rm $OSTATNIA), gdy upewnisz się,
+ że na nowym serwerze są wszystkie konta.
 ============================================================
 EOF
     ;;

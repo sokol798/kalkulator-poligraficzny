@@ -154,6 +154,12 @@ describe('calculateImposition – układ mieszany', () => {
     expect(performance.now() - t).toBeLessThan(1500);
   });
 
+  it('użytki 1 × 1 mm na arkuszu 10 × 10 m z układem mieszanym nie zawieszają obliczeń', () => {
+    const start = performance.now();
+    const r = calculateImposition({ sheet: { width: 10000, height: 10000 }, item: { width: 1, height: 1 }, bleed: 0, gutter: 0, margins: { top: 0, right: 0, bottom: 0, left: 0 }, allowMixed: true }, 400);
+    expect(r.best?.ups).toBe(100_000_000);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
   it('układ mieszany nigdy nie daje mniej użytków niż prosty', () => {
     for (const [w, h] of [[148, 210], [210, 297], [105, 148], [99, 210], [90, 50], [100, 150], [55, 85]] as const) {
       for (const [sw, sh] of [[707, 1000], [500, 707], [320, 450], [297, 420], [330, 487]] as const) {

@@ -7,6 +7,7 @@ import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 
 
 import { CheckIcon } from '@/components/icons';
 import { FormatThumb, SectionLabel, Text } from '@/components/ui';
+import { useWide } from '@/hooks/use-wide';
 import { radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -124,6 +125,7 @@ export function SizeGrid({ sections, onPress, onLongPress, accessibilityPrefix }
 /** Poziomy pasek filtrów serii: Wszystkie · A · B · … */
 export function SeriesFilter({ options, value, onChange }: { options: { key: string; label: string }[]; value: string; onChange: (key: string) => void }) {
   const theme = useTheme();
+  const wide = useWide();
   // Wybrany filtr zawsze widoczny (np. folder otwarty z siatki może być daleko na liście).
   const scroller = useRef<{ scrollTo: (o: { x: number; animated?: boolean }) => void } | null>(null);
   const xs = useRef<Record<string, number>>({});
@@ -131,9 +133,7 @@ export function SeriesFilter({ options, value, onChange }: { options: { key: str
     const x = xs.current[value];
     if (x != null) scroller.current?.scrollTo({ x: Math.max(0, x - 24), animated: true });
   }, [value]);
-  return (
-    <ScrollView ref={scroller as never} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingVertical: 2 }}>
-      {options.map((o) => {
+  const pills = options.map((o) => {
         const on = o.key === value;
         return (
           <Pressable
@@ -145,13 +145,19 @@ export function SeriesFilter({ options, value, onChange }: { options: { key: str
             onPress={() => onChange(o.key)}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
+            aria-pressed={on}
             style={({ pressed }) => [styles.filter, { backgroundColor: on ? theme.ink : theme.surface, borderColor: on ? theme.ink : theme.border, opacity: pressed ? 0.75 : 1 }]}>
             <Text variant="label" color={on ? 'onInk' : 'ink'}>
               {o.label}
             </Text>
           </Pressable>
         );
-      })}
+      });
+  // Komputer: kółko myszy nie przewija paska w bok, więc pigułki zawijają się do kolejnych rzędów – widać wszystkie.
+  if (wide) return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: 2 }}>{pills}</View>;
+  return (
+    <ScrollView ref={scroller as never} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingVertical: 2 }}>
+      {pills}
     </ScrollView>
   );
 }

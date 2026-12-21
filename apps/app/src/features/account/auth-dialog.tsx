@@ -5,7 +5,7 @@
  */
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, type RefObject } from 'react';
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { Animated, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
@@ -90,7 +90,9 @@ function Body() {
   return (
     <View style={styles.fill}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim, opacity: anim }]}>
-        <Pressable style={styles.fill} onPress={closeAuthDialog} tabIndex={-1} aria-hidden />
+        {/* Stuknięcie w tło nie zamyka okna – na telefonie to częsty odruch przy chowaniu klawiatury, a zamknięcie
+            kasowało wpisany e-mail, hasło i potwierdzenie kodem. Zamyka przycisk X (i Escape na pustym formularzu). */}
+        <View style={styles.fill} aria-hidden />
       </Animated.View>
       <View
         pointerEvents="box-none"
@@ -128,8 +130,13 @@ function useDialogKeyboard(ref: RefObject<ViewInstance | null>): void {
       el.focus({ preventScroll: true });
     }, 60);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return closeAuthDialog();
       const el = root();
+      if (e.key === 'Escape') {
+        // Escape zamyka tylko pusty formularz – wpisanych danych nie gubimy przypadkowym klawiszem.
+        const typed = el ? [...el.querySelectorAll<HTMLInputElement>('input')].some((input) => input.value !== '') : false;
+        if (!typed) closeAuthDialog();
+        return;
+      }
       if (e.key !== 'Tab' || !el) return;
       const items = [...el.querySelectorAll<HTMLElement>('a[href], button, input, textarea, [tabindex]:not([tabindex="-1"])')].filter((item) => !item.hasAttribute('disabled') && item.getClientRects().length > 0);
       const first = items[0];

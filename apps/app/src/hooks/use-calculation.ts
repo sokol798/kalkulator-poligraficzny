@@ -48,12 +48,17 @@ export interface Calculation {
   itemWithBleed: Size;
 }
 
-export type InputIssue = 'size' | 'quantity' | 'tooBig';
+export type InputIssue = 'size' | 'quantity' | 'sheetRange' | 'tooBig';
+
+/** Silnik liczy arkusze od 1 mm do 10 m (rola). */
+export const SHEET_MIN_MM = 1;
+export const SHEET_MAX_MM = 10000;
 
 /** Sprawdza dane wejściowe zanim cokolwiek policzymy – żeby pokazać konkretny komunikat zamiast „nie mieści się”. */
 export function validateInputs(inputs: CalcInputs, ups: number): InputIssue | null {
   if (!(inputs.width > 0) || !(inputs.height > 0)) return 'size';
   if (!(inputs.quantity > 0)) return 'quantity';
+  if (inputs.customSheet && ![inputs.customSheet.width, inputs.customSheet.height].every((v) => v >= SHEET_MIN_MM && v <= SHEET_MAX_MM)) return 'sheetRange';
   if (ups === 0) return 'tooBig';
   return null;
 }
@@ -100,6 +105,11 @@ export function layoutLabel(inputs: Pick<CalcInputs, 'layout'>, c?: Calculation)
   return 'mieszane';
 }
 
+/** Naddatek w arkuszach, w górę do pełnego arkusza. round(…, 6): 375 × 8,8 % to w komputerze 33,00000000000001. */
+export function wasteByPercent(netSheets: number, percent: number): number {
+  return Math.ceil(round((netSheets * percent) / 100, 6));
+}
+
 export function roundSheets(n: number, rounding: Settings['rounding']): number {
   return rounding === 'ten' ? Math.ceil(n / 10) * 10 : n;
 }
@@ -111,7 +121,7 @@ export function computeCalculation(inputs: CalcInputs, settings: Settings, myShe
   const net = calculateSheets({ quantity: inputs.quantity, ups, wastePercent: 0, wasteMinSheets: 0 });
   // Naddatek liczymy od arkuszy netto, a zaokrąglenie „do 10” stosujemy do sumy, którą faktycznie się zamawia.
   const netSheets = net.netSheets;
-  const rawWaste = inputs.wastePercent > 0 && netSheets > 0 ? Math.max(Math.ceil((netSheets * inputs.wastePercent) / 100), Math.max(0, settings.wasteMinSheets)) : 0;
+  const rawWaste = inputs.wastePercent > 0 && netSheets > 0 ? Math.max(wasteByPercent(netSheets, inputs.wastePercent), Math.max(0, settings.wasteMinSheets)) : 0;
   const grossSheets = roundSheets(netSheets + rawWaste, settings.rounding);
   const wasteSheets = rawWaste;
   const sheets = grossSheets - wasteSheets;
@@ -170,7 +180,7 @@ export function quickUps(inputs: CalcInputs, sheet: ResolvedSheet, settings: Set
   const ups = inputs.width > 0 && inputs.height > 0 ? upsOnSheet(buildImpositionInput(inputs, sheet)) : 0;
   if (!ups || inputs.quantity <= 0) return { ups, sheets: 0 };
   const net = Math.ceil(inputs.quantity / ups);
-  const waste = inputs.wastePercent > 0 ? Math.max(Math.ceil((net * inputs.wastePercent) / 100), Math.max(0, settings.wasteMinSheets)) : 0;
+  const waste = inputs.wastePercent > 0 ? Math.max(wasteByPercent(net, inputs.wastePercent), Math.max(0, settings.wasteMinSheets)) : 0;
   return { ups, sheets: roundSheets(net + waste, settings.rounding) };
 }
 
@@ -188,9 +198,13 @@ export function useCalculation(): Calculation {
 
 export function strategyLabel(c: Calculation): string {
   const strategy = c.imposition.best?.strategy;
-  if (strategy === 'grid-portrait') return 'pion';
-  if (strategy === 'grid-landscape') return 'poziom';
-  return strategy === 'mixed' ? 'układ mieszany' : '—';
+  if (strategy === 'mixed') return 'układ mieszany';
+  if (strategy !== 'grid-portrait' && strategy !== 'grid-landscape') return '—';
+  // Napis mówi, jak użytek faktycznie leży na arkuszu (a nie, czy obrócono go względem wpisanych wymiarów):
+  // wizytówka 90 × 50 ułożona bez obracania leży poziomo.
+  const { width, height } = c.imposition.input.item;
+  if (width === height) return 'kwadrat';
+  return (strategy === 'grid-portrait') === (height > width) ? 'pion' : 'poziom';
 }
 
 export function trim(n: number): string {
@@ -218,8 +232,9 @@ export function suggestSheet(inputs: CalcInputs, settings: Settings, allSheets: 
   let best: SheetSuggestion | null = null;
   for (const s of allSheets) {
     if (s.id === cur.id || s.group !== cur.group) continue;
-    // Liczymy tak, jak zadziała „Użyj”: z marginesami tego arkusza, bez ręcznie ustawionych.
-    const c = computeCalculation({ ...inputs, sheetId: s.id, customSheet: null, marginTop: null, marginSides: null }, settings, allSheets.filter((x) => !x.builtin), '');
+    // Liczymy tak, jak zadziała „Użyj”: ręcznie ustawione marginesy zostają (wymaga ich maszyna, nie arkusz),
+    // a gdy ich nie ma – obowiązują marginesy proponowanego arkusza.
+    const c = computeCalculation({ ...inputs, sheetId: s.id, customSheet: null }, settings, allSheets.filter((x) => !x.builtin), '');
     if (c.issue || c.grossSheets === 0) continue;
     const a = area(s.width, s.height) * c.grossSheets;
     const saving = Math.round((1 - a / curArea) * 100);

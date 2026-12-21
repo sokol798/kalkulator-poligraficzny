@@ -111,6 +111,8 @@ export function Chip({ label, on, dashed, small, onPress, icon, style, accessibi
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
+      // Pigułka wyboru mówi czytnikowi ekranu, czy jest zaznaczona; zwykły przycisk (bez `on`) – nie.
+      aria-pressed={on === undefined ? undefined : !!on}
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         styles.chip,
@@ -186,7 +188,7 @@ export function Segmented<T extends string>({ options, value, onChange, style, s
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
             aria-checked={on}
-            style={({ pressed }) => [styles.segItem, on && { backgroundColor: surface ? theme.ink : theme.surface }, pressed && { opacity: 0.8 }]}>
+            style={({ pressed }) => [styles.segItem, options.length > 2 && styles.segItemFit, on && { backgroundColor: surface ? theme.ink : theme.surface }, pressed && { opacity: 0.8 }]}>
             <Text variant="label" color={on ? (surface ? 'onInk' : 'ink') : 'muted'} numberOfLines={1}>
               {o.label}
             </Text>
@@ -280,7 +282,7 @@ export function Hairline() {
 /** Stopka z informacją o prawach autorskich. */
 export function Footer({ note }: { note?: boolean }) {
   const link = (label: string, href: '/regulamin' | '/polityka-prywatnosci' | '/polityka-cookies' | '/licencje') => (
-    <Pressable onPress={() => router.push(href)} accessibilityRole="link" hitSlop={6}>
+    <Pressable onPress={() => router.push(href)} accessibilityRole="link" hitSlop={6} style={styles.linkTouch}>
       <Text variant="small" color="muted" style={{ textDecorationLine: 'underline' }}>
         {label}
       </Text>
@@ -339,7 +341,11 @@ const styles = StyleSheet.create({
   iconBtn: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   iconBtnShadow: { boxShadow: '0 1px 3px rgba(17,17,17,0.06)' },
   seg: { flexDirection: 'row', borderRadius: radius.pill, padding: 3, gap: 2 },
-  segItem: { flex: 1, minHeight: 34, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
+  // W przeglądarce hitSlop nie działa: pole dotyku linku powiększa odstęp z ujemnym marginesem (wygląd bez zmian).
+  linkTouch: { paddingVertical: 12, marginVertical: -12, paddingHorizontal: 6, marginHorizontal: -6 },
+  segItem: { flex: 1, minHeight: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
+  // Trzy i więcej opcji: szerokość wg napisu (dłuższy dostaje więcej miejsca), żeby na telefonie nie ucinać słów.
+  segItemFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, paddingHorizontal: 6 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: 12, minHeight: 52 },
   rowText: { flex: 1, gap: 2 },
   rowControl: { flexShrink: 0, alignItems: 'flex-end' },

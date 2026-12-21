@@ -85,28 +85,45 @@ function finalizeLayout(
     },
     blocks: filled.length,
     rotated: Math.min(portrait, ups - portrait),
-    cuts: countCuts(filled, (filled[0]?.cell.width ?? 0) - (filled[0]?.orientation === 'portrait' ? itemNet.width : itemNet.height)),
+    // Linie cięcia liczymy dopiero dla układów, które zostają w wyniku (withCuts) – przy tysiącach wariantów
+    // układu mieszanego liczenie ich dla każdego z osobna potrafiło zawiesić stronę.
+    cuts: 0,
   };
+}
+
+/** Uzupełnia liczbę cięć gilotyną w gotowym układzie. */
+function withCuts(layout: Candidate, itemNet: Size, sheet: Size): Candidate {
+  const filled = layout.grids.filter((g) => g.cols > 0 && g.rows > 0);
+  const first = filled[0];
+  const twoBleeds = first ? first.cell.width - (first.orientation === 'portrait' ? itemNet.width : itemNet.height) : 0;
+  return { ...layout, cuts: countCuts(filled, twoBleeds, sheet) };
 }
 
 /**
  * Linie cięcia gilotyną: różne położenia krawędzi użytków netto w pionie i w poziomie (liczone z bloków,
  * więc działa też przy tysiącach użytków, bez rysowania każdego). Spad = (brutto − netto) / 2.
+ * Linia na samej krawędzi arkusza nie jest cięciem (użytki dochodzą do brzegu – nie ma tam czego odcinać).
  */
-function countCuts(grids: Grid[], twoBleeds: number): number {
+function countCuts(grids: Grid[], twoBleeds: number, sheet: Size): number {
   const bleed = Math.max(0, twoBleeds / 2);
   const xs = new Set<number>();
   const ys = new Set<number>();
+  const addX = (x: number) => {
+    if (x > 0.005 && x < sheet.width - 0.005) xs.add(round(x, 2));
+  };
+  const addY = (y: number) => {
+    if (y > 0.005 && y < sheet.height - 0.005) ys.add(round(y, 2));
+  };
   for (const g of grids) {
     for (let c = 0; c < g.cols; c++) {
       const x = g.x + c * (g.cell.width + g.gutter);
-      xs.add(round(x + bleed, 2));
-      xs.add(round(x + g.cell.width - bleed, 2));
+      addX(x + bleed);
+      addX(x + g.cell.width - bleed);
     }
     for (let r = 0; r < g.rows; r++) {
       const y = g.y + r * (g.cell.height + g.gutter);
-      ys.add(round(y + bleed, 2));
-      ys.add(round(y + g.cell.height - bleed, 2));
+      addY(y + bleed);
+      addY(y + g.cell.height - bleed);
     }
   }
   return xs.size + ys.size;
@@ -196,6 +213,8 @@ function mixedLayouts(input: ImpositionInput, printable: Size, originX: number, 
  * prostszy układ z jednym paskiem (mixedLayouts).
  */
 const GUILLOTINE_BUDGET = 3_000_000;
+/** Tyle układów najwyżej zwraca calculateImposition (posortowane od najlepszego). */
+const MAX_CANDIDATES = 40;
 
 function guillotineLayout(input: ImpositionInput, printable: Size, originX: number, originY: number): Candidate | null {
   const g = input.gutter;
@@ -359,8 +378,10 @@ export function calculateImposition(input: ImpositionInput, previewLimit?: numbe
     return true;
   });
   unique.sort(compareLayouts);
+  // W wyniku zostaje najlepszy układ i najbliższe mu warianty; dopiero dla nich liczymy cięcia.
+  const kept = unique.slice(0, MAX_CANDIDATES).map((l) => withCuts(l, input.item, input.sheet));
 
-  const layouts = unique.map(({ grids, ...layout }, index) => ({
+  const layouts = kept.map(({ grids, ...layout }, index) => ({
     ...layout,
     items: placeGrids(grids, previewLimit === undefined ? layout.ups : index === 0 && layout.ups <= previewLimit ? previewLimit : 0),
   }));

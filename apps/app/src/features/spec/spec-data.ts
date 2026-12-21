@@ -74,7 +74,7 @@ export const SOFTWARE: { value: Software; label: string }[] = [
 ];
 
 /** Jak wyeksportować plik w wybranym programie (krótko, z nazwami opcji z polskich wersji/angielskich). */
-export function exportHint(sw: Software, bleed: number, pdf: string, dpi = 300): string | null {
+export function exportHint(sw: Software, bleed: number, pdf: string, dpi = 300, colors: ColorKind = 'cmyk'): string | null {
   const preset = pdf.includes('X-1a') && !pdf.startsWith('PDF/X-4') ? 'PDF/X-1a:2001' : 'PDF/X-4:2008';
   const b = `${String(bleed).replace('.', ',')} mm`;
   switch (sw) {
@@ -83,7 +83,7 @@ export function exportHint(sw: Software, bleed: number, pdf: string, dpi = 300):
     case 'illustrator':
       return `Zapisz jako › Adobe PDF, ustawienie [${preset}]; Znaczniki i spady: spad ${b}; fonty osadzone lub zamienione na krzywe.`;
     case 'photoshop':
-      return `Dokument od początku w CMYK i ${dpi} dpi, w wymiarze ze spadem; zapisz jako Photoshop PDF [${preset}] lub TIFF ze spłaszczonymi warstwami. Tekst trzymaj w polu bezpiecznym.`;
+      return `Dokument od początku w ${colors === 'bw' ? 'skali szarości' : 'CMYK'} i ${dpi} dpi, w wymiarze ze spadem; zapisz jako Photoshop PDF [${preset}] lub TIFF ze spłaszczonymi warstwami. Tekst trzymaj w polu bezpiecznym.`;
     case 'affinity':
       return `Plik › Eksportuj › PDF, ustawienie „PDF (do druku)” lub ${preset.replace(':2008', '').replace(':2001', '')}; zaznacz „Uwzględnij spad” (${b}).`;
     case 'canva':
@@ -99,34 +99,38 @@ export interface CategorySpec {
   bleed: number;
   safe: number;
   method: PrintMethod;
+  /** Typowy zadruk: plakat, roll-up, naklejka, koperta czy papier firmowy są jednostronne. */
+  sides: Sides;
+  /** Typowy papier: koperty, papier firmowy i notesy drukuje się na niepowlekanym. */
+  paper: PaperKind;
   /** Uwagi specyficzne dla produktu. */
   notes: string[];
 }
 
 /** Produkt spoza listy – wartości ogólne. */
-export const CUSTOM_SPEC: CategorySpec = { bleed: 3, safe: 3, method: 'digital', notes: ['Produkt nietypowy: potwierdź z drukarnią spad, margines i ewentualny wykrojnik.'] };
+export const CUSTOM_SPEC: CategorySpec = { bleed: 3, safe: 3, method: 'digital', sides: 2, paper: 'coated', notes: ['Produkt nietypowy: potwierdź z drukarnią spad, margines i ewentualny wykrojnik.'] };
 
 export const CATEGORY_SPEC: Record<ProductCategory, CategorySpec> = {
   // Folder z samymi formatami (nie produkt) – w generatorze specyfikacji go nie pokazujemy.
-  iso: { bleed: 3, safe: 3, method: 'digital', notes: [] },
-  leaflets: { bleed: 3, safe: 3, method: 'offset', notes: [] },
-  cards: { bleed: 2, safe: 3, method: 'digital', notes: ['Na małym formacie trzymaj tekst co najmniej 3 mm od linii cięcia – wizytówki tnie się w stosie, możliwe przesunięcie ±1 mm.'] },
-  postcards: { bleed: 3, safe: 4, method: 'digital', notes: ['Strona adresowa: zostaw białe pole na adres i znaczek (prawa połowa).'] },
-  invitations: { bleed: 3, safe: 4, method: 'digital', notes: ['Przy uszlachetnieniach (złocenie, lakier wybiórczy) przygotuj osobną warstwę/kolor dodatkowy.'] },
-  posters: { bleed: 3, safe: 5, method: 'offset', notes: ['Na dużym formacie zdjęcia mogą mieć 150–200 dpi w skali 1:1, jeśli plakat ogląda się z odległości.'] },
-  folded: { bleed: 3, safe: 4, method: 'offset', notes: ['Przygotuj plik w formacie ROZŁOŻONYM, strona zewnętrzna i wewnętrzna osobno.', 'Przy składzie zakładkowym (do środka) skrzydło wewnętrzne zrób węższe o 1–2 mm.'] },
-  books: { bleed: 3, safe: 5, method: 'offset', notes: ['Margines od strony grzbietu min. 10–15 mm (oprawa klejona zjada część strony).', 'Okładkę przygotuj jako rozkładówkę: tył + grzbiet + przód; grubość grzbietu ustal z drukarnią.'] },
-  calendars: { bleed: 3, safe: 5, method: 'offset', notes: ['Zostaw ok. 10 mm wolnego miejsca u góry na spiralę lub listwę i otwór do zawieszenia.'] },
-  notepads: { bleed: 3, safe: 5, method: 'digital', notes: ['Przy klejeniu bloczka u góry zostaw 8–10 mm bez ważnych treści.'] },
-  envelopes: { bleed: 0, safe: 10, method: 'digital', notes: ['Na gotowych kopertach zwykle nie ma druku do krawędzi – zachowaj ok. 10 mm marginesu.', 'Nie drukuj w obszarze okienka i klapy bez uzgodnienia z drukarnią.'] },
-  labels: { bleed: 2, safe: 2, method: 'digital', notes: ['Linię wykrojnika (Ø lub kształt) przygotuj jako kolor dodatkowy, np. „CutContour”, w trybie nadruku (overprint).'] },
-  bookmarks: { bleed: 2, safe: 3, method: 'digital', notes: ['Jeśli zakładka ma otwór na tasiemkę, zostaw wokół niego min. 5 mm wolnego pola.'] },
-  tickets: { bleed: 3, safe: 4, method: 'digital', notes: ['Perforację i numerację uzgodnij z drukarnią; trzymaj tekst min. 5 mm od linii perforacji.'] },
-  stationery: { bleed: 3, safe: 5, method: 'offset', notes: ['Papier firmowy zadrukowuje się potem w drukarce biurowej – zostaw wolne pole na treść pisma i nie foliuj go ani nie lakieruj.', 'Dyplom i certyfikat: zostaw miejsce na imię, datę i podpis, jeśli będą wpisywane ręcznie lub dodrukowywane.'] },
-  folders: { bleed: 5, safe: 5, method: 'offset', notes: ['Teczkę przygotuj na wykrojniku od drukarni (format rozłożony ze skrzydłami).', 'Linie wykrojnika i bigów jako osobna warstwa/kolor dodatkowy.'] },
-  menus: { bleed: 3, safe: 5, method: 'digital', notes: ['Przy foliowaniu/laminowaniu ciemne aple mogą lekko pociemnieć – unikaj bardzo drobnego jasnego tekstu na ciemnym tle.'] },
-  banners: { bleed: 0, safe: 30, method: 'large', notes: ['Na oczkowanie/zgrzew zostaw 30–50 mm od krawędzi bez ważnych treści.', 'Roll-up: dolne ok. 100–200 mm chowa się w kasecie, górne ok. 30 mm w listwie.', 'Plik można przygotować w skali 1:10 z rozdzielczością ×10 (np. 1000 dpi) – zapytaj drukarnię.'] },
-  packaging: { bleed: 3, safe: 3, method: 'offset', notes: ['Projekt opakowania zawsze na wykrojniku od drukarni (format rozłożony).', 'Linie cięcia i bigów jako kolor dodatkowy w trybie nadruku, w osobnej warstwie.'] },
+  iso: { bleed: 3, safe: 3, method: 'digital', sides: 2, paper: 'coated', notes: [] },
+  leaflets: { bleed: 3, safe: 3, method: 'offset', sides: 2, paper: 'coated', notes: [] },
+  cards: { bleed: 2, safe: 3, method: 'digital', sides: 2, paper: 'coated', notes: ['Na małym formacie trzymaj tekst co najmniej 3 mm od linii cięcia – wizytówki tnie się w stosie, możliwe przesunięcie ±1 mm.'] },
+  postcards: { bleed: 3, safe: 4, method: 'digital', sides: 2, paper: 'coated', notes: ['Strona adresowa: zostaw białe pole na adres i znaczek (prawa połowa).'] },
+  invitations: { bleed: 3, safe: 4, method: 'digital', sides: 2, paper: 'coated', notes: ['Przy uszlachetnieniach (złocenie, lakier wybiórczy) przygotuj osobną warstwę/kolor dodatkowy.'] },
+  posters: { bleed: 3, safe: 5, method: 'offset', sides: 1, paper: 'coated', notes: ['Na dużym formacie zdjęcia mogą mieć 150–200 dpi w skali 1:1, jeśli plakat ogląda się z odległości.'] },
+  folded: { bleed: 3, safe: 4, method: 'offset', sides: 2, paper: 'coated', notes: ['Przygotuj plik w formacie ROZŁOŻONYM, strona zewnętrzna i wewnętrzna osobno.', 'Przy składzie zakładkowym (do środka) skrzydło wewnętrzne zrób węższe o 1–2 mm.'] },
+  books: { bleed: 3, safe: 5, method: 'offset', sides: 2, paper: 'coated', notes: ['Margines od strony grzbietu min. 10–15 mm (oprawa klejona zjada część strony).', 'Okładkę przygotuj jako rozkładówkę: tył + grzbiet + przód; grubość grzbietu ustal z drukarnią.'] },
+  calendars: { bleed: 3, safe: 5, method: 'offset', sides: 2, paper: 'coated', notes: ['Zostaw ok. 10 mm wolnego miejsca u góry na spiralę lub listwę i otwór do zawieszenia.'] },
+  notepads: { bleed: 3, safe: 5, method: 'digital', sides: 1, paper: 'uncoated', notes: ['Przy klejeniu bloczka u góry zostaw 8–10 mm bez ważnych treści.'] },
+  envelopes: { bleed: 0, safe: 10, method: 'digital', sides: 1, paper: 'uncoated', notes: ['Na gotowych kopertach zwykle nie ma druku do krawędzi – zachowaj ok. 10 mm marginesu.', 'Nie drukuj w obszarze okienka i klapy bez uzgodnienia z drukarnią.'] },
+  labels: { bleed: 2, safe: 2, method: 'digital', sides: 1, paper: 'coated', notes: ['Linię wykrojnika (Ø lub kształt) przygotuj jako kolor dodatkowy, np. „CutContour”, w trybie nadruku (overprint).'] },
+  bookmarks: { bleed: 2, safe: 3, method: 'digital', sides: 2, paper: 'coated', notes: ['Jeśli zakładka ma otwór na tasiemkę, zostaw wokół niego min. 5 mm wolnego pola.'] },
+  tickets: { bleed: 3, safe: 4, method: 'digital', sides: 2, paper: 'coated', notes: ['Perforację i numerację uzgodnij z drukarnią; trzymaj tekst min. 5 mm od linii perforacji.'] },
+  stationery: { bleed: 3, safe: 5, method: 'offset', sides: 1, paper: 'uncoated', notes: ['Papier firmowy zadrukowuje się potem w drukarce biurowej – zostaw wolne pole na treść pisma i nie foliuj go ani nie lakieruj.', 'Dyplom i certyfikat: zostaw miejsce na imię, datę i podpis, jeśli będą wpisywane ręcznie lub dodrukowywane.'] },
+  folders: { bleed: 5, safe: 5, method: 'offset', sides: 2, paper: 'coated', notes: ['Teczkę przygotuj na wykrojniku od drukarni (format rozłożony ze skrzydłami).', 'Linie wykrojnika i bigów jako osobna warstwa/kolor dodatkowy.'] },
+  menus: { bleed: 3, safe: 5, method: 'digital', sides: 2, paper: 'coated', notes: ['Przy foliowaniu/laminowaniu ciemne aple mogą lekko pociemnieć – unikaj bardzo drobnego jasnego tekstu na ciemnym tle.'] },
+  banners: { bleed: 0, safe: 30, method: 'large', sides: 1, paper: 'coated', notes: ['Na oczkowanie/zgrzew zostaw 30–50 mm od krawędzi bez ważnych treści.', 'Roll-up: dolne ok. 100–200 mm chowa się w kasecie, górne ok. 30 mm w listwie.', 'Plik można przygotować w skali 1:10 z rozdzielczością ×10 (np. 1000 dpi) – zapytaj drukarnię.'] },
+  packaging: { bleed: 3, safe: 3, method: 'offset', sides: 1, paper: 'coated', notes: ['Projekt opakowania zawsze na wykrojniku od drukarni (format rozłożony).', 'Linie cięcia i bigów jako kolor dodatkowy w trybie nadruku, w osobnej warstwie.'] },
 };
 
 export interface ColorRules {
