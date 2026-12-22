@@ -397,7 +397,7 @@ const desk = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 desk.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 await desk.goto(`${url}poligraficzny`, { waitUntil: 'networkidle' });
 await desk.waitForTimeout(600);
-check((await desk.getByRole('navigation', { name: 'Menu' }).count()) === 1 && (await desk.getByRole('button', { name: 'Otwórz menu' }).count()) === 0 && /Wynik otworzy się na osobnej stronie/.test(await desk.innerText('body')), 'komputer: stałe menu boczne, dane w jednej kolumnie');
+check((await desk.getByRole('navigation', { name: 'Menu' }).count()) === 1 && (await desk.getByRole('button', { name: 'Otwórz menu' }).count()) === 0 && !/Wynik otworzy się na osobnej stronie|pas chwytu maszyny|w jednym kierunku/.test(await desk.innerText('body')), 'komputer: stałe menu boczne, dane w jednej kolumnie, bez zbędnych podpowiedzi');
 await desk.keyboard.press('Enter');
 await desk.waitForTimeout(600);
 check(desk.url().endsWith('/wynik') && /Dane obliczenia/.test(await desk.innerText('body')), 'komputer: wynik na osobnej stronie');

@@ -148,13 +148,10 @@ export function CalculatorScreen() {
 
   // Spady i marginesy w jednej karcie: trzy podpisane rzędy (na szerokim ekranie obok siebie, na telefonie pod sobą).
   // Każda wartość ma własny podpis i własne chipy – nic nie wygląda jak wspólna liczba dla kilku krawędzi.
-  const choiceRow = (opts: { title: string; hint: string; options: number[]; value: number; isCustom: boolean; onChange: (v: number) => void; max: number }) => (
+  const choiceRow = (opts: { title: string; options: number[]; value: number; isCustom: boolean; onChange: (v: number) => void; max: number }) => (
     <View style={wide ? styles.col : undefined}>
-      <Text variant="small" numberOfLines={1}>
+      <Text variant="small" numberOfLines={1} style={styles.rowTitle}>
         {opts.title}
-      </Text>
-      <Text variant="small" color="muted" numberOfLines={1} style={styles.rowHint}>
-        {opts.hint}
       </Text>
       <View style={styles.chips}>
         {opts.options.map((v) => (
@@ -175,9 +172,9 @@ export function CalculatorScreen() {
     <Card>
       <Label>{t.calc.bleedMargins(unit.unit)}</Label>
       <View style={wide ? styles.threeCol : styles.rows}>
-        {choiceRow({ title: t.calc.bleed, hint: t.calc.bleedHint, options: BLEED_OPTIONS, value: inputs.bleed, isCustom: customBleed, onChange: (v) => setInput('bleed', v), max: 50 })}
-        {choiceRow({ title: t.calc.marginTop, hint: t.calc.marginTopHint, options: MARGIN_TOP_OPTIONS, value: marginTop, isCustom: customMargin, onChange: (v) => setInput('marginTop', v), max: 100 })}
-        {choiceRow({ title: t.calc.marginSides, hint: t.calc.marginSidesHint, options: MARGIN_SIDES_OPTIONS, value: marginSides, isCustom: customSides, onChange: (v) => setInput('marginSides', v), max: 100 })}
+        {choiceRow({ title: t.calc.bleed, options: BLEED_OPTIONS, value: inputs.bleed, isCustom: customBleed, onChange: (v) => setInput('bleed', v), max: 50 })}
+        {choiceRow({ title: t.calc.marginTop, options: MARGIN_TOP_OPTIONS, value: marginTop, isCustom: customMargin, onChange: (v) => setInput('marginTop', v), max: 100 })}
+        {choiceRow({ title: t.calc.marginSides, options: MARGIN_SIDES_OPTIONS, value: marginSides, isCustom: customSides, onChange: (v) => setInput('marginSides', v), max: 100 })}
       </View>
     </Card>
   );
@@ -200,9 +197,7 @@ export function CalculatorScreen() {
         <Text variant="small" color="danger">
           {t.calc.noFit}
         </Text>
-      ) : (
-        <Label style={styles.hint}>{fit.simple === fit.mixed ? t.calc.arrangeSame : layout === 'simple' ? (fit.mixed > fit.simple ? t.calc.arrangeSimpleMore : t.calc.arrangeSimpleHint) : t.calc.arrangeMixedHint}</Label>
-      )}
+      ) : null}
     </Card>
   );
 
@@ -272,7 +267,6 @@ export function CalculatorScreen() {
         </Card>
       ) : null}
       <PillButton title={t.calc.compute} onPress={compute} icon={<ChevronRight color={theme.onInk} />} />
-      {wide ? <Label style={{ textAlign: 'center' }}>Wynik otworzy się na osobnej stronie. Możesz też nacisnąć Enter.</Label> : null}
     </>
   );
 
@@ -292,6 +286,5 @@ const styles = StyleSheet.create({
   col: { flex: 1, minWidth: 0 },
   threeCol: { flexDirection: 'row', gap: spacing.lg },
   rows: { gap: spacing.md },
-  rowHint: { fontSize: 12, marginBottom: spacing.sm },
-  hint: { fontSize: 12 },
+  rowTitle: { marginBottom: spacing.sm },
 });
