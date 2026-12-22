@@ -379,6 +379,9 @@ export async function testAccounts({ browser, url, origin, apiUrl, check, errors
     await submit();
     await a.waitForURL(/\/profil$/, { timeout: 10_000 }).catch(() => undefined);
     await synced(a);
+    // Ekran profilu doczytuje się osobno, a okno zamyka się z animacją – czekamy, aż jedno i drugie się skończy.
+    await dialog(a).waitFor({ state: 'detached', timeout: 10_000 }).catch(() => undefined);
+    await a.getByText('Wszystko zapisane na koncie').first().waitFor({ timeout: 10_000 }).catch(() => undefined);
     const profileA = await body(a);
     check(a.url().endsWith('/profil') && (await dialog(a).count()) === 0 && profileA.includes(EMAIL) && /Anna Nowak/.test(profileA) && /Konto od/.test(profileA), 'rejestracja: konto utworzone, okno się zamyka i otwiera się profil');
     check(/Wszystko zapisane na koncie/.test(profileA) && /2\s+obliczenia/.test(profileA) && /1\s+własny format/.test(profileA) && /1\s+własny arkusz/.test(profileA), 'profil: stan synchronizacji i liczba zapisanych danych');
