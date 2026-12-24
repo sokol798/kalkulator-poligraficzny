@@ -5,8 +5,8 @@ import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ChevronRight } from '@/components/icons';
 import { Card, Hairline, Label, Screen, StackHeader, Text } from '@/components/ui';
-import { ACCOUNTS_ENABLED, SITE } from '@/config/site';
-import { cookiesSections, privacySections, termsSections, type LegalSection } from '@/features/legal/legal-texts';
+import { SITE } from '@/config/site';
+import { cookiesSections, privacySections, termsSections, type LegalItem, type LegalSection } from '@/features/legal/legal-texts';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -41,24 +41,90 @@ function RelatedDocs({ current }: { current: string }) {
   );
 }
 
-function Doc({ title, intro, sections, children, dated = true }: { title: string; intro?: string; sections: LegalSection[]; children?: React.ReactNode; dated?: boolean }) {
+/** Wiersz z numerem po lewej („1.” albo „1)”) i treścią, która nie wchodzi pod numer. */
+function Numbered({ mark, width, children }: { mark: string; width: number; children: React.ReactNode }) {
+  return (
+    <View style={styles.numbered}>
+      <Text variant="label" color="muted" style={[styles.line, { width }]}>
+        {mark}
+      </Text>
+      <View style={styles.numberedBody}>{children}</View>
+    </View>
+  );
+}
+
+function Item({ item, index }: { item: LegalItem; index: number }) {
+  const text = typeof item === 'string' ? item : item.text;
+  return (
+    <Numbered mark={`${index + 1}.`} width={26}>
+      <Text variant="label" style={styles.line}>
+        {text}
+      </Text>
+      {typeof item === 'string'
+        ? null
+        : item.list.map((point, i) => (
+            <Numbered key={i} mark={`${i + 1})`} width={22}>
+              <Text variant="label" style={styles.line}>
+                {point}
+              </Text>
+            </Numbered>
+          ))}
+    </Numbered>
+  );
+}
+
+/** Tabela jako lista wpisów (pierwsza kolumna = tytuł wpisu) – tak samo czytelna na telefonie i na komputerze. */
+function LegalTable({ head, rows }: NonNullable<LegalSection['table']>) {
+  return rows.map((row, i) => (
+    <View key={i} style={{ gap: 6 }}>
+      {i > 0 ? <Hairline /> : null}
+      <Text variant="label" style={[styles.line, styles.strong]}>
+        {row[0]}
+      </Text>
+      {row.slice(1).map((cell, c) => (
+        <Text key={c} variant="label" style={styles.line}>
+          <Text variant="label" color="muted">{`${head[c + 1]}: `}</Text>
+          {cell}
+        </Text>
+      ))}
+    </View>
+  ));
+}
+
+function Doc({ title, sections, children, dated = true }: { title: string; sections: LegalSection[]; children?: React.ReactNode; dated?: boolean }) {
   return (
     <Screen header={<StackHeader title={title} />} footer>
       <Head>
         <title>{`${title} · ${SITE.name}`}</title>
       </Head>
       {dated ? <Label style={{ marginHorizontal: spacing.xs, fontSize: 12 }}>{`Obowiązuje od ${SITE.legalDate}`}</Label> : null}
-      {intro ? <Label style={{ marginHorizontal: spacing.xs }}>{intro}</Label> : null}
       {sections.map((s) => (
         <Card key={s.title} style={{ gap: spacing.sm }}>
           <Text variant="bodySemibold" accessibilityRole="header" aria-level={2}>
             {s.title}
           </Text>
-          {s.paragraphs.map((p, i) => (
-            <Text key={i} variant="label" style={{ lineHeight: 20 }}>
+          {s.lead ? (
+            <Text variant="label" style={styles.line}>
+              {s.lead}
+            </Text>
+          ) : null}
+          {s.paragraphs?.map((p, i) => (
+            <Text key={i} variant="label" style={styles.line}>
               {p}
             </Text>
           ))}
+          {s.items?.map((it, i) => <Item key={i} item={it} index={i} />)}
+          {s.defs?.map(([word, meaning], i) => (
+            <Numbered key={word} mark={`${i + 1})`} width={26}>
+              <Text variant="label" style={styles.line}>
+                <Text variant="label" style={styles.strong}>
+                  {word}
+                </Text>
+                {` – ${meaning}`}
+              </Text>
+            </Numbered>
+          ))}
+          {s.table ? <LegalTable {...s.table} /> : null}
         </Card>
       ))}
       {children}
@@ -71,35 +137,15 @@ function Doc({ title, intro, sections, children, dated = true }: { title: string
 }
 
 export function TermsScreen() {
-  return (
-    <Doc
-      title="Regulamin"
-      intro={
-        ACCOUNTS_ENABLED
-          ? 'Krótko: wszystko jest bezpłatne. Kalkulatory i przelicznik działają bez konta. Specyfikacja do druku, baza drukarni i historia obliczeń są dla zalogowanych – konto jest bezpłatne i daje też te same dane na kilku urządzeniach. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią.'
-          : 'Krótko: narzędzia są bezpłatne i działają bez konta. Wyniki są orientacyjne – przed zamówieniem potwierdź je z drukarnią.'
-      }
-      sections={termsSections()}
-    />
-  );
+  return <Doc title="Regulamin" sections={termsSections()} />;
 }
 
 export function CookiesScreen() {
-  return <Doc title="Polityka cookies" intro="Krótko: DrukStudio nie używa plików cookies. W przeglądarce zapisuje tylko to, co jest konieczne do działania, dlatego nie pokazujemy baneru z prośbą o zgodę." sections={cookiesSections()} />;
+  return <Doc title="Polityka cookies" sections={cookiesSections()} />;
 }
 
 export function PrivacyScreen() {
-  return (
-    <Doc
-      title="Polityka prywatności"
-      intro={
-        ACCOUNTS_ENABLED
-          ? 'Krótko: bez konta wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Konto jest dobrowolne i otwiera specyfikację do druku, bazę drukarni oraz historię obliczeń. Jeśli je założysz, Twoje ustawienia, własne formaty i arkusze oraz historia są też przechowywane na naszym serwerze – po to, żeby były dostępne na innych urządzeniach. Poza tym dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm).'
-          : 'Krótko: nie zbieramy danych o Tobie – wszystko, co wpisujesz, zostaje na Twoim urządzeniu. Dane osobowe przetwarzamy tylko wtedy, gdy do nas napiszesz, oraz w bazie drukarni (publiczne dane kontaktowe firm).'
-      }
-      sections={privacySections()}
-    />
-  );
+  return <Doc title="Polityka prywatności" sections={privacySections()} />;
 }
 
 const LICENSES: LegalSection[] = [
@@ -138,5 +184,9 @@ export function LicensesScreen() {
 }
 
 const styles = StyleSheet.create({
+  line: { lineHeight: 20 },
+  strong: { fontWeight: '600' },
+  numbered: { flexDirection: 'row' },
+  numberedBody: { flex: 1, minWidth: 0, gap: 4 },
   docLink: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 6 },
 });

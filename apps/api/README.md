@@ -288,7 +288,7 @@ drukstudio kopia-zdalna ustaw
 
 Skrypt pyta o adres magazynu (Enter = OVH Warszawa), region (Enter = `waw`), nazwę kontenera, oba klucze i **hasło szyfrowania** (co najmniej 12 znaków, dwa razy). Hasło szyfrowania **zapisz poza serwerem** (menedżer haseł, kartka w sejfie): bez niego kopii nie da się otworzyć – a kopie poza serwerem są potrzebne właśnie wtedy, gdy serwera już nie ma. Skrypt sprawdza zapis, włącza codzienną wysyłkę i od razu wysyła pierwszą kopię.
 
-Inny dostawca (Backblaze B2, Cloudflare R2, Scaleway…) też zadziała: podaj jego adres S3 (*endpoint*) i region. Wybierz region w UE – polityka prywatności mówi o magazynie w UE (zdanie bierze się z `SITE.offsiteBackup` w `apps/app/src/config/site.ts`; przy zmianie dostawcy popraw je i `legalDate`).
+Inny dostawca (Backblaze B2, Cloudflare R2, Scaleway…) też zadziała: podaj jego adres S3 (*endpoint*) i region. Wybierz region w UE – polityka prywatności musi podawać, gdzie leży kopia. **Gdy `drukstudio stan` pokaże, że kopia działa, wpisz dostawcę i miejsce w `SITE.offsiteBackup` (`apps/app/src/config/site.ts`) i zmień `legalDate`** – dopiero wtedy polityka wspomni o tej kopii.
 
 | Co | Polecenie |
 | --- | --- |

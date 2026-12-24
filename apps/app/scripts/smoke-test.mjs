@@ -178,7 +178,7 @@ await page.waitForTimeout(300);
 check(page.url().endsWith('/wynik') && /Potrzebujesz/.test(await page.innerText('body')), 'Enter = Oblicz');
 const fontOk = await page.evaluate(() => document.fonts.check('500 16px Inter'));
 check(fontOk, 'czcionka Inter załadowana lokalnie');
-for (const [route, text] of [['regulamin', '§ 1. Postanowienia ogólne'], ['polityka-prywatnosci', 'Administrator'], ['polityka-cookies', 'nie zapisuje i nie odczytuje żadnych plików cookies'], ['licencje', 'Inter']]) {
+for (const [route, text] of [['regulamin', '§ 1. Postanowienia ogólne'], ['polityka-prywatnosci', 'Administrator'], ['polityka-cookies', 'nie zapisuje ani nie odczytuje plików cookies'], ['licencje', 'Inter']]) {
   await page.goto(`${url}${route}`, { waitUntil: 'networkidle' });
   check((await page.innerText('body')).includes(text), `strona /${route}`);
 }
